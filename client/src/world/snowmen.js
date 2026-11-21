@@ -81,6 +81,9 @@ export class Snowmen {
     for (const r of this.map.values()) {
       const d = camera.position.distanceTo(r.pos);
       if (d < 60) r.mixer.update(dt);
+      // right up against the camera it would fill the screen: hide it for that moment
+      const show = Math.hypot(camera.position.x - r.pos.x, camera.position.y - r.pos.y - 1, camera.position.z - r.pos.z) > 1.7;
+      if (r.root.visible !== show) r.root.visible = show;
       this.tags.place(r.tag, r.tagPos, camera, now, w, h, 24);
     }
   }

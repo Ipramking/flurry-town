@@ -127,6 +127,9 @@ export class FollowCam {
       const k = Math.max(0.2, tMin - 0.05);
       desired.x = fx + dx * k;
       desired.z = fz + dz * k;
+      // slide in along the line of sight, so it comes down too (not into an awning or a roof overhead)
+      const fy = this.focus.y + 1.35;
+      desired.y = fy + (desired.y - fy) * k;
     }
   }
 
