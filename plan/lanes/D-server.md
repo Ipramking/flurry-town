@@ -5,32 +5,37 @@ This lane lives in `server/`. Read the Auth, Town room, Runs and Economy contrac
 **Decided (2026-11-21):** the owner has no hosting budget, so the server is Cloudflare Workers + Durable Objects
 (free tier, SQLite-backed, WebSocket hibernation). Develop with `wrangler dev`. Deploys need the owner's OK.
 
-## D1 Scaffold (M2, a stub is enough for M1)
-- [ ] Worker project (`server/`), wrangler config, one Durable Object class per town room
-- [ ] `/health`, CORS for the client origin, check the current free-tier limits and note them here
+## D1 Scaffold (M2)
+- [x] Worker project (`server/`), wrangler config, Durable Objects: `TownRoom` (one per room) + `Ledger` (one)
+- [x] `/health`, CORS (allow-list; any localhost origin only when the Worker itself runs locally)
+- [ ] check the current free-tier limits before deploying and note them here
 
 ## D2 Auth
-- [ ] `/auth/nonce` and `/auth/verify` (Sui signature check), 24 h token
+- [x] `/auth/nonce` (stateless HMAC, 10 min) and `/auth/verify` (Sui signature check, zkLogin via testnet GraphQL), 24 h HMAC token
 - [ ] rate limits on auth and runs
 
 ## D3 Town room
-- [ ] join with token, presence, 10 Hz relay (clients interpolate)
-- [ ] emotes, chat (≤80 chars, basic filter), names from a short address or nickname
-- [ ] open a new room at 30 players
+- [x] join with token (or guest), presence, 10 Hz state, server speed check (teleports ignored)
+- [x] chat (≤80 chars, control characters stripped, 0.7 s spam gap), names from a short address
+- [x] room directory in the Ledger, new room at 30 players
+- [ ] word filter for chat
 
 ## D4 Bots
-- [ ] wander graph around the town, idle emotes, fill empty arenas
+- [x] six bots walk a waypoint graph (plaza ring + gate paths), stop for emotes
+- [ ] fill empty arenas (M6)
 
 ## D5 Economy ledger
-- [ ] balances, earn events, daily caps, spend, audit log
-- [ ] town flakes spawn and respawn. The server checks distance before granting a `collect`
+- [x] balances, earn log, daily cap (300 Flakes/day), guests get session-only Flakes
+- [x] town Flakes spawn and respawn (25–50 s); the server checks distance before granting a `collect`
+- [ ] spend (wardrobe, M5)
 
 ## D6 Leaderboards
-- [ ] per game: daily, weekly, all-time. Run validation. Top-N API
+- [x] "Flakes collected today" top 5 on the town board
+- [ ] per game: daily, weekly, all-time, with run validation (M3)
 
 ## D7 Persistence and hosting
-- [ ] Durable Object SQLite schema and migrations (ledger, leaderboards, runs)
-- [ ] Cloudflare deploy (free tier), secrets via `wrangler secret`, never in the repo
+- [x] Durable Object SQLite tables (balances, earn_log)
+- [ ] Cloudflare deploy (free tier), `wrangler secret put TOKEN_SECRET`, never in the repo (needs the owner's OK)
 
 ## D8 Snowball room (M6)
 - [ ] server-authoritative hits, lag compensation, bots

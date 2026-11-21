@@ -47,6 +47,12 @@ export function makeYeti(gltf, { fur = 'eef3fa', acc = [] } = {}) {
       o.castShadow = true;
       o.receiveShadow = true;
     }
+    // cull yetis that are off screen: bind-pose bounds + a margin for swinging arms and jumps
+    if (o.isSkinnedMesh) {
+      o.frustumCulled = true;
+      o.computeBoundingSphere();
+      o.boundingSphere.radius += 1.6;
+    }
   });
   tintFur(root, `#${fur}`);
   dress(root, acc);

@@ -6,7 +6,9 @@ import { tintFur } from '../toon.js';
 
 const NEAR = 14;
 const NEAR_MAX = 3; // only the closest few get full detail (fur teeth, every ink line, shadows)
-const FAR = 48;
+const FAR = 32;
+const DRAW_MAX = 16; // crowd cap: beyond the nearest 16, yetis are hidden (and skip animation)
+const TAG_MAX = 10;
 const DELAY = 130;
 const DETAIL_PARTS = new Set(['Yeti_Detail', 'Yeti_FurTorso']);
 
@@ -141,8 +143,9 @@ export class Remotes {
       this.lodAt = now;
       const byDist = [...this.map.values()].map((r) => [r, camera.position.distanceTo(r.yeti.root.position)]).sort((a, b) => a[1] - b[1]);
       byDist.forEach(([r, d], i) => {
-        const lod = d < NEAR && i < NEAR_MAX ? 'near' : d < FAR ? 'mid' : 'far';
+        const lod = d < NEAR && i < NEAR_MAX ? 'near' : d < FAR && i < DRAW_MAX ? 'mid' : 'far';
         if (lod !== r.lod) this.setLod(r, lod);
+        r.tagged = i < TAG_MAX && lod !== 'far';
       });
     }
     for (const r of this.map.values()) {
@@ -167,7 +170,8 @@ export class Remotes {
       else r.anim.to(s1.a, { once: s1.a === 'jump' || s1.a === 'throw' });
 
       if (r.lod !== 'far') r.yeti.mixer.update(dt);
-      this.tags.place(r.tag, root.position, camera, now, w, h);
+      if (r.tagged || r.tag.until) this.tags.place(r.tag, root.position, camera, now, w, h, 26);
+      else r.tag.el.style.display = 'none';
     }
   }
 

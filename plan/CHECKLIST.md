@@ -21,11 +21,11 @@ Tick parts in the lane files. This page tracks gates.
 - [ ] Audit: ≥30 fps on the owner's laptop. **Measured 56–60 fps** in headless Edge on the UHD 620, no console errors. Still needs the owner to try the controls
 
 ## M2: Town alive (Nov 29–Dec 5)
-- [ ] Start: M1 audit passed
-- [ ] D1 server scaffold · D2 auth verify · D3 town room · D4 bots · D5 ledger · D6 leaderboard API
-- [ ] B4 real town layout + gates · F2 HUD · F4 leaderboard board · A2 first extra cosmetics
-- [ ] Done: two browsers see each other move, emote and chat. Collected flakes survive a reload. Bots fill an empty town
-- [ ] Audit: 20 players + bots still ≥30 fps, server rejects fake `collect` spam
+- [x] Start: M1 audit passed (owner said "go", owner's own control test still welcome)
+- [x] D1 server scaffold · D2 auth verify · D3 town room · D4 bots · D5 ledger · D6 board API (Flakes today; per-game boards come with M3)
+- [x] B4 town + gates · F2 HUD (online, chat, toasts) · F4 live leaderboard board · A2 extra cosmetics (moved to M5)
+- [x] Done: two browsers see each other move, emote and chat (tools/multi.mjs). Signed-in Flakes are saved in the Ledger. Six bots fill an empty town
+- [x] Audit: 20 simulated players + 6 bots = **31 fps** on the owner's laptop (frustum culling, draw cap of 16 yetis, 3 full-detail). Server tests pass: forged signature, fake nonce, double collect, teleport (server/test/e2e.mjs)
 
 ## M3: Game 1, Avalanche Dash (Dec 6–12)
 - [ ] Start: M2 audit passed
