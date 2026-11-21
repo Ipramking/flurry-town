@@ -151,7 +151,8 @@ export class Ledger extends DurableObject {
       try {
         const body = JSON.stringify({ v: 1, game: op.game, name: op.name, score: op.score, at: Date.now(), ghost: JSON.parse(g.data) });
         const blob = await this.walrus.store(body);
-        this.sql.exec('UPDATE ghosts SET blob = ? WHERE game = ? AND addr = ?', blob, op.game, op.addr);
+        // only if that ghost is still this run (a newer best may have landed during the upload: it has its own job)
+        this.sql.exec('UPDATE ghosts SET blob = ? WHERE game = ? AND addr = ? AND score = ?', blob, op.game, op.addr, op.score);
         this.sql.exec('DELETE FROM replay_queue WHERE id = ?', r.id);
         await this.queueChain({ ...op, replay: blob });
       } catch (e) {
