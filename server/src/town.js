@@ -34,6 +34,7 @@ const yesterday = () => new Date(Date.now() - 86400000).toISOString().slice(0, 1
 const firstSentence = (s) => (s.match(/^.*?[.!?](\s|$)/)?.[0] ?? s).trim().slice(0, 80);
 // the shared sky (same formula as the client): sun elevation from the 24-minute UTC cycle
 const sunUp = () => Math.sin((((Date.now() / 1000) % 1440) / 1440 - 0.25) * Math.PI * 2);
+const GHOST_MS = 45000; // no message for this long: they're gone (the client sends a heartbeat every 10 s)
 const YETI_MOOD = { happy: 'cheer', wave: 'wave', grumpy: 'talk', talk: 'talk', sad: 'idle' };
 
 export class TownRoom extends DurableObject {
@@ -61,7 +62,7 @@ export class TownRoom extends DurableObject {
     for (const ws of ctx.getWebSockets()) {
       const p = ws.deserializeAttachment();
       if (p?.id) {
-        this.players.set(p.id, { ...p, ws, lastMove: Date.now() });
+        this.players.set(p.id, { ...p, ws, lastMove: Date.now(), lastSeen: Date.now() });
         this.nextId = Math.max(this.nextId, p.id + 1);
       }
     }
@@ -129,6 +130,7 @@ export class TownRoom extends DurableObject {
     }
     if (++this.ticks % 20 === 0) this.prefetchMemories();
     if (this.ticks % 10 === 0) this.checkEvents();
+    if (this.ticks % 50 === 0) this.sweepGhosts(now);
     const p = [];
     for (const q of this.players.values()) p.push([q.id, r2(q.x), r2(q.z), r2(q.ry), q.a]);
     for (const b of this.bots) p.push([b.id, r2(b.x), r2(b.z), r2(b.ry), b.a]);
@@ -311,6 +313,7 @@ export class TownRoom extends DurableObject {
     if (m.t === 'hello') return this.hello(ws, m);
     const p = this.byWs(ws);
     if (!p) return;
+    p.lastSeen = Date.now(); // any message (moves, or a heartbeat every 10 s) says they're still here
     if (m.t === 'move') {
       const x = Number(m.x);
       const z = Number(m.z);
@@ -390,6 +393,7 @@ export class TownRoom extends DurableObject {
       flakes: 0,
       ws,
       lastMove: Date.now(),
+      lastSeen: Date.now(),
     };
     if (!guest) {
       try {
@@ -825,6 +829,19 @@ export class TownRoom extends DurableObject {
       if (text) await this.memory.remember(def.name, text);
     } catch {
       /* try again tomorrow */
+    }
+  }
+
+  // players whose connection died without a goodbye (sleep, lost network, a reload) stop being ghosts in town
+  sweepGhosts(now) {
+    for (const p of [...this.players.values()]) {
+      if (now - (p.lastSeen ?? now) < GHOST_MS) continue;
+      try {
+        p.ws.close(4000, 'gone quiet');
+      } catch {
+        /* already closed */
+      }
+      this.drop(p.ws);
     }
   }
 

@@ -362,6 +362,8 @@ async function boot() {
     flakes.clear();
     reconnect(1);
   });
+  // a heartbeat (timers keep running in a background tab, unlike frames): the server drops players silent for 45 s
+  setInterval(() => net.ready && net.send({ t: 'hb' }), 10000);
   // come back on our own after a server restart or a network blip (backing off up to 20 s)
   const reconnect = (attempt) => {
     setTimeout(async () => {
