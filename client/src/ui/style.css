@@ -165,3 +165,8 @@ button { font: inherit; cursor: pointer; }
 .quest.done { border-left-color: #5ee49a; }
 .quest.done .qs { color: #5ee49a; }
 .quest.failed { border-left-color: #8a94ad; }
+
+/* ---- Ice Sumo: panels above the name tags */
+.sumo .tags { z-index: 1; }
+.sumo .dash-panel, .sumo .dash-top, .sumo .dash-count { z-index: 3; }
+.ntag.you .nm { background: var(--warm); color: var(--ink); }

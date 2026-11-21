@@ -7,7 +7,7 @@ import { mat } from './palette.js';
 export const GATES = [
   { id: 'dash', name: 'Avalanche Dash', x: 0, z: -24, ry: 0, theme: 'Ice', glow: 0x7cd8ff, opens: 'M3' },
   { id: 'race', name: 'Snow Race', x: 24, z: 0, ry: -Math.PI / 2, theme: 'Orange', glow: 0xffa24a, opens: 'M4' },
-  { id: 'snowball', name: 'Snowball Showdown', x: -24, z: 0, ry: Math.PI / 2, theme: 'Red', glow: 0xff6a5c, opens: 'M6' },
+  { id: 'snowball', name: 'Yeti Arena', x: -24, z: 0, ry: Math.PI / 2, theme: 'Red', glow: 0xff6a5c, opens: 'M6' },
   { id: 'mystery', name: 'Mystery Gate', x: 0, z: 24, ry: Math.PI, theme: 'Purple', glow: 0xb48cff, opens: 'M3' },
 ];
 export const WALK_RADIUS = 44;

@@ -29,6 +29,7 @@ import { drawBoard } from './game/world.js';
 import { Net, WS, fetchJSON, postJSON } from './net/net.js';
 import { AvalancheDash } from './games/dash.js';
 import { SnowRace } from './games/race.js';
+import { IceSumo } from './games/sumo.js';
 import { Hud } from './ui/hud.js';
 import { Title } from './ui/title.js';
 import { Dialogue } from './ui/dialogue.js';
@@ -118,6 +119,7 @@ async function boot() {
 
   let dash = null; // Avalanche Dash scene, built on the first visit to its gate
   let race = null; // Snow Race course, built on the first visit to its gate
+  let sumo = null; // Ice Sumo arena, built on the first visit
   // during the title, shift the view so the yeti sits beside the title card
   const layout = () => {
     const w = innerWidth;
@@ -129,6 +131,7 @@ async function boot() {
     glows.resize();
     dash?.resize();
     race?.resize();
+    sumo?.resize();
     camera.aspect = w / h;
     if (player) camera.clearViewOffset();
     else camera.setViewOffset(w, h, -w * 0.2, 0, w, h);
@@ -262,14 +265,14 @@ async function boot() {
   let mode = 'town';
   let me = null;
   let guestRuns = 0;
-  const OPEN = new Set(['dash', 'race', 'mystery']); // Snowball Showdown opens in M6
+  const OPEN = new Set(['dash', 'race', 'mystery', 'snowball']); // the west gate is the Yeti Arena (Ice Sumo)
   const enterGame = async (gateId) => {
     if (mode !== 'town' || !me) return;
     if (me.guest && guestRuns >= 1) {
       hud.toast('Guests get one run per visit: connect a Sui wallet to keep playing', 3800);
       return;
     }
-    const game = gateId === 'mystery' ? (Math.random() < 0.5 ? 'dash' : 'race') : gateId;
+    const game = gateId === 'mystery' ? (Math.random() < 0.5 ? 'dash' : 'race') : gateId === 'snowball' ? 'sumo' : gateId;
     if (gateId === 'mystery') hud.toast(game === 'race' ? 'The Mystery Gate opens onto... Flurry Peak!' : 'The Mystery Gate opens onto... a mystery canyon!', 2200);
     mode = game;
     input.keys.clear();
@@ -277,7 +280,8 @@ async function boot() {
     hud.el.style.display = 'none';
     tags.layer.style.display = 'none';
     try {
-      if (game === 'race') await playRace();
+      if (game === 'sumo') await playSumo();
+      else if (game === 'race') await playRace();
       else await playDash(gateId !== 'mystery');
     } catch (e) {
       console.error(e);
@@ -290,6 +294,15 @@ async function boot() {
     tags.layer.style.display = '';
     input.keys.clear();
     clock.getDelta(); // don't count the time spent in the game as one long town frame
+  };
+  const playSumo = async () => {
+    if (!sumo) {
+      sumo = new IceSumo(renderer, gltf, { ui });
+      sumo.resize();
+    }
+    const res = await sumo.play({ prefs, token: me.token, name: me.name, guest: me.guest });
+    if (typeof res?.balance === 'number') hud.setFlakes(res.balance);
+    if (me.guest && res?.rounds) guestRuns++;
   };
   const playRace = async () => {
     if (!race) {
@@ -381,6 +394,9 @@ async function boot() {
     get dash() {
       return dash;
     },
+    get sumo() {
+      return sumo;
+    },
     get race() {
       return race;
     },
@@ -454,7 +470,7 @@ async function boot() {
     const dt = Math.min(clock.getDelta(), 0.05);
     time += dt;
     uniforms.uTime.value = time;
-    const game = mode === 'dash' ? dash : mode === 'race' ? race : null;
+    const game = mode === 'dash' ? dash : mode === 'race' ? race : mode === 'sumo' ? sumo : null;
     if (game?.active) {
       game.update(dt, input, forcedPhase ?? phaseNow(), time);
       renderer.render(game.scene, game.camera);
