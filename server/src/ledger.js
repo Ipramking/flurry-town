@@ -2,6 +2,7 @@
 // and a tiny room directory (rooms hold up to 30 players). Server-authoritative: clients never set balances.
 import { DurableObject } from 'cloudflare:workers';
 import { maxDistance, flakesWithin, dailySeed } from '../../shared/dash-track.js';
+import { CHECKPOINTS, FLAKES as RACE_FLAKES, IDEAL, PAR } from '../../shared/race-track.js';
 
 export const DAILY_CAP = 300; // Flakes a wallet can earn per UTC day (town + games)
 export const ROOM_CAP = 30;
@@ -25,7 +26,39 @@ export const GAMES = {
       return { score, reward: Math.min(40, Math.floor(score / 60)) };
     },
   },
+  // Snow Race: a fixed course, so every checkpoint split is checked against a perfect run (shared/race-track.js:
+  // always tucked, every boost and trick bonus, no carving); real runs can't get within 15% of it.
+  race: {
+    lowerIsBetter: true,
+    check(c, elapsed) {
+      const t = Number(c.timeMs);
+      const flakes = Number(c.flakes);
+      const splits = c.splits;
+      if (!Array.isArray(splits) || splits.length !== CHECKPOINTS.length) throw new Error('bad result');
+      if (!(Number.isInteger(flakes) && flakes >= 0 && flakes <= RACE_FLAKES.length)) throw new Error('more Flakes than the course holds');
+      let prev = 0;
+      splits.forEach((ms, k) => {
+        if (!(Number.isFinite(ms) && ms > prev)) throw new Error('bad splits');
+        if (ms < IDEAL.splits[k] * 0.85) throw new Error('faster than a perfect run');
+        prev = ms;
+      });
+      if (t !== splits[splits.length - 1]) throw new Error('bad result');
+      if (t > elapsed + 3000) throw new Error('run longer than the clock');
+      if (t > 15 * 60 * 1000) throw new Error('too slow to count');
+      const reward = Math.min(40, 6 + Math.floor(flakes / 2) + Math.max(0, Math.floor((PAR - t) / 1500)));
+      return { score: Math.round(t), reward };
+    },
+  },
 };
+
+// a replay to race against: [[t, s, u, height, phi, spin, flags], ...] at 10 Hz. Cosmetic, but kept sane and small.
+function cleanGhost(g, durMs) {
+  const samples = g?.samples;
+  if (!Array.isArray(samples) || samples.length < 5 || samples.length > durMs / 100 + 40) return null;
+  for (const p of samples) if (!Array.isArray(p) || p.length !== 7 || !p.every(Number.isFinite)) return null;
+  const data = JSON.stringify({ v: 1, samples });
+  return data.length <= 120000 ? data : null;
+}
 
 export class Ledger extends DurableObject {
   constructor(ctx, env) {
@@ -40,6 +73,8 @@ export class Ledger extends DurableObject {
       finished INTEGER, score INTEGER, reward INTEGER)`);
     this.sql.exec(`CREATE TABLE IF NOT EXISTS bests (
       game TEXT NOT NULL, addr TEXT NOT NULL, name TEXT, score INTEGER NOT NULL, at INTEGER NOT NULL, PRIMARY KEY (game, addr))`);
+    this.sql.exec(`CREATE TABLE IF NOT EXISTS ghosts (
+      game TEXT NOT NULL, addr TEXT NOT NULL, name TEXT, score INTEGER NOT NULL, data TEXT NOT NULL, at INTEGER NOT NULL, PRIMARY KEY (game, addr))`);
     this.rooms = new Map();
   }
 
@@ -57,14 +92,16 @@ export class Ledger extends DurableObject {
     const run = this.sql.exec('SELECT * FROM runs WHERE id = ?', String(runId)).toArray()[0];
     if (!run || run.finished) throw new Error('run not found or already finished');
     if ((run.addr ?? null) !== (addr ?? null)) throw new Error('not your run');
-    const verdict = GAMES[run.game].check(claim, Date.now() - run.started, run.seed);
+    const game = GAMES[run.game];
+    const verdict = game.check(claim, Date.now() - run.started, run.seed);
+    const better = (a, b) => (game.lowerIsBetter ? a < b : a > b);
     const reward = addr ? verdict.reward : 0;
     this.sql.exec('UPDATE runs SET finished = ?, score = ?, reward = ? WHERE id = ?', Date.now(), verdict.score, reward, run.id);
     let best = false;
     let balance = null;
     if (addr) {
       const prev = this.sql.exec('SELECT score FROM bests WHERE game = ? AND addr = ?', run.game, addr).toArray()[0];
-      if (!prev || verdict.score > prev.score) {
+      if (!prev || better(verdict.score, prev.score)) {
         best = true;
         this.sql.exec(
           `INSERT INTO bests (game, addr, name, score, at) VALUES (?, ?, ?, ?, ?)
@@ -72,14 +109,35 @@ export class Ledger extends DurableObject {
           run.game, addr, name, verdict.score, Date.now(),
         );
       }
+      if (best && claim.ghost) {
+        const data = cleanGhost(claim.ghost, Number(claim.timeMs ?? claim.durationMs));
+        if (data) {
+          this.sql.exec(
+            `INSERT INTO ghosts (game, addr, name, score, data, at) VALUES (?, ?, ?, ?, ?, ?)
+             ON CONFLICT(game, addr) DO UPDATE SET name = excluded.name, score = excluded.score, data = excluded.data, at = excluded.at`,
+            run.game, addr, name, verdict.score, data, Date.now(),
+          );
+        }
+      }
       if (reward > 0) balance = await this.earn(addr, name, reward, run.game);
     }
-    const rank = addr ? this.sql.exec('SELECT COUNT(*) AS c FROM bests WHERE game = ? AND score > ?', run.game, verdict.score).toArray()[0].c + 1 : null;
+    const cmp = game.lowerIsBetter ? '<' : '>';
+    const rank = addr ? this.sql.exec(`SELECT COUNT(*) AS c FROM bests WHERE game = ? AND score ${cmp} ?`, run.game, verdict.score).toArray()[0].c + 1 : null;
     return { score: verdict.score, reward: balance ? balance.added : 0, capped: !!balance?.capped, best, rank, balance: balance?.flakes ?? null };
   }
 
   async topRuns(game, n = 5) {
-    return this.sql.exec('SELECT name, score AS n FROM bests WHERE game = ? ORDER BY score DESC LIMIT ?', game, n).toArray();
+    const order = GAMES[game]?.lowerIsBetter ? 'ASC' : 'DESC';
+    return this.sql.exec(`SELECT name, score AS n FROM bests WHERE game = ? ORDER BY score ${order} LIMIT ?`, game, n).toArray();
+  }
+
+  // the fastest replays for a game, to race against
+  async topGhosts(game, n = 3) {
+    const order = GAMES[game]?.lowerIsBetter ? 'ASC' : 'DESC';
+    return this.sql
+      .exec(`SELECT name, score, data FROM ghosts WHERE game = ? ORDER BY score ${order} LIMIT ?`, game, Math.min(5, n))
+      .toArray()
+      .map((r) => ({ name: r.name, score: r.score, data: JSON.parse(r.data) }));
   }
 
   async earn(addr, name, amount, source = 'town') {

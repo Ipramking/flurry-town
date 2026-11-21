@@ -1,5 +1,5 @@
 // Flurry Town game entry: title + wallet/guest sign-in, the town, your yeti, day/night, snow, and the gates to
-// the mini-games (Avalanche Dash from M3). PC only.
+// the mini-games (Avalanche Dash from M3, Snow Race from M4). PC only.
 // Graphics: cel shading + ink, real-time shadows, bloom, aurora, sparkle, chimney smoke. Quality drops itself
 // (bloom first, then shadow resolution) only if a PC can't hold 40 fps.
 // URL params for testing: guest=1, phase=0..1, stats=1, at=x,z, bloom=0, shadows=0
@@ -28,6 +28,7 @@ import { FlakeField } from './game/flakes.js';
 import { drawBoard } from './game/world.js';
 import { Net, WS, fetchJSON, postJSON } from './net/net.js';
 import { AvalancheDash } from './games/dash.js';
+import { SnowRace } from './games/race.js';
 import { Hud } from './ui/hud.js';
 import { Title } from './ui/title.js';
 
@@ -111,6 +112,7 @@ async function boot() {
   spawnYeti();
 
   let dash = null; // Avalanche Dash scene, built on the first visit to its gate
+  let race = null; // Snow Race course, built on the first visit to its gate
   // during the title, shift the view so the yeti sits beside the title card
   const layout = () => {
     const w = innerWidth;
@@ -121,6 +123,7 @@ async function boot() {
     smoke.resize();
     glows.resize();
     dash?.resize();
+    race?.resize();
     camera.aspect = w / h;
     if (player) camera.clearViewOffset();
     else camera.setViewOffset(w, h, -w * 0.2, 0, w, h);
@@ -164,20 +167,23 @@ async function boot() {
     if (typeof m.n === 'number') hud.setFlakes(m.n);
     if (m.capped) hud.toast('Daily Flake limit reached: come back tomorrow');
   });
-  const board = { flakes: [], dash: [], page: 0 };
-  const paintBoard = () =>
-    board.page === 0
-      ? drawBoard(town.boardTex, board.flakes)
-      : drawBoard(town.boardTex, board.dash, { title: 'AVALANCHE DASH', sub: 'Best runs (score)' });
+  const board = { flakes: [], dash: [], race: [], page: 0 };
+  const clockTime = (ms) => `${Math.floor(ms / 60000)}:${((ms % 60000) / 1000).toFixed(1).padStart(4, '0')}`;
+  const paintBoard = () => {
+    if (board.page === 0) drawBoard(town.boardTex, board.flakes);
+    else if (board.page === 1) drawBoard(town.boardTex, board.dash, { title: 'AVALANCHE DASH', sub: 'Best runs (score)' });
+    else drawBoard(town.boardTex, board.race.map((r) => ({ name: r.name, n: clockTime(r.n) })), { title: 'SNOW RACE', sub: 'Fastest down Flurry Peak' });
+  };
   net.on('board', (m) => {
     board.flakes = m.rows ?? [];
     board.dash = m.dash ?? [];
+    board.race = m.race ?? [];
     paintBoard();
   });
   setInterval(() => {
-    board.page = 1 - board.page;
+    board.page = (board.page + 1) % 3;
     paintBoard();
-  }, 9000);
+  }, 8000);
   net.on('close', () => {
     hud.setOnline(0, false);
     hud.toast('Lost the town server');
@@ -200,59 +206,102 @@ async function boot() {
   let mode = 'town';
   let me = null;
   let guestRuns = 0;
-  const OPEN = new Set(['dash', 'mystery']); // Snow Race opens in M4, Snowball Showdown in M6
+  const OPEN = new Set(['dash', 'race', 'mystery']); // Snowball Showdown opens in M6
   const enterGame = async (gateId) => {
     if (mode !== 'town' || !me) return;
     if (me.guest && guestRuns >= 1) {
       hud.toast('Guests get one run per visit: connect a Sui wallet to keep playing', 3800);
       return;
     }
-    mode = 'dash';
+    const game = gateId === 'mystery' ? (Math.random() < 0.5 ? 'dash' : 'race') : gateId;
+    if (gateId === 'mystery') hud.toast(game === 'race' ? 'The Mystery Gate opens onto... Flurry Peak!' : 'The Mystery Gate opens onto... a mystery canyon!', 2200);
+    mode = game;
     input.keys.clear();
     hud.prompt(null);
     hud.el.style.display = 'none';
     tags.layer.style.display = 'none';
     try {
-      if (!dash) {
-        dash = new AvalancheDash(renderer, gltf, { ui });
-        dash.resize();
-      }
-      const daily = gateId !== 'mystery';
-      let again = true;
-      while (again) {
-        let ticket = null;
-        try {
-          ticket = await postJSON('/runs/start', { game: 'dash', mode: daily ? 'daily' : 'random' }, me.token);
-        } catch {
-          /* server unreachable: a local run that isn't saved */
-        }
-        const seed = ticket?.seed ?? Math.floor(Math.random() * 2 ** 31);
-        const result = await dash.run(seed, { prefs, daily: daily && !!ticket });
-        if (me.guest) guestRuns++;
-        let verdict = null;
-        let note = '';
-        if (ticket) {
-          try {
-            verdict = await postJSON('/runs/finish', { runId: ticket.runId, ...result }, me.token);
-            if (typeof verdict.balance === 'number') hud.setFlakes(verdict.balance);
-            if (verdict.capped) note = "You've reached today's Flake limit. Your scores still count.";
-          } catch (e) {
-            note = `Score not saved: ${e.message}`;
-          }
-        } else note = 'Town server offline: this run was not saved.';
-        if (me.guest) note = 'Guest run: connect a Sui wallet to save scores, earn Flakes and run again.';
-        again = await dash.showResults(result, verdict, { canAgain: !me.guest, note });
-      }
+      if (game === 'race') await playRace();
+      else await playDash(gateId !== 'mystery');
     } catch (e) {
       console.error(e);
-      hud.toast(`Something went wrong in the Dash: ${e.message}`, 4000);
+      hud.toast(`Something went wrong in the game: ${e.message}`, 4000);
     }
     dash?.close();
+    race?.close();
     mode = 'town';
     hud.el.style.display = '';
     tags.layer.style.display = '';
     input.keys.clear();
     clock.getDelta(); // don't count the time spent in the game as one long town frame
+  };
+  const playRace = async () => {
+    if (!race) {
+      race = new SnowRace(renderer, gltf, { ui });
+      race.resize();
+    }
+    let again = true;
+    while (again) {
+      let ticket = null;
+      try {
+        ticket = await postJSON('/runs/start', { game: 'race' }, me.token);
+      } catch {
+        /* server unreachable: a local run that isn't saved */
+      }
+      let ghosts = [];
+      try {
+        ghosts = (await fetchJSON('/ghosts?game=race&n=3')).ghosts ?? [];
+      } catch {
+        /* no ghosts from the server: race your own */
+      }
+      const result = await race.run({ prefs, ghosts });
+      if (me.guest) guestRuns++;
+      let verdict = null;
+      let note = '';
+      if (result.reason !== 'finish') note = 'Reach the finish line to set a time.';
+      else if (ticket) {
+        try {
+          verdict = await postJSON('/runs/finish', { runId: ticket.runId, timeMs: result.timeMs, splits: result.splits, flakes: result.flakes, ghost: result.ghost }, me.token);
+          if (typeof verdict.balance === 'number') hud.setFlakes(verdict.balance);
+          if (verdict.capped) note = "You've reached today's Flake limit. Your times still count.";
+        } catch (e) {
+          note = `Time not saved: ${e.message}`;
+        }
+      } else note = 'Town server offline: this run was not saved.';
+      if (me.guest) note = 'Guest run: connect a Sui wallet to save times, earn Flakes and race again.';
+      again = await race.showResults(result, verdict, { canAgain: !me.guest, note });
+    }
+  };
+  const playDash = async (daily) => {
+    if (!dash) {
+      dash = new AvalancheDash(renderer, gltf, { ui });
+      dash.resize();
+    }
+    let again = true;
+    while (again) {
+      let ticket = null;
+      try {
+        ticket = await postJSON('/runs/start', { game: 'dash', mode: daily ? 'daily' : 'random' }, me.token);
+      } catch {
+        /* server unreachable: a local run that isn't saved */
+      }
+      const seed = ticket?.seed ?? Math.floor(Math.random() * 2 ** 31);
+      const result = await dash.run(seed, { prefs, daily: daily && !!ticket });
+      if (me.guest) guestRuns++;
+      let verdict = null;
+      let note = '';
+      if (ticket) {
+        try {
+          verdict = await postJSON('/runs/finish', { runId: ticket.runId, ...result }, me.token);
+          if (typeof verdict.balance === 'number') hud.setFlakes(verdict.balance);
+          if (verdict.capped) note = "You've reached today's Flake limit. Your scores still count.";
+        } catch (e) {
+          note = `Score not saved: ${e.message}`;
+        }
+      } else note = 'Town server offline: this run was not saved.';
+      if (me.guest) note = 'Guest run: connect a Sui wallet to save scores, earn Flakes and run again.';
+      again = await dash.showResults(result, verdict, { canAgain: !me.guest, note });
+    }
   };
   window.__game = {
     get mode() {
@@ -260,6 +309,9 @@ async function boot() {
     },
     get dash() {
       return dash;
+    },
+    get race() {
+      return race;
     },
   };
 
@@ -331,9 +383,10 @@ async function boot() {
     const dt = Math.min(clock.getDelta(), 0.05);
     time += dt;
     uniforms.uTime.value = time;
-    if (mode === 'dash' && dash?.active) {
-      dash.update(dt, input, forcedPhase ?? phaseNow(), time);
-      renderer.render(dash.scene, dash.camera);
+    const game = mode === 'dash' ? dash : mode === 'race' ? race : null;
+    if (game?.active) {
+      game.update(dt, input, forcedPhase ?? phaseNow(), time);
+      renderer.render(game.scene, game.camera);
       frameEnd(dt);
       return;
     }

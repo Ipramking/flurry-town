@@ -93,6 +93,7 @@ function toonMaterial(src, ramp, isFur) {
     side: src.side ?? THREE.FrontSide,
     depthWrite: src.depthWrite ?? true,
     alphaTest: src.alphaTest ?? 0,
+    vertexColors: !!src.vertexColors,
   });
   if (src.name.startsWith('Emit')) {
     m.emissive.copy(src.emissive);

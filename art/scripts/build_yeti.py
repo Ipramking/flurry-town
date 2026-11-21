@@ -711,20 +711,52 @@ def clip_throw(t):
 
 
 def clip_board(t):
+    """Snow Race ride: sideways on the board (regular stance, left foot toward the nose at +X). Knees bent and
+    legs apart over the bindings, arms out for balance, chest and head turned left to look down the hill."""
     P = Pose()
     base(P, 0.0)
     s = math.sin(t * TAU)
-    P.move("hips", z=-0.10)
-    P.rot("hips", rz=4 * s)
-    P.rot("chest", rx=14, rz=-6 * s, ry=3 * s)
+    P.move("hips", z=-0.12 + 0.012 * s)
+    P.rot("hips", rx=6, rz=6)
+    P.rot("chest", rx=12, rz=16 + 3 * s)
+    P.rot("neck", rz=14)
+    P.rot("head", rx=-6, rz=28 + 2 * s)
     for side in ("L", "R"):
-        P.rot(f"thigh_{side}", rx=-28, ry=-sgn(side) * 10)
-        P.rot(f"shin_{side}", rx=50)
-        P.rot(f"foot_{side}", rx=-22)
-        P.rot(f"upper_arm_{side}", ry=-sgn(side) * (55 + 8 * s * sgn(side)), rx=-10)
-        P.rot(f"forearm_{side}", rx=-20)
-    look(P, 0, -4)
-    lids(P, 0.1)
+        g = sgn(side)
+        P.rot(f"thigh_{side}", rx=-32, ry=-g * 19)
+        P.rot(f"shin_{side}", rx=58)
+        P.rot(f"foot_{side}", rx=-26, ry=g * 15)
+    P.rot("upper_arm_L", ry=-sgn("L") * (66 + 5 * s), rx=-16)
+    P.rot("forearm_L", rx=-12)
+    P.rot("upper_arm_R", ry=-sgn("R") * (56 - 5 * s), rx=14)
+    P.rot("forearm_R", rx=-26)
+    look(P, 14, -2)
+    lids(P, 0.12)
+    P.apply()
+
+
+def clip_grab(t):
+    """Snow Race air trick: knees tucked to the chest, trailing hand grabbing the toe edge, leading arm thrown
+    out, mouth open: pure joy."""
+    P = Pose()
+    base(P, 0.0)
+    k = keys(t, [(0, 0.85), (0.5, 1.0), (1.0, 0.85)])
+    P.move("hips", z=-0.04)
+    P.rot("chest", rx=26 * k, rz=12)
+    P.rot("neck", rz=10)
+    P.rot("head", rx=-16, rz=26)
+    for side in ("L", "R"):
+        g = sgn(side)
+        P.rot(f"thigh_{side}", rx=-64 * k, ry=-g * 15)
+        P.rot(f"shin_{side}", rx=98 * k)
+        P.rot(f"foot_{side}", rx=-32 * k, ry=g * 12)
+    P.rot("upper_arm_R", rx=-62 * k, ry=-sgn("R") * 12)
+    P.rot("forearm_R", rx=-34)
+    P.rot("upper_arm_L", ry=-sgn("L") * 96, rx=-34)
+    P.rot("forearm_L", rx=-8)
+    look(P, 10, 4)
+    lids(P, 0.0)
+    P.rot("jaw", rx=12 * k)
     P.apply()
 
 
@@ -780,7 +812,7 @@ for name, frames, fn in (("idle", 90, clip_idle), ("walk", 32, clip_walk), ("run
                          ("jump", 30, clip_jump), ("wave", 40, clip_wave), ("cheer", 30, clip_cheer),
                          ("dance", 48, clip_dance), ("sit", 90, clip_sit), ("throw", 24, clip_throw),
                          ("board", 48, clip_board), ("talk", 24, clip_talk), ("slide", 24, clip_slide),
-                         ("hit", 20, clip_hit)):
+                         ("hit", 20, clip_hit), ("grab", 24, clip_grab)):
     rig.clip(name, frames, fn)
 rig.obj.animation_data.action = bpy.data.actions["idle"]
 bpy.context.scene.frame_set(1)

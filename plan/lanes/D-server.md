@@ -34,6 +34,10 @@ This lane lives in `server/`. Read the Auth, Town room, Runs and Economy contrac
 - [x] Avalanche Dash: `/runs/start` (daily seed or random) and `/runs/finish`; the server rebuilds the track from the seed
   (`shared/dash-track.js`) and rejects claims faster than the speed curve or with more Flakes than that stretch holds;
   all-time best per wallet, rank, rewards (score/60, max 40) under the daily cap; guests score but earn nothing
+- [x] Snow Race (M4): every checkpoint split is checked against a perfect run computed from the shared course (always
+  tucked, every boost and trick bonus); faster than 85% of it is rejected, as are splits out of order or more Flakes than
+  the course holds; fastest time per wallet, lower is better; reward 6 + Flakes/2 + a bonus under par (max 40)
+- [x] ghosts: the best run's replay per wallet (10 Hz, checked and size-capped), `GET /ghosts?game=race&n=3`
 - [ ] daily and weekly boards per game
 
 ## D7 Persistence and hosting

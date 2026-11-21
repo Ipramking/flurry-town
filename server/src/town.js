@@ -130,11 +130,11 @@ export class TownRoom extends DurableObject {
 
   async pushBoard() {
     try {
-      const [rows, dash] = await Promise.all([this.ledger().top(5), this.ledger().topRuns('dash', 5)]);
-      const key = JSON.stringify([rows, dash]);
+      const [rows, dash, race] = await Promise.all([this.ledger().top(5), this.ledger().topRuns('dash', 5), this.ledger().topRuns('race', 5)]);
+      const key = JSON.stringify([rows, dash, race]);
       if (key !== this.lastBoard) {
         this.lastBoard = key;
-        this.broadcast({ t: 'board', rows, dash });
+        this.broadcast({ t: 'board', rows, dash, race });
       }
     } catch {
       /* ledger busy: next time */

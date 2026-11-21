@@ -28,10 +28,12 @@ Workflow:
 - [ ] face tint per colour, yes or no (owner)
 
 ## A4 Game props
-- [ ] flake collectible (glowing ice crystal) for the town and the runner
-- [ ] snowboard that rides the feet bones (Snow Race)
+- [x] flake collectible (glowing ice crystal) for the town and the runner (in code: instanced octahedra)
+- [x] snowboard (`art/scripts/build_board.py`): twin tip with sidecut and rocker, glowing cyan edge, banded top sheet
+  with a snowflake, bindings with highbacks and straps. In game it sits under the feet bones in any pose, and its parts
+  are baked to vertex colours (2 draw calls)
 - [ ] snowball and splat
-- [ ] runner obstacles: ice block, log, crevasse lip, rolling snowball, gate arch
+- [x] runner obstacles (in code, M3): ice spikes, log, crevasse crack, rolling snowball, slab arch, crystal canyon walls
 - [ ] trophy (leaderboard art and Sui trophy image)
 
 ## A5 Bots
@@ -39,15 +41,17 @@ Workflow:
 
 ## A6 Animation polish and new clips
 - [ ] jump: arms in a V at the peak, tucked legs
-- [ ] throw follow-through. Board stance turned sideways
+- [ ] throw follow-through
+- [x] board stance turned sideways (M4): regular stance, knees bent over the bindings, arms out, head toward the nose
 - [ ] new clips:
-  - [ ] hit/fall
+  - [x] hit/fall (M3)
+  - [x] grab (M4): knees tucked, toe-edge grab, leading arm out (Snow Race air tricks)
   - [ ] victory
   - [ ] laugh
   - [ ] point
   - [ ] sit_floor
   - [ ] carve_left/right
-  - [ ] slide (runner)
+  - [x] slide (runner, M3)
 - [ ] idle variety for bots (look around, stretch)
 
 ## A7 Delivery

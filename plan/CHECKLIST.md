@@ -37,10 +37,13 @@ Tick parts in the lane files. This page tracks gates.
   39–57 MB, GPU geometry/texture counts constant, 120–125 draw calls; the 5.6 km run was accepted by the server
 
 ## M4: Game 2, Snow Race (Dec 13–18)
-- [ ] Start: M3 audit passed
-- [ ] C3 track, snowboard physics, checkpoints, ghosts · A4 snowboard prop · A6 board/fall polish
-- [ ] Done: a full time trial against 2–3 ghosts, rewards, leaderboard
-- [ ] Audit: track readable at speed, no fall-through, ≥30 fps
+- [x] Start: M3 audit passed
+- [x] C3 track, snowboard physics, checkpoints, ghosts · A4 snowboard prop · A6 board stance + grab clip
+- [x] Done: a full time trial against ghosts (your best + the server's fastest), rewards, leaderboard page on the town
+  board (tools/race.mjs: two visits, 0:58.97 beat 1:00.09; server e2e: 25/25 incl. 6 race checks)
+- [x] Audit: corduroy piste, poles and banners read at 130 km/h; the rider moves on the analytic surface, so it can't
+  fall through; 60 fps headless, 185–203 draw calls, 128–149k triangles (was 370 calls before instancing the obstacles,
+  baking the board and culling static props)
 
 ## M5: Economy + Sui (Dec 14–24, parallel)
 - [ ] Start: M2 ledger live

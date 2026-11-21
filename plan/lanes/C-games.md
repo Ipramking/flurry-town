@@ -20,10 +20,15 @@ This lane lives in `client/src/games/`. Read the Runs and rewards contract in `.
 - [x] score = distance + 10 × Flakes. Results and reward go through `/runs`
 
 ## C3 Snow Race, snowboarding (M4)
-- [ ] downhill track from a spline: snow banks, trees, ramps, boost pads
-- [ ] board physics: carving, speed, air, landing, with the board prop on the feet
-- [ ] checkpoints, respawn, timer
-- [ ] ghosts: your best run and the top player's run
+- [x] "Flurry Peak": a 1.2 km downhill from a spline (`shared/race-track.js`, shared with the server), 275 m drop,
+  groomed piste with corduroy, snow banks, forest and boulders on the shoulders, course poles, 7 kickers with ice lips,
+  9 boost pads, trees, rocks and snowmen in the run, valley floor and a ring of peaks
+- [x] board physics: steer relative to the run (curves follow themselves), tuck, brake, carving spray, ollie, kicker
+  pops; in the air A/D spin and W grab; land square for a speed bonus (180s, 360s, grabs), land sideways and wipe out
+- [x] checkpoints with splits against your best, R to respawn (auto when stuck), timer, finish run-out and cheer
+- [x] ghosts: your best (this browser) and the fastest runs from the server, with name tags
+- [x] Mystery gate picks Avalanche Dash (random canyon) or Snow Race
+- [x] test tool: `node tools/race.mjs` (autopilot aims for boosts, dodges obstacles, spins off kickers; `--visits 2`)
 - [ ] live multiplayer race (Could)
 
 ## C4 Snowball Showdown (M6, first to cut)

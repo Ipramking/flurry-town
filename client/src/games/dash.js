@@ -6,13 +6,13 @@
 // Rendering: every prop is an instanced pool (one draw call per material plus its ink hull), so the whole canyon
 // costs about 40 draw calls however many chunks are on screen.
 import * as THREE from 'three';
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { applyToon } from '../toon.js';
 import { mat } from '../game/palette.js';
 import { makeYeti, Animator } from '../game/yeti.js';
 import { DayNight } from '../game/daynight.js';
 import { Snowfall } from '../game/snow.js';
 import { Puffs } from '../game/fx.js';
+import { UP, V, T, B, ease, clamp01, parts, Pool, crystal, openPanel, ghostify } from './kit.js';
 import { LANES, CHUNK, JUMP_V, GRAVITY, chunk, speedAt, mulberry32 } from '../../../shared/dash-track.js';
 
 const AHEAD = 7; // chunks kept in front of the player (7 x 24 m, about the fog distance)
@@ -20,72 +20,6 @@ const SLIDE_T = 0.75;
 const GRACE = 6; // seconds a hit keeps the avalanche close
 const BANK_Y = 6.2; // height of the snow banks above the canyon walls
 const ghostKey = (seed) => `ft.ghost.dash.${seed}`;
-const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
-const UP = new THREE.Vector3(0, 1, 0);
-const T = (x = 0, y = 0, z = 0, ry = 0, s = 1) => new THREE.Matrix4().compose(V(x, y, z), new THREE.Quaternion().setFromAxisAngle(UP, ry), V(s, s, s));
-const B = (w, h, d, x = 0, y = 0, z = 0, ry = 0) => new THREE.BoxGeometry(w, h, d).applyMatrix4(T(x, y, z, ry));
-const ease = (k) => k * k * (3 - 2 * k);
-const clamp01 = (k) => Math.min(1, Math.max(0, k));
-
-// group primitives by material and merge them: [[geometry, materialName, matrix?], ...] -> [[merged, name], ...]
-function parts(list) {
-  const by = new Map();
-  for (const [geo, name, m] of list) {
-    const g = geo.index ? geo.toNonIndexed() : geo;
-    if (m) g.applyMatrix4(m);
-    if (!by.has(name)) by.set(name, []);
-    by.get(name).push(g);
-  }
-  return [...by].map(([name, gs]) => [gs.length === 1 ? gs[0] : mergeGeometries(gs), name]);
-}
-
-// An instanced prop: all its meshes (and their ink hulls) share one instance-matrix buffer.
-class Pool {
-  constructor(parent, list, cap, outline = 0.02, { shadow = true } = {}) {
-    this.cap = cap;
-    this.n = 0;
-    this.matrix = new THREE.InstancedBufferAttribute(new Float32Array(cap * 16), 16);
-    this.matrix.setUsage(THREE.DynamicDrawUsage);
-    const group = new THREE.Group();
-    group.userData.outline = outline;
-    for (const [geo, name] of list) {
-      const custom = typeof name !== 'string';
-      const m = new THREE.InstancedMesh(geo, custom ? name : mat(name), cap);
-      if (custom) m.userData.outline = 0;
-      m.instanceMatrix = this.matrix;
-      m.castShadow = shadow;
-      m.receiveShadow = true;
-      group.add(m);
-    }
-    applyToon(group);
-    this.meshes = [];
-    group.traverse((o) => o.isInstancedMesh && this.meshes.push(o));
-    parent.add(group);
-    this.group = group;
-    this.end();
-  }
-
-  push(m4) {
-    if (this.n < this.cap) m4.toArray(this.matrix.array, this.n++ * 16);
-  }
-
-  end() {
-    for (const m of this.meshes) m.count = this.n;
-    this.matrix.needsUpdate = true;
-    this.n = 0;
-  }
-}
-
-// a hexagonal ice crystal with a pointed tip, flat-shaded so every facet catches the light on its own
-function crystal(r, h, name, { x = 0, y = 0, z = 0, tiltX = 0, tiltZ = 0, spin = 0 } = {}) {
-  const m = new THREE.Matrix4().compose(V(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(tiltX, spin, tiltZ, 'XZY')), V(1, 1, 1));
-  const prism = new THREE.CylinderGeometry(r, r * 1.06, h, 6, 1).translate(0, h / 2, 0).toNonIndexed();
-  const tip = new THREE.ConeGeometry(r, r * 1.5, 6, 1).translate(0, h + r * 0.75, 0).toNonIndexed();
-  const g = mergeGeometries([prism, tip]).applyMatrix4(m);
-  g.computeVertexNormals();
-  return [g, name];
-}
-
 // canyon walls: clusters of crystals leaning away from the track, boulders and drifts at their feet
 function wallParts(v) {
   const r = mulberry32(1000 + v * 77);
@@ -181,7 +115,7 @@ function crevasseParts(lanes) {
   }
   L.push([new THREE.SphereGeometry(1, 8, 5).scale(0.45, 0.14, 0.3), 'Snow', T(-w * 0.2, 0.02, -1.3)]);
   L.push([new THREE.SphereGeometry(1, 8, 5).scale(0.5, 0.16, 0.32), 'Snow', T(w * 0.25, 0.02, 1.32)]);
-  return parts(L.filter(([, n]) => typeof n === 'string')).concat(L.filter(([, n]) => typeof n !== 'string'));
+  return parts(L);
 }
 
 const treeParts = () =>
@@ -317,22 +251,7 @@ export class AvalancheDash {
     this.scene.add(this.yeti.root);
     if (!this.ghost) {
       this.ghost = makeYeti(this.gltf, { fur: '7cd8ff', acc: [] });
-      this.ghost.root.traverse((o) => {
-        if (!o.isMesh) return;
-        o.castShadow = false;
-        if (o.name.endsWith('_ink')) {
-          o.visible = false;
-          return;
-        }
-        const m = o.material;
-        const c = m.clone();
-        c.onBeforeCompile = m.onBeforeCompile;
-        c.customProgramCacheKey = m.customProgramCacheKey;
-        c.transparent = true;
-        c.opacity = 0.34;
-        c.depthWrite = false;
-        o.material = c;
-      });
+      ghostify(this.ghost.root, 0.34);
       this.ghostAnim = new Animator(this.ghost);
       this.scene.add(this.ghost.root);
     }
@@ -461,46 +380,9 @@ export class AvalancheDash {
     setTimeout(() => this.resolveRun?.(result), reason === 'quit' ? 250 : 2700);
   }
 
-  // a modal panel; resolves with the chosen button's key. buttons: [[key, label, {primary, disabled, hotkey}]]
+  // a modal panel (kit.openPanel); resolves with the chosen button's key
   panel(title, rows, note, buttons) {
-    const p = this.$('.dash-panel');
-    p.querySelector('h2').textContent = title;
-    const list = p.querySelector('.rows');
-    list.innerHTML = rows.map(([k, v, cls]) => `<div class="${cls ?? ''}"><span>${k}</span><b>${v}</b></div>`).join('');
-    list.style.display = rows.length ? '' : 'none';
-    p.querySelector('.note').textContent = note ?? '';
-    const actions = p.querySelector('.actions');
-    actions.innerHTML = '';
-    p.classList.add('on');
-    return new Promise((resolve) => {
-      let settled = false;
-      const done = (key) => {
-        if (settled) return;
-        settled = true;
-        removeEventListener('keydown', onKey, true);
-        p.classList.remove('on');
-        document.activeElement?.blur?.();
-        resolve(key);
-      };
-      const onKey = (e) => {
-        const b = buttons.find(([, , o]) => o?.hotkey?.includes(e.code) && !o.disabled);
-        if (b) {
-          e.preventDefault();
-          e.stopPropagation();
-          done(b[0]);
-        }
-      };
-      const keyName = (c) => (c === 'Escape' ? 'Esc' : c.replace('Key', ''));
-      for (const [key, label, o = {}] of buttons) {
-        const el = document.createElement('button');
-        el.className = `btn ${o.primary ? 'primary' : 'ghost'}`;
-        el.disabled = !!o.disabled;
-        el.innerHTML = `${label}${o.hotkey ? ` <kbd>${keyName(o.hotkey[0])}</kbd>` : ''}`;
-        el.onclick = () => done(key);
-        actions.appendChild(el);
-      }
-      setTimeout(() => !settled && addEventListener('keydown', onKey, true), 350); // ignore keys still held from the run
-    });
+    return openPanel(this.$('.dash-panel'), title, rows, note, buttons);
   }
 
   // results: resolves true for "Run again", false for "Back to town"

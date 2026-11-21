@@ -3,6 +3,7 @@
 // 2) WebSocket: hello with the token, walk to the nearest Flake in legal steps, collect it, see the balance rise.
 import { Ed25519Keypair } from '@mysten/sui/keypairs/ed25519';
 import { maxDistance, flakesWithin } from '../../shared/dash-track.js';
+import { IDEAL, FLAKES as RACE_FLAKES } from '../../shared/race-track.js';
 
 const API = process.env.API ?? 'http://127.0.0.1:8787';
 const ORIGIN = 'http://localhost:5173';
@@ -105,5 +106,23 @@ ok(gf.reward === 0 && gf.score === 9, 'guest run scores but earns nothing');
 const s4 = await (await post('/runs/start', { game: 'dash' }, token)).json();
 const stolen = await post('/runs/finish', { runId: s4.runId, durationMs: 1000, distance: 5, flakes: 0 });
 ok(stolen.status === 400, "finishing someone else's run as a guest -> rejected");
+// Snow Race: splits checked against a perfect run; the best run's ghost is kept for others to race
+const r1 = await (await post('/runs/start', { game: 'race' }, token)).json();
+const fast = await post('/runs/finish', { runId: (await (await post('/runs/start', { game: 'race' }, token)).json()).runId, timeMs: Math.round(IDEAL.time * 0.5), splits: IDEAL.splits.map((x) => Math.round(x * 0.5)), flakes: 0 }, token);
+ok(fast.status === 400, 'race: faster than a perfect run -> rejected');
+const back = await post('/runs/finish', { runId: (await (await post('/runs/start', { game: 'race' }, token)).json()).runId, timeMs: IDEAL.time * 2, splits: [...IDEAL.splits.map((x) => x * 2)].reverse(), flakes: 0 }, token);
+ok(back.status === 400, 'race: splits out of order -> rejected');
+const greedyR = await post('/runs/finish', { runId: (await (await post('/runs/start', { game: 'race' }, token)).json()).runId, timeMs: IDEAL.time * 2, splits: IDEAL.splits.map((x) => x * 2), flakes: RACE_FLAKES.length + 1 }, token);
+ok(greedyR.status === 400, 'race: more Flakes than the course holds -> rejected');
+const splits = IDEAL.splits.map((x) => Math.round(x * 0.9));
+const tMs = splits[splits.length - 1];
+await sleep(Math.max(0, tMs - 2500));
+const ghost = { v: 1, samples: Array.from({ length: 30 }, (_, i) => [i / 10, 40 + i, 0, 0, 0, 0, 0]) };
+const rf = await (await post('/runs/finish', { runId: r1.runId, timeMs: tMs, splits, flakes: 10, ghost }, token)).json();
+ok(rf.score === tMs && rf.best === true && rf.reward >= 11, `race: honest run -> ${(tMs / 1000).toFixed(1)} s, reward ${rf.reward}, rank ${rf.rank}`);
+const gl = await (await fetch(`${API}/ghosts?game=race&n=3`, { headers: { Origin: ORIGIN } })).json();
+ok(gl.ghosts?.some((g) => g.score === tMs && g.data?.samples?.length === 30), 'race: best run kept as a ghost for others');
+const boards = await (await fetch(`${API}/boards`, { headers: { Origin: ORIGIN } })).json();
+ok(boards.race?.some((r) => r.n === tMs), 'race: time on the board (fastest first)');
 console.log(process.exitCode ? 'SOME CHECKS FAILED' : 'ALL CHECKS PASSED');
 process.exit(process.exitCode ?? 0);

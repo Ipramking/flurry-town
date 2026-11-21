@@ -96,7 +96,8 @@ No private keys or seed phrases ever leave the wallet.
 **Runs and rewards (C ↔ D).**
 1. `POST /runs/start {game, mode}` returns `{runId, seed}`. `mode` is `daily` (today's shared track) or `random`.
 2. `POST /runs/finish {runId, durationMs, ...claim}` returns `{score, reward, capped, best, rank, balance}`.
-   Dash claims `{distance, flakes}`.
+   Dash claims `{distance, flakes}`. Snow Race claims `{timeMs, splits, flakes, ghost}`.
+3. `GET /ghosts?game=race&n=3` returns the fastest runs' replays to race against.
 
 The server rebuilds the track from the run's seed (code shared with the client in `shared/`), checks the time
 window, the speed curve and what the track actually holds, recomputes the score, and applies daily earn caps.

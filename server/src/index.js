@@ -63,8 +63,15 @@ export default {
 
       if (url.pathname === '/boards') {
         const ledger = env.LEDGER.get(env.LEDGER.idFromName('main'));
-        const [flakes, dash] = await Promise.all([ledger.top(5), ledger.topRuns('dash', 5)]);
-        return json({ flakes, dash }, 200, cors);
+        const [flakes, dash, race] = await Promise.all([ledger.top(5), ledger.topRuns('dash', 5), ledger.topRuns('race', 5)]);
+        return json({ flakes, dash, race }, 200, cors);
+      }
+
+      if (url.pathname === '/ghosts') {
+        const game = String(url.searchParams.get('game') ?? '');
+        if (game !== 'race') return json({ ghosts: [] }, 200, cors);
+        const ledger = env.LEDGER.get(env.LEDGER.idFromName('main'));
+        return json({ ghosts: await ledger.topGhosts(game, Number(url.searchParams.get('n') ?? 3)) }, 200, cors);
       }
 
       if (url.pathname === '/join') {

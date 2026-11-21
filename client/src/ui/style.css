@@ -124,3 +124,22 @@ button { font: inherit; cursor: pointer; }
 .dash-panel .note:empty { display: none; }
 .btn kbd { font: 800 11px Nunito, sans-serif; opacity: 0.75; border: 1.5px solid currentColor; border-radius: 6px; padding: 0 5px; margin-left: 6px; vertical-align: 2px; }
 .btn:disabled { opacity: 0.45; cursor: not-allowed; }
+
+/* ---- Snow Race (reuses the Dash HUD pieces) */
+.race .race-time b { min-width: 6.4ch; text-align: center; }
+.race .cp-pill span { color: #9fb0d0; font-size: 14px; }
+.race-speed { position: absolute; right: 24px; bottom: 74px; display: flex; align-items: baseline; gap: 6px; font-family: Gluten, Nunito, sans-serif; color: #fff; text-shadow: 3px 3px 0 var(--ink), -2px -2px 0 var(--ink), 2px -2px 0 var(--ink), -2px 2px 0 var(--ink); }
+.race-speed b { font-size: 56px; font-weight: 800; font-variant-numeric: tabular-nums; }
+.race-speed span { font-size: 18px; color: var(--ice); }
+.race-split { position: absolute; left: 50%; top: 98px; transform: translateX(-50%); opacity: 0; background: var(--glass); border: 3px solid var(--ink); border-radius: 999px; padding: 6px 16px; font-weight: 900; font-size: 15px; white-space: nowrap; }
+.race-split b { font-family: Gluten, Nunito, sans-serif; font-size: 20px; margin-left: 6px; }
+.race-split.on { animation: ft-split 2.8s ease forwards; }
+@keyframes ft-split { 0% { opacity: 0; transform: translate(-50%, -6px); } 10%, 82% { opacity: 1; transform: translate(-50%, 0); } 100% { opacity: 0; } }
+.race-split .ahead { color: #5ee49a; }
+.race-split .behind { color: #ff8a7a; }
+.race-pop { position: absolute; left: 50%; top: 30%; transform: translate(-50%, -50%); opacity: 0; font-family: Gluten, Nunito, sans-serif; font-weight: 800; font-size: 46px; color: #fff; white-space: nowrap; text-shadow: 4px 4px 0 var(--ink), -2px -2px 0 var(--ink), 2px -2px 0 var(--ink), -2px 2px 0 var(--ink); }
+.race-pop.on { animation: ft-trick 1.3s cubic-bezier(0.2, 1.5, 0.4, 1) forwards; }
+@keyframes ft-trick { 0% { opacity: 0; transform: translate(-50%, -50%) scale(0.5); } 15% { opacity: 1; transform: translate(-50%, -50%) scale(1.08); } 70% { opacity: 1; transform: translate(-50%, -54%) scale(1); } 100% { opacity: 0; transform: translate(-50%, -62%) scale(0.96); } }
+.race-pop.gold { color: var(--warm); }
+.race-pop.cyan { color: var(--ice); }
+.race-pop.warn { color: #ffb3a8; }
