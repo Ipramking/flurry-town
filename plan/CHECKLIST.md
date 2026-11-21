@@ -68,12 +68,13 @@ Tick parts in the lane files. This page tracks gates.
 - [ ] Audit: hits feel fair at 150 ms simulated latency; results reach the on-chain board
 
 ## M8: Lucky Igloo + world events (Dec 17–21), cut first if late
-- [ ] C7 wheel, ice fishing, snow globes (`sui::random`, Flakes/cosmetics only, odds shown) · H8 Aurora Hour, Blizzard Night, Avalanche Alarm
+- [x] C7 Lucky Igloo wheel (`sui::random`, Flakes/cosmetics only, odds shown on the wheel and on-chain, 20 spins a day) · [ ] ice fishing · [ ] snow globes
+- [x] H8 Aurora Hour + Blizzard (shared clock, golden Flakes, whiteout) · [ ] Avalanche Alarm (co-op)
 - [ ] Done: a provably fair spin on testnet, paid in Flakes, prize visible in the wardrobe
 - [ ] Audit: no cash value anywhere; odds match the Move code
 
 ## M9: Ship (Dec 22–29)
 - [ ] Start: Must column of the cut line complete
-- [ ] G2 deploy · G3 README · G4 demo video · G5 logo + description + submit · G6 organizer comms closed
+- [ ] G2 deploy · [x] G3 README (draft) · G4 demo video · G5 logo + description + submit · G6 organizer comms closed
 - [ ] Done: submitted, links work in a fresh browser with a fresh wallet
 - [ ] Audit: owner watched the video and clicked through the live site
