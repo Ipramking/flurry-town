@@ -33,3 +33,5 @@ move/**/build.json
 move/**/build.err
 # local Sui network deployment (testnet IDs are committed)
 server/chain/localnet.json
+client/.dev.pid
+client/.dev.log*

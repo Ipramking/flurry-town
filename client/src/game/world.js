@@ -11,6 +11,7 @@ export const GATES = [
   { id: 'mystery', name: 'Mystery Gate', x: 0, z: 24, ry: Math.PI, theme: 'Purple', glow: 0xb48cff, opens: 'M3' },
 ];
 export const WALK_RADIUS = 44;
+export const LUCKY_AT = { x: 10.5, z: 12.5 }; // the Lucky Igloo (prize wheel)
 
 function mulberry32(a) {
   return () => {
@@ -260,6 +261,32 @@ export function buildTown({ quality = 'high' } = {}) {
   wsign.userData.outline = 0;
   root.add(wsign);
   box(-10.5, 12.5, 1.8, 0.9, Math.atan2(10.5, -12.5));
+
+  // the Lucky Igloo: a snow-block dome with a prize wheel over the door and string lights (glow at night)
+  const lgBase = M(LUCKY_AT.x, 0, LUCKY_AT.z, Math.atan2(-LUCKY_AT.x, -LUCKY_AT.z));
+  T.add(new THREE.SphereGeometry(2.5, 20, 10, 0, Math.PI * 2, 0, Math.PI / 2), 'Snow', at(lgBase, 0, 0, -0.4));
+  for (const [h, r] of [[0.8, 2.37], [1.55, 1.97], [2.15, 1.28]]) T.add(new THREE.TorusGeometry(r, 0.045, 5, 40), 'SnowShade', at(lgBase, 0, h, -0.4, 0, 1, 1, 1, Math.PI / 2));
+  T.add(new THREE.BoxGeometry(1.9, 1.5, 1.4), 'Snow', at(lgBase, 0, 0.75, 2.3));
+  T.add(new THREE.SphereGeometry(0.98, 14, 6, 0, Math.PI * 2, 0, Math.PI / 2), 'Snow', at(lgBase, 0, 1.48, 2.3, 0, 1, 0.55, 0.72));
+  T.add(new THREE.BoxGeometry(1.0, 1.22, 0.05), 'Ink', at(lgBase, 0, 0.61, 3.01));
+  T.add(new THREE.BoxGeometry(0.16, 1.5, 0.16), 'WoodDark', at(lgBase, 0, 2.15, 1.75));
+  T.add(new THREE.CylinderGeometry(0.98, 0.98, 0.14, 28).rotateX(Math.PI / 2), 'Gold', at(lgBase, 0, 3.05, 1.9));
+  ['Red', 'Cyan', 'Purple', 'Gold', 'Pink', 'Ice', 'Lime', 'Orange'].forEach((mat, k) => {
+    T.add(new THREE.CircleGeometry(0.84, 6, (k * Math.PI) / 4, Math.PI / 4), mat, at(lgBase, 0, 3.05, 1.98));
+  });
+  T.add(new THREE.SphereGeometry(0.12, 10, 8), 'Ink', at(lgBase, 0, 3.05, 2.0));
+  T.add(new THREE.ConeGeometry(0.13, 0.3, 8).rotateX(Math.PI), 'Red', at(lgBase, 0, 4.12, 1.98));
+  const lsign = new THREE.Mesh(new THREE.PlaneGeometry(1.8, 0.4), new THREE.MeshStandardMaterial({ name: 'Sign', map: textTexture('Lucky Igloo', { size: 96 }) }));
+  lsign.applyMatrix4(at(lgBase, 0, 1.36, 3.02));
+  lsign.userData.outline = 0;
+  root.add(lsign);
+  for (let k = 0; k < 14; k++) {
+    const a = (k / 14) * Math.PI * 2;
+    const p = V(Math.cos(a) * 2.36, 0.95 + 0.12 * Math.sin(a * 3), Math.sin(a) * 2.36 - 0.4).applyMatrix4(lgBase);
+    T.add(new THREE.SphereGeometry(0.07, 6, 5), k % 2 ? 'EmitWarm' : 'EmitCyan', M(p.x, p.y, p.z));
+    if (k % 2 === 0) glowAt(p, k % 4 ? 0x7cd8ff : 0xffbf66, 0.9);
+  }
+  circle(LUCKY_AT.x, LUCKY_AT.z, 2.7);
 
   // lamps along the paths (glow at night)
   for (const g of GATES) {
