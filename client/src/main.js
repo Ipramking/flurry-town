@@ -228,7 +228,8 @@ async function boot() {
     } catch {
       /* offline: stays town-1 and the connect below fails fast */
     }
-    const welcome = await net.connect(`${WS}/ws?room=${room}`, { t: 'hello', token: who.token ?? null, name: who.name, fur: prefs.fur, acc: prefs.acc });
+    const at = player ? { x: player.root.position.x, z: player.root.position.z } : {};
+    const welcome = await net.connect(`${WS}/ws?room=${room}`, { t: 'hello', token: who.token ?? null, name: who.name, fur: prefs.fur, acc: prefs.acc, ...at });
     if (!welcome) {
       hud.setOnline(0, false);
       hud.toast('Town server offline: exploring solo');
@@ -335,10 +336,20 @@ async function boot() {
     hud.quest(null);
     markers.clearItems();
     hud.setOnline(0, false);
-    hud.toast('Lost the town server');
+    hud.toast('Lost the town server: reconnecting…', 3000);
     remotes.clear();
     flakes.clear();
+    reconnect(1);
   });
+  // come back on our own after a server restart or a network blip (backing off up to 20 s)
+  const reconnect = (attempt) => {
+    setTimeout(async () => {
+      if (!me || net.ready) return;
+      await connect(me);
+      if (net.ready) hud.toast('Back in town!', 2000);
+      else reconnect(attempt + 1);
+    }, Math.min(20000, 1500 * attempt));
+  };
   hud.onChat = (text) => {
     if (net.ready) net.send({ t: 'chat', text });
     else if (myTag) tags.say(myTag, text, performance.now());

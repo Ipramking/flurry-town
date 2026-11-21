@@ -379,6 +379,13 @@ export class TownRoom extends DurableObject {
       }
     }
     Object.assign(p, allowedLook(m.fur, m.acc, p.owned)); // you can only wear what's free or yours
+    // reconnecting after a blip: carry on from where you were (anywhere inside the town)
+    const sx = Number(m.x);
+    const sz = Number(m.z);
+    if (Number.isFinite(sx) && Number.isFinite(sz) && Math.hypot(sx, sz) <= WALK_RADIUS) {
+      p.x = sx;
+      p.z = sz;
+    }
     this.players.set(id, p);
     ws.serializeAttachment(this.attachment(p));
     this.startWorld();
