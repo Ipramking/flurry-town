@@ -191,6 +191,10 @@ export class Remotes {
       else if (s1.a === 'run') r.anim.to('run', { timeScale: Math.max(0.8, speed / 3.4) });
       else r.anim.to(s1.a, { once: s1.a === 'jump' || s1.a === 'throw' });
 
+      // someone walking right past the camera would fill the screen: hide them while they're that close
+      const dc = Math.hypot(camera.position.x - root.position.x, camera.position.y - root.position.y - 1, camera.position.z - root.position.z);
+      const show = r.lod !== 'far' && dc > 1.5;
+      if (root.visible !== show) root.visible = show;
       if (r.lod !== 'far') r.yeti.mixer.update(dt);
       if (r.tagged || r.tag.until) this.tags.place(r.tag, root.position, camera, now, w, h, 26);
       else r.tag.el.style.display = 'none';
