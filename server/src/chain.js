@@ -20,7 +20,7 @@ export function chainConfig(env) {
     town: env.FLURRY_TOWN,
     shop: env.FLURRY_SHOP ?? null,
     gameCap: env.FLURRY_GAMECAP,
-    boards: { dash: env.FLURRY_BOARD_DASH ?? null, race: env.FLURRY_BOARD_RACE ?? null, sumo: env.FLURRY_BOARD_SUMO ?? null },
+    boards: { dash: env.FLURRY_BOARD_DASH ?? null, race: env.FLURRY_BOARD_RACE ?? null, sumo: env.FLURRY_BOARD_SUMO ?? null, snowball: env.FLURRY_BOARD_SNOWBALL ?? null },
     wheel: env.FLURRY_WHEEL ?? null,
   };
 }

@@ -81,7 +81,7 @@ if (!ids.package || !ids.town || !ids.gameCap) throw new Error(`could not find t
 // 2) boards, display, shop
 // one board per transaction, so each new Board id is unambiguous
 ids.boards = {};
-for (const [game, lower] of [['dash', false], ['race', true], ['sumo', false]]) {
+for (const [game, lower] of [['dash', false], ['race', true], ['sumo', false], ['snowball', false]]) {
   const b = new Transaction();
   b.moveCall({ target: `${ids.package}::board::open`, arguments: [b.object(ids.gameCap), b.pure.string(game), b.pure.bool(lower), b.pure.u64(20)] });
   ids.boards[game] = (await run(b, `board ${game}`)).created.find((o) => o.type.endsWith('::board::Board'))?.id ?? null;
@@ -138,6 +138,7 @@ const env = {
   FLURRY_BOARD_DASH: ids.boards.dash,
   FLURRY_BOARD_RACE: ids.boards.race,
   FLURRY_BOARD_SUMO: ids.boards.sumo,
+  FLURRY_BOARD_SNOWBALL: ids.boards.snowball,
   FLURRY_WHEEL: ids.wheel,
 };
 const devVars = resolve(here, '../.dev.vars');
