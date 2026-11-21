@@ -523,6 +523,8 @@ async function boot() {
   window.__sound = sound;
   window.__town = {
     follow,
+    renderer,
+    scene,
     get player() {
       return player;
     },
