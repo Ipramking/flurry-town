@@ -112,6 +112,7 @@ async function boot() {
   // mouse look: allowed in town while nothing wants the cursor
   follow.canLock = () => mode === 'town' && !!player && !dialogue.isOpen && !wardrobe.isOpen && !lucky.isOpen && !trophyCase.isOpen && !hud.chatOpen && !document.querySelector('.welcome');
   let lookTold = false;
+  let cursorHidden = false;
   follow.onLock = (on) => {
     if (on && !lookTold) {
       lookTold = true;
@@ -672,6 +673,9 @@ async function boot() {
     const game = { dash, race, sumo, snowball }[mode] ?? null;
     minimap.show(!!player && !game?.active && mode === 'town');
     if (follow.locked && !follow.canLock()) follow.unlock(); // a panel, the chat or a game wants the cursor
+    // keyboard-only runs (Dash, Race): no cursor in the middle of the screen until a menu shows
+    const runOn = (mode === 'dash' || mode === 'race') && !!game?.active && !game.ui?.querySelector('.dash-panel.on');
+    if (runOn !== cursorHidden) document.body.classList.toggle('nocursor', (cursorHidden = runOn));
     if (game?.active) {
       game.update(dt, input, forcedPhase ?? phaseNow(), time);
       renderer.render(game.scene, game.camera);
