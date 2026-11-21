@@ -70,6 +70,9 @@ export class DayNight {
 
     // northern lights: an open cylinder arc in the north sky, additive, only at night
     this.auroraU = { uTime: { value: 0 }, uOpacity: { value: 0 } };
+    this.auroraOn = false; // Aurora Hour (world event)
+    this.auroraBoost = 0;
+    this.storm = 0; // blizzard: 0..1, thickens the fog
     this.aurora = new THREE.Mesh(
       new THREE.CylinderGeometry(300, 300, 190, 96, 1, true, Math.PI - 1.25, 2.5),
       new THREE.ShaderMaterial({
@@ -157,8 +160,13 @@ export class DayNight {
       this.shadowOwner = owner;
     }
     this.aurora.position.set(c.x, c.y + 120, c.z); // spans ~5°–38° above the horizon, over the mountain ridges
-    this.auroraU.uTime.value = time;
-    this.auroraU.uOpacity.value = (1 - day) * 0.9;
+    this.auroraBoost += ((this.auroraOn ? 1 : 0) - this.auroraBoost) * 0.02; // eases in and out over a few seconds
+    this.auroraU.uOpacity.value = (1 - day) * 0.9 * (1 + this.auroraBoost * 0.9);
+    // the aurora keeps its own clock so speeding it up never makes it jump
+    const adt = Math.max(0, time - (this.lastTime ?? time));
+    this.lastTime = time;
+    this.auroraClock = (this.auroraClock ?? time) + adt * (1 + this.auroraBoost * 1.5);
+    this.auroraU.uTime.value = this.auroraClock;
     this.sun.color.set(0xfff3e2).lerp(C(0xffa266), dusk * 0.8);
     this.sun.intensity = 2.1 * day;
     this.moon.intensity = 1.7 * (1 - day);
@@ -170,7 +178,10 @@ export class DayNight {
     const hor = SKY.night.horizon.clone().lerp(SKY.day.horizon, day).lerp(SKY.dusk.horizon, dusk * 0.75);
     this.skyUniforms.top.value.copy(top);
     this.skyUniforms.horizon.value.copy(hor);
-    this.scene.fog.color.copy(hor);
+    this.scene.fog.color.copy(hor).lerp(C(0xe6eef8), this.storm * 0.85);
+    if (this.fogBase === undefined) this.fogBase = { near: this.scene.fog.near, far: this.scene.fog.far };
+    this.scene.fog.near = this.fogBase.near + (2 - this.fogBase.near) * this.storm;
+    this.scene.fog.far = this.fogBase.far + (34 - this.fogBase.far) * this.storm;
     this.sky.position.copy(c);
     this.stars.position.copy(c);
     this.stars.material.opacity = 1 - day;

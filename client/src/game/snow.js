@@ -30,6 +30,7 @@ export class Snowfall {
     this.points.frustumCulled = false;
     scene.add(this.points);
     this.t = 0;
+    this.storm = 0; // 0..1: blizzard (set by the world event, eased in by the caller)
   }
 
   update(dt, camera) {
@@ -39,8 +40,8 @@ export class Snowfall {
     const cz = camera.position.z;
     for (let i = 0; i < this.n; i++) {
       const k = i * 3;
-      p[k + 1] -= this.speed[i] * dt;
-      p[k] += Math.sin(this.t * 0.7 + this.seed[i]) * 0.25 * dt;
+      p[k + 1] -= this.speed[i] * dt * (1 + this.storm * 2.4);
+      p[k] += (Math.sin(this.t * 0.7 + this.seed[i]) * 0.25 + this.storm * (5 + Math.sin(this.seed[i]) * 2)) * dt;
       if (p[k + 1] < 0) p[k + 1] += HEIGHT;
       if (p[k] - cx > SIZE / 2) p[k] -= SIZE;
       else if (p[k] - cx < -SIZE / 2) p[k] += SIZE;
@@ -48,5 +49,6 @@ export class Snowfall {
       else if (p[k + 2] - cz < -SIZE / 2) p[k + 2] += SIZE;
     }
     this.points.geometry.attributes.position.needsUpdate = true;
+    this.points.material.size = 0.09 + this.storm * 0.17;
   }
 }

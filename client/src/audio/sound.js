@@ -321,6 +321,32 @@ export class Sound {
     if (this.music) this.music.gain.setTargetAtTime(this.musicVol * v, this.ctx.currentTime, tc);
   }
 
+  // a howling wind loop for blizzards (k = 0..1)
+  wind(k) {
+    if (!this.ctx) return;
+    const c = this.ctx;
+    if (!this.windGain) {
+      const n = c.createBufferSource();
+      n.buffer = this.noise;
+      n.loop = true;
+      const f = c.createBiquadFilter();
+      f.type = 'bandpass';
+      f.frequency.value = 420;
+      f.Q.value = 1.4;
+      const lfo = c.createOscillator();
+      lfo.frequency.value = 0.18;
+      const lfoGain = c.createGain();
+      lfoGain.gain.value = 220;
+      lfo.connect(lfoGain).connect(f.frequency);
+      this.windGain = c.createGain();
+      this.windGain.gain.value = 0;
+      n.connect(f).connect(this.windGain).connect(this.sfx);
+      n.start();
+      lfo.start();
+    }
+    this.windGain.gain.setTargetAtTime(k * 0.22, c.currentTime, 0.8);
+  }
+
   // ---- effects
   tone(freq, dur, { type = 'sine', vol = 0.2, at = 0, glide = 0, attack = 0.005 } = {}) {
     if (!this.on) return;
@@ -412,6 +438,9 @@ export class Sound {
       case 'splash':
         this.hiss(0.7, { freq: 900, sweep: 0.35, q: 0.4, vol: 0.25 });
         this.tone(220, 0.25, { vol: 0.1, glide: 0.4, at: 0.02 });
+        break;
+      case 'event': // a shimmering sting for world events
+        [784, 988, 1175, 1568, 1976].forEach((f, i) => this.tone(f, 0.9, { vol: 0.05, at: i * 0.06 }));
         break;
       case 'win':
         [523, 659, 784, 1047, 1319].forEach((f, i) => this.tone(f, 0.45, { type: 'triangle', vol: 0.08, at: i * 0.1 }));

@@ -194,6 +194,16 @@ async function boot() {
     },
   });
   let quest = null;
+  // world events (shared/events.js): Aurora Hour and Blizzard
+  const events = { aurora: false, blizzard: false };
+  let storm = 0;
+  const setEvent = (name, on, announce) => {
+    if (!(name in events) || events[name] === on) return;
+    events[name] = on;
+    if (name === 'aurora') dayNight.auroraOn = on;
+    if (announce && on) sound.play('event');
+    hud.banner(events.aurora ? 'Aurora Hour! Golden Flakes are falling, worth 5 each' : events.blizzard ? 'Blizzard! Flakes are blowing in thick and fast' : null);
+  };
   let fixK = 0;
   let lastFix = 0;
   let lastTake = 0;
@@ -220,7 +230,8 @@ async function boot() {
     myFlakes = welcome.balance ?? 0;
     // the server only lets you wear free looks and ones you own: show what it decided
     if (welcome.you.fur && (welcome.you.fur !== prefs.fur || JSON.stringify(welcome.you.acc) !== JSON.stringify(prefs.acc))) wearLook({ fur: welcome.you.fur, acc: welcome.you.acc ?? [] }, { tell: false });
-    for (const [id, x, z] of welcome.flakes) flakes.set(id, x, z);
+    for (const [id, x, z, g] of welcome.flakes) flakes.set(id, x, z, g);
+    for (const [name, on] of Object.entries(welcome.events ?? {})) setEvent(name, on, false);
     hud.setFlakes(welcome.balance ?? 0);
     if (welcome.you.guest) hud.toast('Exploring as a guest: Flakes reset when you leave');
   };
@@ -234,6 +245,7 @@ async function boot() {
     if (!remotes.chat(m.id, m.text, now)) snowmen.chat(m.id, m.text, now);
   });
   net.on('na', (m) => snowmen.setAnim(m.id, m.a));
+  net.on('event', (m) => setEvent(m.name, !!m.on, true));
   net.on('npc', (m) => {
     if (m.close) return dialogue.close();
     if (mode !== 'town') return;
@@ -262,7 +274,7 @@ async function boot() {
   });
   net.on('fix', (m) => (fixK = m.k));
   net.on('f', (m) => {
-    if (m.on) return flakes.set(m.id, m.x, m.z);
+    if (m.on) return flakes.set(m.id, m.x, m.z, m.g);
     flakes.remove(m.id, m.by === net.id);
     if (m.by === net.id) sound.play('flake');
   });
@@ -534,6 +546,7 @@ async function boot() {
   window.__fps = 0;
 
   let lastPos = null;
+  let lastWind = null;
   let stepT = 0;
   let musicT = 0;
   renderer.setAnimationLoop(() => {
@@ -572,6 +585,13 @@ async function boot() {
     else yeti.mixer.update(dt);
     follow.update(dt, player?.root.position, time, town.colliders);
     const focus = player ? player.root.position : SHOWCASE_AT;
+    storm += ((events.blizzard ? 1 : 0) - storm) * Math.min(1, dt * 0.5);
+    snow.storm = storm;
+    dayNight.storm = storm;
+    if (Math.abs(storm - (lastWind ?? -1)) > 0.02) {
+      lastWind = storm;
+      sound.wind(storm);
+    }
     const st = dayNight.update(forcedPhase ?? phaseNow(), camera, focus, time);
     musicT -= dt;
     if (musicT <= 0) {

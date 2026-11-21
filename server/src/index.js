@@ -89,6 +89,15 @@ export default {
         return json(r, 200, cors);
       }
 
+      // test hook for local runs only: force a world event in a town room (on=1|0, or clear to follow the clock)
+      if (url.pathname === '/dev/event' && env.DEV_TOOLS === '1' && ['127.0.0.1', 'localhost'].includes(url.hostname)) {
+        const room = url.searchParams.get('room') ?? 'town-1';
+        if (!/^town-\d{1,3}$/.test(room)) return json({ error: 'bad room' }, 400, cors);
+        const on = url.searchParams.get('on');
+        const r = await env.TOWN.get(env.TOWN.idFromName(room)).forceEvent(String(url.searchParams.get('name')), on === 'clear' ? null : on === '1');
+        return json(r, 200, cors);
+      }
+
       // what's mirrored on Sui (public ids, queue size, recent transaction digests)
       if (url.pathname === '/chain') {
         return json(await env.LEDGER.get(env.LEDGER.idFromName('main')).chainStatus(), 200, cors);

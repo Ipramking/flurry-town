@@ -222,3 +222,8 @@ button { font: inherit; cursor: pointer; }
 .lk-msg.warn { color: var(--warm); }
 .lk-msg .tx { display: block; margin-top: 2px; font-size: 12px; font-weight: 700; color: #9fb0d0; font-family: ui-monospace, monospace; }
 .lk-foot { display: flex; align-items: center; justify-content: space-between; gap: 12px; font-size: 12.5px; color: #9fb0d0; }
+
+/* ---- world events */
+.event-banner { position: absolute; left: 50%; top: 64px; transform: translate(-50%, -6px); opacity: 0; transition: opacity 0.4s, transform 0.4s; background: linear-gradient(90deg, #8657da, #2f6bd1, #1da78c); color: #fff; border: 3px solid var(--ink); border-radius: 999px; padding: 8px 18px; font: 800 16px Gluten, Nunito, sans-serif; box-shadow: 0 4px 0 var(--ink), 0 0 24px rgba(124, 216, 255, 0.45); white-space: nowrap; }
+.event-banner.on { opacity: 1; transform: translate(-50%, 0); animation: ft-glow 2.4s ease-in-out infinite; }
+@keyframes ft-glow { 50% { box-shadow: 0 4px 0 var(--ink), 0 0 36px rgba(180, 140, 255, 0.7); } }

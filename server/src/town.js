@@ -15,6 +15,7 @@ import {
 import { NpcMemory } from './memory.js';
 import { flavour } from './voice.js';
 import { allowedLook } from '../../shared/cosmetics.js';
+import { eventsAt } from '../../shared/events.js';
 
 const TICK_MS = 100;
 const ACTIVE_FLAKES = 18;
@@ -54,6 +55,8 @@ export class TownRoom extends DurableObject {
     this.boardAt = 0;
     this.gossipCache = { at: 0, g: null };
     this.ticks = 0;
+    this.events = { aurora: false, blizzard: false };
+    this.forced = {}; // dev hook: force an event on or off for testing
     this.memory = new NpcMemory(env, { memoryQuota: (d, i) => this.ledger().memoryQuota(d, i) });
     for (const ws of ctx.getWebSockets()) {
       const p = ws.deserializeAttachment();
@@ -123,6 +126,7 @@ export class TownRoom extends DurableObject {
       }
     }
     if (++this.ticks % 20 === 0) this.prefetchMemories();
+    if (this.ticks % 10 === 0) this.checkEvents();
     const p = [];
     for (const q of this.players.values()) p.push([q.id, r2(q.x), r2(q.z), r2(q.ry), q.a]);
     for (const b of this.bots) p.push([b.id, r2(b.x), r2(b.z), r2(b.ry), b.a]);
@@ -159,6 +163,46 @@ export class TownRoom extends DurableObject {
     b.z += (dz / d) * step;
     b.ry = Math.atan2(dx, dz);
     b.a = 'walk';
+  }
+
+  // ---- world events on the shared clock (shared/events.js): every room agrees without syncing
+  checkEvents() {
+    const ev = { ...eventsAt(Date.now()), ...this.forced };
+    if (ev.aurora !== this.events.aurora) {
+      this.events.aurora = ev.aurora;
+      if (ev.aurora) {
+        // golden Flakes (worth 5) fall in free spots
+        const taken = [...this.flakes.values()];
+        const free = FLAKE_SPOTS.filter(([x, z]) => !taken.some((f) => f.x === x && f.z === z)).sort(() => Math.random() - 0.5).slice(0, 7);
+        for (const [x, z] of free) {
+          const id = this.nextFlake++;
+          this.flakes.set(id, { x, z, gold: true });
+          this.broadcast({ t: 'f', id, x, z, on: 1, g: 1 });
+        }
+        this.npcSay('sirflake', 'Hear ye! Aurora Hour! Golden Flakes are falling all over town!', 'happy');
+      } else {
+        for (const [id, f] of this.flakes) {
+          if (!f.gold) continue;
+          this.flakes.delete(id);
+          this.broadcast({ t: 'f', id, on: 0 });
+        }
+      }
+      this.broadcast({ t: 'event', name: 'aurora', on: ev.aurora ? 1 : 0 });
+    }
+    if (ev.blizzard !== this.events.blizzard) {
+      this.events.blizzard = ev.blizzard;
+      if (ev.blizzard) this.npcSay('sleet', 'Hmph. A blizzard. Of course. At least the Flakes come quicker.', 'grumpy');
+      this.broadcast({ t: 'event', name: 'blizzard', on: ev.blizzard ? 1 : 0 });
+    }
+  }
+
+  // dev hook (RPC from /dev/event): force an event on/off, or null to follow the clock again
+  async forceEvent(name, on) {
+    if (on === null) delete this.forced[name];
+    else this.forced[name] = !!on;
+    this.startWorld();
+    this.checkEvents();
+    return { ...this.events };
   }
 
   // walking up to an NPC fetches what it remembers about you from Engram, so the hello can quote its diary
@@ -353,7 +397,8 @@ export class TownRoom extends DurableObject {
       you: { name: p.name, guest, fur: p.fur, acc: p.acc, owned: [...p.owned] },
       players: [...this.players.values()].filter((q) => q.id !== id).map((q) => this.look(q)).concat(this.bots.map((b) => this.look(b))),
       npcs: this.snowmen.map((s) => ({ id: s.id, npc: s.npc, name: s.name, role: NPC[s.npc].role, hat: s.hat, scarf: s.scarf, x: s.x, z: s.z, ry: s.ry, a: s.a })),
-      flakes: [...this.flakes].map(([fid, f]) => [fid, f.x, f.z]),
+      flakes: [...this.flakes].map(([fid, f]) => [fid, f.x, f.z, f.gold ? 1 : 0]),
+      events: { ...this.events },
       balance,
       room: this.room,
     });
@@ -368,7 +413,8 @@ export class TownRoom extends DurableObject {
     if (Math.hypot(f.x - p.x, f.z - p.z) > COLLECT_RANGE) return; // must actually be there
     this.flakes.delete(id);
     this.broadcast({ t: 'f', id, on: 0, by: p.id });
-    this.pending.push(Date.now() + rand(25000, 50000));
+    if (f.gold) return this.reward(ws, p, 5, 'aurora'); // golden Flakes don't come back until the next Aurora Hour
+    this.pending.push(Date.now() + (this.events.blizzard ? rand(4000, 9000) : rand(25000, 50000)));
     await this.reward(ws, p, 1, 'town');
   }
 

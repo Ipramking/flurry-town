@@ -93,6 +93,18 @@ export class Hud {
     this.q('.flakes .count').textContent = String(n);
   }
 
+  // world events: a banner that stays while the event lasts
+  banner(text) {
+    let el = this.q('.event-banner');
+    if (!el) {
+      el = document.createElement('div');
+      el.className = 'event-banner';
+      this.el.appendChild(el);
+    }
+    el.textContent = text ?? '';
+    el.classList.toggle('on', !!text);
+  }
+
   // the job you're on (top left): title, the next step, a flash when it's done
   quest(m) {
     let el = this.q('.quest');
