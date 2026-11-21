@@ -3,6 +3,7 @@
 // W to tuck, S to brake, Space to ollie (or pop off a kicker's lip). In the air A/D spin and W grabs: land
 // square for a speed bonus, land sideways and you wipe out. Boost pads, Flakes, trees and rocks in the run,
 // checkpoint splits against your best, and the server checks the time against a perfect run.
+import { sound } from '../audio/sound.js';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { clone as cloneSkinned } from 'three/addons/utils/SkeletonUtils.js';
@@ -555,6 +556,7 @@ export class SnowRace {
   }
 
   finish() {
+    sound.play('win');
     this.state = 'finish';
     this.overT = 0;
     const timeMs = Math.round(this.t * 1000);
@@ -634,6 +636,7 @@ export class SnowRace {
     if (this.crashT > 0) return;
     this.v *= 0.35;
     this.crashT = 0.9;
+    sound.play('crash');
     this.me.anim.to('hit', { once: true, fade: 0.05, timeScale: 1.2 });
     this.pop(text, 'warn');
     this.shake = 0.5;
@@ -655,6 +658,7 @@ export class SnowRace {
         el.classList.remove('pop');
         void el.offsetWidth;
         el.classList.add('pop');
+        sound.play(c > 0 ? 'beep' : 'go');
       }
       el.classList.add('on');
       if (this.countdown <= 0) {
@@ -765,6 +769,7 @@ export class SnowRace {
       if (!this.boosted.has(key) && !this.air && Math.abs(this.s - s) < 2 && Math.abs(this.u - u) < 1.9) {
         this.boosted.add(key);
         this.v = Math.min(P.vmax, this.v + P.boost);
+        sound.play('shove');
         this.pop('Boost!', 'cyan');
         const p = this.me.root.position;
         this.sparks.emit(p.x, p.y + 0.5, p.z, 16, { vy: 1.5, spread: 2, size: 0.5, life: 0.6, color: 0x7cd8ff, kind: 1, drag: 2 });
@@ -783,6 +788,7 @@ export class SnowRace {
       if (Math.abs(this.u - f.u) < 1.3 && Math.abs(rel + 0.9 - f.h) < 1.4) {
         f.got = true;
         this.got++;
+        sound.play('flake');
         const p = place(f.s, f.u, R.surfaceY(f.s, f.u) + f.h);
         this.sparks.emit(p.x, p.y, p.z, 7, { vy: 1.6, spread: 1.8, size: 0.4, life: 0.45, color: 0x9fe4ff, kind: 1, drag: 3 });
         const pill = this.$('.flk-pill');
@@ -834,6 +840,7 @@ export class SnowRace {
   }
 
   takeoff(vy) {
+    sound.play('jump');
     this.air = true;
     this.airT = 0;
     this.vy = vy;

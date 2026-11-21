@@ -297,22 +297,24 @@ async function boot() {
     }
     if (m.capped) hud.toast('Daily Flake limit reached: come back tomorrow');
   });
-  const board = { flakes: [], dash: [], race: [], page: 0 };
+  const board = { flakes: [], dash: [], race: [], sumo: [], page: 0 };
   const clockTime = (ms) => `${Math.floor(ms / 60000)}:${((ms % 60000) / 1000).toFixed(1).padStart(4, '0')}`;
   const paintBoard = () => {
     if (board.page === 0) drawBoard(town.boardTex, board.flakes);
     else if (board.page === 1) drawBoard(town.boardTex, board.dash, { title: 'AVALANCHE DASH', sub: 'Best runs (score)' });
-    else drawBoard(town.boardTex, board.race.map((r) => ({ name: r.name, n: clockTime(r.n) })), { title: 'SNOW RACE', sub: 'Fastest down Flurry Peak' });
+    else if (board.page === 2) drawBoard(town.boardTex, board.race.map((r) => ({ name: r.name, n: clockTime(r.n) })), { title: 'SNOW RACE', sub: 'Fastest down Flurry Peak' });
+    else drawBoard(town.boardTex, board.sumo, { title: 'ICE SUMO', sub: 'Most rounds won' });
   };
   net.on('board', (m) => {
     board.flakes = m.rows ?? [];
     board.dash = m.dash ?? [];
     board.race = m.race ?? [];
+    board.sumo = m.sumo ?? [];
     paintBoard();
     statue.set(m.champion ?? null);
   });
   setInterval(() => {
-    board.page = (board.page + 1) % 3;
+    board.page = (board.page + 1) % 4;
     paintBoard();
   }, 8000);
   net.on('close', () => {
