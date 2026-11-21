@@ -1,0 +1,7 @@
+[package]
+name = "flurry"
+edition = "2024"
+license = "MIT"
+
+[dependencies]
+# Sui and MoveStdlib come in implicitly with the CLI's framework version.

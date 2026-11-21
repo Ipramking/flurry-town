@@ -46,12 +46,13 @@ PALETTE = {
     # character
     "Fur": "#EEF3FA", "Skin": "#4B86C8", "SkinLight": "#86B6E6", "EyeWhite": "#F6F9FF", "Ink": "#0B1226",
     # world
-    "Snow": "#EAF2FB", "SnowShade": "#BCD0E8", "Ice": "#7CC3F0", "IceDeep": "#2D6EB4",
+    "Snow": "#EAF2FB", "Snowball": "#EAF2FB", "SnowShade": "#BCD0E8", "Ice": "#7CC3F0", "IceDeep": "#2D6EB4",
     "Rock": "#5C6C88", "RockDark": "#2C3752", "Pine": "#2F6E60", "PineDark": "#1F4B49",
     "Wood": "#7B5339", "WoodDark": "#4F3524",
     # accents (brand + cosmetics)
     "Cyan": "#38BDF8", "Lime": "#8CE04F", "Gold": "#F4C84A", "Orange": "#E8761C", "Jersey": "#2F6BD1",
     "Purple": "#8657DA", "Teal": "#1DA78C", "Pink": "#E58BD3", "Red": "#D9453D",
+    "Scarf": "#D9453D",  # snowman scarf: the runtime tint target, like Fur
     # emissive: (colour, strength)
     "EmitCyan": ("#38BDF8", 3.0), "EmitWarm": ("#FFB347", 3.0),
     "EmitWindow": ("#FFD27A", 2.0), "EmitLime": ("#8CE04F", 3.0), "EmitWhite": ("#FFFFFF", 1.5),

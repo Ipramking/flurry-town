@@ -22,3 +22,7 @@ art/refs/
 .dev.vars
 *.keystore
 **/.sui/
+
+# Move build output
+move/**/build/
+move/**/Move.lock
