@@ -27,7 +27,11 @@ export class FollowCam {
       }
       if (this.locked) return;
       this.drag = { id: e.pointerId, x: e.clientX, y: e.clientY };
-      dom.setPointerCapture(e.pointerId);
+      try {
+        dom.setPointerCapture(e.pointerId);
+      } catch {
+        /* a pointer lock is starting: it takes over from the drag */
+      }
     });
     document.addEventListener('pointerlockchange', () => {
       this.locked = document.pointerLockElement === dom;
