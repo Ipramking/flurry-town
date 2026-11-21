@@ -538,7 +538,7 @@ export class SnowRace {
       this.scene.add(label);
       this.ghosts.push({ ...r, ...g, label, cursor: 1 });
     }
-    this.$('.dash-track').innerHTML = list.length ? `Racing: ${list.map((g) => `<b>${g.name}</b> ${fmt(g.score)}`).join(' · ')}` : 'Flurry Peak · first run: set the time to beat';
+    this.$('.dash-track').innerHTML = list.length ? `Racing: ${list.map((g) => `<b>${g.name}</b> ${fmt(g.score)}${g.walrus ? ' <i class="walrus-tag">replay from Walrus</i>' : ''}`).join(' · ')}` : 'Flurry Peak · first run: set the time to beat';
     this.setText('.time', '0:00.00');
     this.setText('.flk', '0');
     this.setText('.cp', `0/${R.CHECKPOINTS.length - 1}`);

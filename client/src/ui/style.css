@@ -291,3 +291,4 @@ button { font: inherit; cursor: pointer; }
 .tc img { width: 56px; height: 56px; }
 .tc b { font-size: 13px; }
 .tc span { font-size: 11.5px; }
+.walrus-tag { font-style: normal; font-weight: 900; font-size: 11px; color: #0b1226; background: #7cd8ff; border-radius: 999px; padding: 1px 7px; margin-left: 4px; }
