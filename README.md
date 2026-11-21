@@ -49,7 +49,7 @@ flowchart LR
 
 **On Sui** (`move/flurry`, 10 Move unit tests):
 - `town`: player profiles, a Flakes mirror (credits and in-game spends), and how each NPC feels about each player.
-- `board`: per-game leaderboards (Dash points, Race times, Ice Sumo and Snowball Showdown wins). Each entry has a slot for a Walrus replay id.
+- `board`: per-game leaderboards (Dash points, Race times, Ice Sumo and Snowball Showdown wins). Each Snow Race entry links its replay on Walrus.
 - `trophy`: soulbound trophies (`key` only, so they can't be transferred), minted the moment they're earned:
   records, podiums, first arena wins, Snowball MVP, helping the town, friendships, jackpots (`shared/trophies.js`).
 - `cosmetic`: furs and accessories as owned objects, with a shop catalogue; wallets show them through Display V2.
@@ -58,6 +58,10 @@ flowchart LR
 
 Players sign in with any Sui wallet (a free signed message, no gas). They never pay gas: the server's `GameCap`
 key batches verified results into one transaction every few seconds and pays for it.
+
+**Replays on Walrus:** when a Snow Race run makes the on-chain board, the server stores its replay on Walrus
+and only then posts the board entry, with the blob id in it. Other players' ghosts are read straight from a Walrus
+aggregator (the server's copy is the fallback), so anyone can fetch and check a record run.
 
 **On Walrus, through Engram:** NPCs keep a diary. Notable firsts ("Mochi helped me for the first time…",
 "…hit me with a snowball. I won't forget it.") and a daily digest per NPC are saved to Engram, the team-scoped
@@ -104,7 +108,10 @@ cd server && node chain/keys.mjs && node chain/publish.mjs --network localnet
 # a board added later (e.g. snowball) opens on an existing deployment with: node chain/boards.mjs --network localnet
 ```
 
-Optional: `PUBLIC_URL` in `server/.dev.vars` is where wallets fetch trophy art (default `http://localhost:5173`; set it
+Optional: `WALRUS_PUBLISHER` and `WALRUS_AGGREGATOR` in `server/.dev.vars` store board-making replays on Walrus
+(testnet: `https://publisher.walrus-testnet.walrus.space`, `https://aggregator.walrus-testnet.walrus.space`; blobs
+there are public). `node tools/walrus-mock.mjs` in `server/` is a local stand-in for both, for testing.
+`PUBLIC_URL` in `server/.dev.vars` is where wallets fetch trophy art (default `http://localhost:5173`; set it
 to the deployed site). `ENGRAM_API_KEY` in `server/.dev.vars` (a team key that can only save and recall) turns on NPC memories.
 
 **Tests:** `server/test/*.mjs` (sign-in and anti-cheat, NPCs, arenas, shop, Lucky Igloo) run against

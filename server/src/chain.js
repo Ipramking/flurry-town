@@ -121,7 +121,16 @@ export class ChainWriter {
       n++;
     }
     if (!n) return { digest: null, sent: 0 };
-    const res = await this.client.core.signAndExecuteTransaction({ transaction: tx, signer: this.signer, include: { effects: true } });
+    let res;
+    try {
+      res = await this.client.core.signAndExecuteTransaction({ transaction: tx, signer: this.signer, include: { effects: true } });
+    } catch (e) {
+      // refused in the dry run (a Move abort or a bad argument): one of the ops is bad, not the network.
+      // A missing object is NOT this: that's stale ids after a chain restart, so it's retried.
+      const m = String(e?.message ?? e);
+      if (/MoveAbort|CommandArgumentError|TypeMismatch|ArityMismatch/.test(m)) throw new Error(`chain tx failed: ${m.slice(0, 280)}`);
+      throw e;
+    }
     const t = res.Transaction ?? res.FailedTransaction ?? res;
     if (!t.effects?.status?.success) throw new Error(`chain tx failed: ${JSON.stringify(t.effects?.status ?? 'no effects').slice(0, 300)}`);
     await this.client.core.waitForTransaction({ digest: t.digest }); // the next transaction must see this one's object versions

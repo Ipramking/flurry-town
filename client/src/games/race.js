@@ -530,10 +530,10 @@ export class SnowRace {
     this.best = mine;
     const list = [];
     if (mine?.samples?.length) list.push({ name: 'your best', score: mine.score, samples: mine.samples, splits: mine.splits });
-    for (const g of ghosts) if (list.length < 3 && g.data?.samples?.length && g.score !== mine?.score) list.push({ name: g.name, score: g.score, samples: g.data.samples });
+    for (const g of ghosts) if (list.length < 3 && g.data?.samples?.length && g.score !== mine?.score) list.push({ name: g.name, score: g.score, samples: g.data.samples, walrus: !!g.walrus });
     for (const g of list) {
       const r = this.rider(this.lod, null, true);
-      const label = new THREE.Sprite(new THREE.SpriteMaterial({ map: textTexture([{ text: `${g.name} · ${fmt(g.score)}`, size: 64, color: '#ffffff' }], { w: 640, h: 96, bg: 'rgba(11,21,48,0.78)' }), depthWrite: false, transparent: true }));
+      const label = new THREE.Sprite(new THREE.SpriteMaterial({ map: textTexture([{ text: `${g.name} · ${fmt(g.score)}${g.walrus ? ' · Walrus' : ''}`, size: 64, color: '#ffffff' }], { w: 640, h: 96, bg: 'rgba(11,21,48,0.78)' }), depthWrite: false, transparent: true }));
       label.scale.set(2.6, 0.39, 1);
       this.scene.add(label);
       this.ghosts.push({ ...r, ...g, label, cursor: 1 });

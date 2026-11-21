@@ -4,6 +4,7 @@ import { DurableObject } from 'cloudflare:workers';
 import { maxDistance, flakesWithin, dailySeed } from '../../shared/dash-track.js';
 import { CHECKPOINTS, FLAKES as RACE_FLAKES, IDEAL, PAR } from '../../shared/race-track.js';
 import { ChainWriter, mergeOps } from './chain.js';
+import { Walrus } from './walrus.js';
 import { SKU } from '../../shared/cosmetics.js';
 import { SPIN_COST, SPINS_PER_DAY, PRIZES, TOTAL } from '../../shared/lucky.js';
 import { trophyInfo, HELPER_JOBS, FRIENDS } from '../../shared/trophies.js';
@@ -11,6 +12,7 @@ import { trophyInfo, HELPER_JOBS, FRIENDS } from '../../shared/trophies.js';
 export const DAILY_CAP = 300; // Flakes a wallet can earn per UTC day (town + games)
 export const ROOM_CAP = 30;
 const today = () => new Date().toISOString().slice(0, 10);
+const BOARD_SIZE = 20; // places on each on-chain board (chain/publish.mjs opens them with 20)
 
 // Per-game result checks: the server recomputes the score from the claim and rejects impossible runs.
 // Avalanche Dash: the track is rebuilt from the run's seed (shared/dash-track.js), so a claim can't exceed the
@@ -101,6 +103,14 @@ export class Ledger extends DurableObject {
     // wardrobe: looks each wallet has bought (each is also minted as a Cosmetic object in that wallet)
     this.sql.exec('CREATE TABLE IF NOT EXISTS owned (addr TEXT NOT NULL, sku TEXT NOT NULL, at INTEGER NOT NULL, PRIMARY KEY (addr, sku))');
     this.sql.exec('CREATE TABLE IF NOT EXISTS trophies (addr TEXT NOT NULL, key TEXT NOT NULL, rank INTEGER NOT NULL DEFAULT 0, at INTEGER NOT NULL, PRIMARY KEY (addr, key))');
+    // replays waiting to go to Walrus (then their board post goes on-chain with the blob id)
+    this.sql.exec('CREATE TABLE IF NOT EXISTS replay_queue (id INTEGER PRIMARY KEY AUTOINCREMENT, op TEXT NOT NULL, tries INTEGER NOT NULL DEFAULT 0, at INTEGER NOT NULL)');
+    try {
+      this.sql.exec('ALTER TABLE ghosts ADD COLUMN blob TEXT'); // the Walrus blob id of a stored ghost
+    } catch {
+      /* already there */
+    }
+    this.walrus = new Walrus(env);
     this.chain = new ChainWriter(env);
     this.chainLock = Promise.resolve(); // one transaction at a time: they share the server's gas coin and GameCap
   }
@@ -118,10 +128,59 @@ export class Ledger extends DurableObject {
     if (!(await this.ctx.storage.getAlarm())) await this.ctx.storage.setAlarm(Date.now() + 20000);
   }
 
+  // ---- Walrus replays: store the ghost, then post the board entry with its blob id
+  async queueReplay(post) {
+    this.sql.exec('INSERT INTO replay_queue (op, at) VALUES (?, ?)', JSON.stringify(post), Date.now());
+    const at = await this.ctx.storage.getAlarm();
+    if (!at || at > Date.now() + 3000) await this.ctx.storage.setAlarm(Date.now() + 1500);
+  }
+
+  // returns how soon it wants to run again (ms), or Infinity when there's nothing left
+  async flushReplays() {
+    const rows = this.sql.exec('SELECT id, op, tries FROM replay_queue ORDER BY id LIMIT 3').toArray();
+    let failed = 0;
+    for (const r of rows) {
+      const op = JSON.parse(r.op);
+      const g = this.sql.exec('SELECT data, score FROM ghosts WHERE game = ? AND addr = ?', op.game, op.addr).toArray()[0];
+      if (!g || g.score !== op.score) {
+        // beaten by a newer best before it was stored: post this one as it is (the newer one has its own job)
+        this.sql.exec('DELETE FROM replay_queue WHERE id = ?', r.id);
+        await this.queueChain(op);
+        continue;
+      }
+      try {
+        const body = JSON.stringify({ v: 1, game: op.game, name: op.name, score: op.score, at: Date.now(), ghost: JSON.parse(g.data) });
+        const blob = await this.walrus.store(body);
+        this.sql.exec('UPDATE ghosts SET blob = ? WHERE game = ? AND addr = ?', blob, op.game, op.addr);
+        this.sql.exec('DELETE FROM replay_queue WHERE id = ?', r.id);
+        await this.queueChain({ ...op, replay: blob });
+      } catch (e) {
+        failed = Math.max(failed, r.tries + 1);
+        if (r.tries >= 4) {
+          // Walrus kept failing: the score still goes on the board, without a replay
+          this.sql.exec('DELETE FROM replay_queue WHERE id = ?', r.id);
+          await this.queueChain(op);
+        } else this.sql.exec('UPDATE replay_queue SET tries = tries + 1 WHERE id = ?', r.id);
+        this.sql.exec('INSERT INTO chain_log (at, error, ops) VALUES (?, ?, ?)', Date.now(), `walrus: ${String(e?.message ?? e).slice(0, 280)}`, 0);
+      }
+    }
+    const left = this.sql.exec('SELECT COUNT(*) AS c FROM replay_queue').toArray()[0].c;
+    if (!left) return Infinity;
+    return failed ? Math.min(600000, 15000 * 2 ** Math.min(failed, 5)) : 1000;
+  }
+
   async alarm() {
-    if (!this.chain.on) return;
-    let rows = this.sql.exec('SELECT id, op, tries FROM chain_queue ORDER BY id LIMIT 160').toArray();
-    if (!rows.length) return;
+    const replayNext = await this.flushReplays();
+    const chainNext = this.chain.on ? await this.flushChain() : Infinity;
+    const next = Math.min(replayNext, chainNext);
+    if (next < Infinity) await this.ctx.storage.setAlarm(Date.now() + next);
+  }
+
+  // send queued chain ops in one batch; returns how soon to run again (ms), or Infinity when the queue is empty
+  async flushChain() {
+    // chainLimit narrows the batch down while the chain refuses one (to find the op it won't take)
+    let rows = this.sql.exec('SELECT id, op, tries FROM chain_queue ORDER BY id LIMIT ?', this.chainLimit ?? 160).toArray();
+    if (!rows.length) return Infinity;
     let ops = mergeOps(rows.map((r) => JSON.parse(r.op)));
     while (ops.length > 90 && rows.length > 1) {
       rows = rows.slice(0, Math.ceil(rows.length / 2));
@@ -133,22 +192,35 @@ export class Ledger extends DurableObject {
       const { digest, sent } = await this.withChain(() => this.chain.send(ops));
       this.sql.exec(`DELETE FROM chain_queue WHERE id IN (${marks})`, ...ids);
       this.sql.exec('INSERT INTO chain_log (at, digest, ops) VALUES (?, ?, ?)', Date.now(), digest, sent);
+      this.chainLimit = null; // back to full batches
       const left = this.sql.exec('SELECT COUNT(*) AS c FROM chain_queue').toArray()[0].c;
-      if (left) await this.ctx.storage.setAlarm(Date.now() + 2000);
+      this.sql.exec('DELETE FROM chain_log WHERE at < ?', Date.now() - 7 * 86400000);
+      return left ? 2000 : Infinity;
     } catch (e) {
+      const msg = String(e?.message ?? e);
       this.sql.exec(`UPDATE chain_queue SET tries = tries + 1 WHERE id IN (${marks})`, ...ids);
-      this.sql.exec('DELETE FROM chain_queue WHERE tries > 8');
-      this.sql.exec('INSERT INTO chain_log (at, error, ops) VALUES (?, ?, ?)', Date.now(), String(e?.message ?? e).slice(0, 300), ops.length);
+      this.sql.exec('INSERT INTO chain_log (at, error, ops) VALUES (?, ?, ?)', Date.now(), msg.slice(0, 300), ops.length);
+      // the chain ran the batch and said no: one op in it is bad. Halve the batch until it's alone, then drop it.
+      if (msg.startsWith('chain tx failed')) {
+        if (rows.length > 1) this.chainLimit = Math.ceil(rows.length / 2);
+        else {
+          this.sql.exec('DELETE FROM chain_queue WHERE id = ? AND tries >= 3', rows[0].id);
+          this.chainLimit = null;
+        }
+        return 2000;
+      }
+      // the network or the RPC is down: keep everything and back off; only ops a day old are given up on
+      this.sql.exec('DELETE FROM chain_queue WHERE tries > 12 AND at < ?', Date.now() - 86400000);
       const tries = Math.max(...rows.map((r) => r.tries + 1));
-      await this.ctx.storage.setAlarm(Date.now() + Math.min(600000, 15000 * 2 ** Math.min(tries, 5)));
+      return Math.min(600000, 15000 * 2 ** Math.min(tries, 5));
     }
-    this.sql.exec('DELETE FROM chain_log WHERE at < ?', Date.now() - 7 * 86400000);
   }
 
   async chainStatus() {
     const pending = this.sql.exec('SELECT COUNT(*) AS c FROM chain_queue').toArray()[0].c;
     const last = this.sql.exec('SELECT at, digest, ops, error FROM chain_log ORDER BY at DESC LIMIT 5').toArray();
-    return { on: this.chain.on, network: this.chain.cfg?.network ?? null, package: this.chain.cfg?.pkg ?? null, town: this.chain.cfg?.town ?? null, boards: this.chain.cfg?.boards ?? null, server: this.chain.address ?? null, pending, last };
+    const replays = this.sql.exec('SELECT COUNT(*) AS c FROM replay_queue').toArray()[0].c;
+    return { on: this.chain.on, network: this.chain.cfg?.network ?? null, package: this.chain.cfg?.pkg ?? null, town: this.chain.cfg?.town ?? null, boards: this.chain.cfg?.boards ?? null, server: this.chain.address ?? null, pending, last, walrus: { on: this.walrus.on, aggregator: this.walrus.aggregator || null, waiting: replays } };
   }
 
   // mode 'daily': today's shared track (same seed for everyone, changes at 00:00 UTC); 'random': a one-off track
@@ -181,17 +253,26 @@ export class Ledger extends DurableObject {
            ON CONFLICT(game, addr) DO UPDATE SET name = excluded.name, score = excluded.score, at = excluded.at`,
           run.game, addr, name, verdict.score, Date.now(),
         );
-        await this.queueChain({ kind: 'post', game: run.game, lower: !!game.lowerIsBetter, addr, name, score: verdict.score, replay: '' });
       }
+      let ghost = false;
       if (best && claim.ghost) {
         const data = cleanGhost(claim.ghost, Number(claim.timeMs ?? claim.durationMs));
         if (data) {
           this.sql.exec(
-            `INSERT INTO ghosts (game, addr, name, score, data, at) VALUES (?, ?, ?, ?, ?, ?)
-             ON CONFLICT(game, addr) DO UPDATE SET name = excluded.name, score = excluded.score, data = excluded.data, at = excluded.at`,
+            `INSERT INTO ghosts (game, addr, name, score, data, at, blob) VALUES (?, ?, ?, ?, ?, ?, NULL)
+             ON CONFLICT(game, addr) DO UPDATE SET name = excluded.name, score = excluded.score, data = excluded.data, at = excluded.at, blob = NULL`,
             run.game, addr, name, verdict.score, data, Date.now(),
           );
+          ghost = true;
         }
+      }
+      if (best) {
+        const post = { kind: 'post', game: run.game, lower: !!game.lowerIsBetter, addr, name, score: verdict.score, replay: '' };
+        const cmpB = game.lowerIsBetter ? '<' : '>';
+        const place = this.sql.exec(`SELECT COUNT(*) AS c FROM bests WHERE game = ? AND score ${cmpB} ?`, run.game, verdict.score).toArray()[0].c + 1;
+        // only runs that make the on-chain board (its 20 places) send their replay to Walrus
+        if (ghost && this.walrus.on && place <= BOARD_SIZE) await this.queueReplay(post);
+        else await this.queueChain(post);
       }
       if (reward > 0) balance = await this.earn(addr, name, reward, run.game);
     }
@@ -236,9 +317,9 @@ export class Ledger extends DurableObject {
   async topGhosts(game, n = 3) {
     const order = GAMES[game]?.lowerIsBetter ? 'ASC' : 'DESC';
     return this.sql
-      .exec(`SELECT name, score, data FROM ghosts WHERE game = ? ORDER BY score ${order} LIMIT ?`, game, Math.min(5, n))
+      .exec(`SELECT name, score, data, blob FROM ghosts WHERE game = ? ORDER BY score ${order} LIMIT ?`, game, Math.min(5, n))
       .toArray()
-      .map((r) => ({ name: r.name, score: r.score, data: JSON.parse(r.data) }));
+      .map((r) => ({ name: r.name, score: r.score, data: JSON.parse(r.data), blob: r.blob ?? null, url: r.blob ? this.walrus.url(r.blob) : null }));
   }
 
   // uncapped: wheel prizes and refunds skip the daily earn cap and don't count as "collected today"

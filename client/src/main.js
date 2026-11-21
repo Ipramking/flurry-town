@@ -439,6 +439,19 @@ async function boot() {
       let ghosts = [];
       try {
         ghosts = (await fetchJSON('/ghosts?game=race&n=3')).ghosts ?? [];
+        // replays stored on Walrus are read straight from a Walrus aggregator (the server's copy is the fallback)
+        ghosts = await Promise.all(
+          ghosts.map(async (g) => {
+            if (!g.url) return g;
+            try {
+              const j = await (await fetch(g.url, { signal: AbortSignal.timeout(3000) })).json();
+              if (j?.ghost?.samples?.length) return { ...g, data: j.ghost, walrus: true };
+            } catch {
+              /* the server's copy will do */
+            }
+            return g;
+          }),
+        );
       } catch {
         /* no ghosts from the server: race your own */
       }
