@@ -468,7 +468,8 @@ export class IceSumo {
       this.panel('Leave the arena?', [], 'You can always come back for another round.', [['stay', 'Keep fighting', { primary: true, hotkey: ['Enter'] }], ['back', 'Back to town', { hotkey: ['Escape'] }]]).then((k) => k === 'back' && this.leave());
     }
     this.sendT = (this.sendT ?? 0) + dt;
-    if (this.sendT >= 0.05 && this.ws?.readyState === 1 && this.phase === 'fight') {
+    // a shove goes out at once (and is predicted this frame); otherwise inputs go at 20 Hz
+    if ((this.sendT >= 0.05 || this.shoveLatch) && this.ws?.readyState === 1 && this.phase === 'fight') {
       this.sendT = 0;
       this.ws.send(JSON.stringify({ t: 'in', mx, mz, s: this.shoveLatch ? 1 : 0, b: brace ? 1 : 0 }));
       this.predictShove = this.shoveLatch;
