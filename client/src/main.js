@@ -34,6 +34,7 @@ import { Title } from './ui/title.js';
 import { Dialogue } from './ui/dialogue.js';
 import { Snowmen } from './world/snowmen.js';
 import { Markers } from './world/markers.js';
+import { Statue } from './world/statue.js';
 
 const P = new URLSearchParams(location.search);
 const forcedPhase = P.has('phase') ? Number(P.get('phase')) : null;
@@ -145,6 +146,7 @@ async function boot() {
   const puffs = new Puffs(scene, 260);
   const snowmen = new Snowmen(scene, snowGltf, tags, town.colliders);
   const markers = new Markers(scene, puffs);
+  const statue = new Statue(scene, gltf); // the Avalanche Dash record holder, in gold
   const dialogue = new Dialogue(ui, {
     onChoose: (npc, c) => net.send({ t: 'choose', npc, c }),
     onClose: () => {
@@ -228,6 +230,7 @@ async function boot() {
     board.dash = m.dash ?? [];
     board.race = m.race ?? [];
     paintBoard();
+    statue.set(m.champion ?? null);
   });
   setInterval(() => {
     board.page = (board.page + 1) % 3;

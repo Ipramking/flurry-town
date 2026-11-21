@@ -147,6 +147,9 @@ export function buildTown({ quality = 'high' } = {}) {
   }
   circle(0, 0, 3.0);
 
+  // the champion's statue stands here (world/statue.js); keep drifts and trees off the spot
+  circle(-6.3, -9.0, 1.3);
+  for (const [x, z] of [[7.6, 6.9], [-9.3, -2.4], [5.4, -16.2], [-5.6, 16.5]]) circle(x, z, 0.9); // snowman townsfolk posts
   // benches round the plaza (the snowmen beside them are townsfolk now: world/snowmen.js)
   for (const a of [0.55, 2.1, 3.7, 5.3]) {
     const x = Math.cos(a) * 8.2;

@@ -197,11 +197,11 @@ export class TownRoom extends DurableObject {
 
   async pushBoard() {
     try {
-      const [rows, dash, race] = await Promise.all([this.ledger().top(5), this.ledger().topRuns('dash', 5), this.ledger().topRuns('race', 5)]);
-      const key = JSON.stringify([rows, dash, race]);
+      const [rows, dash, race, champion] = await Promise.all([this.ledger().top(5), this.ledger().topRuns('dash', 5), this.ledger().topRuns('race', 5), this.ledger().champion()]);
+      const key = JSON.stringify([rows, dash, race, champion]);
       if (key !== this.lastBoard) {
         this.lastBoard = key;
-        this.broadcast({ t: 'board', rows, dash, race });
+        this.broadcast({ t: 'board', rows, dash, race, champion });
       }
     } catch {
       /* ledger busy: next time */
@@ -280,6 +280,7 @@ export class TownRoom extends DurableObject {
       p.acc = (Array.isArray(m.acc) ? m.acc : []).filter((a) => ACCS.includes(a)).slice(0, 2);
       ws.serializeAttachment(this.attachment(p));
       this.broadcast({ t: 'look', id: p.id, fur: p.fur, acc: p.acc });
+      if (!p.guest) this.ledger().setLook(p.addr, p.name, p.fur, p.acc).catch(() => {});
     } else if (m.t === 'collect') {
       await this.collect(ws, p, Number(m.id));
     } else if (m.t === 'talk') {
@@ -322,6 +323,7 @@ export class TownRoom extends DurableObject {
     this.players.set(id, p);
     ws.serializeAttachment(this.attachment(p));
     this.startWorld();
+    if (!guest) this.ledger().setLook(p.addr, p.name, p.fur, p.acc).catch(() => {});
     let balance = 0;
     if (!guest) {
       try {

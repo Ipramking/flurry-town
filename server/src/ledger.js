@@ -87,6 +87,8 @@ export class Ledger extends DurableObject {
       addr TEXT NOT NULL, npc TEXT NOT NULL, day TEXT NOT NULL, kind TEXT, done INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (addr, npc, day))`);
     this.sql.exec('CREATE TABLE IF NOT EXISTS memory_quota (day TEXT PRIMARY KEY, saves INTEGER NOT NULL DEFAULT 0)');
     this.sql.exec('CREATE TABLE IF NOT EXISTS npc_digests (npc TEXT NOT NULL, day TEXT NOT NULL, PRIMARY KEY (npc, day))');
+    // how signed-in players look (for the champion statue)
+    this.sql.exec('CREATE TABLE IF NOT EXISTS profiles (addr TEXT PRIMARY KEY, name TEXT, fur TEXT, acc TEXT, at INTEGER)');
     this.rooms = new Map();
   }
 
@@ -282,6 +284,29 @@ export class Ledger extends DurableObject {
       richest: one('SELECT name, flakes AS n FROM balances WHERE flakes > 0 ORDER BY flakes DESC LIMIT 1'),
       busiest: busy && busyName ? { name: busyName, n: busy.n } : null,
     };
+  }
+
+  async setLook(addr, name, fur, acc) {
+    this.sql.exec(
+      `INSERT INTO profiles (addr, name, fur, acc, at) VALUES (?, ?, ?, ?, ?)
+       ON CONFLICT(addr) DO UPDATE SET name = excluded.name, fur = excluded.fur, acc = excluded.acc, at = excluded.at`,
+      addr, name, fur, JSON.stringify(acc ?? []), Date.now(),
+    );
+  }
+
+  // the Avalanche Dash record holder, dressed as they last played (for the plaza statue)
+  async champion() {
+    const r = this.sql
+      .exec("SELECT b.name, b.score, p.fur, p.acc FROM bests b LEFT JOIN profiles p ON p.addr = b.addr WHERE b.game = 'dash' ORDER BY b.score DESC LIMIT 1")
+      .toArray()[0];
+    if (!r) return null;
+    let acc = [];
+    try {
+      acc = JSON.parse(r.acc ?? '[]');
+    } catch {
+      acc = [];
+    }
+    return { name: r.name, score: r.score, game: 'dash', fur: r.fur ?? 'eef3fa', acc };
   }
 
   async pickRoom() {
