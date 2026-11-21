@@ -18,7 +18,7 @@ export class Hud {
           <div class="pill flakes" title="Flakes">${ICONS.flake}<b class="count">0</b></div>
         </div>
       </div>
-      <div class="hint">WASD move · Shift run · Space jump · 1–6 emotes · Enter to chat · drag to look · scroll to zoom</div>
+      <div class="hint">WASD move · Shift run · Space jump · 1–6 emotes · Enter to chat · click to look around (Esc frees the mouse) · wheel to zoom</div>
       <div class="prompt"></div>
       <form class="chat" autocomplete="off"><input maxlength="80" placeholder="Say something nice… (Enter to send, Esc to close)" aria-label="Chat message" /></form>
       <div class="toast"></div>

@@ -109,6 +109,15 @@ async function boot() {
   const minimap = new Minimap(ui);
   minimap.show(false);
   const trophyCase = new TrophyCase(ui);
+  // mouse look: allowed in town while nothing wants the cursor
+  follow.canLock = () => mode === 'town' && !!player && !dialogue.isOpen && !wardrobe.isOpen && !lucky.isOpen && !trophyCase.isOpen && !hud.chatOpen && !document.querySelector('.welcome');
+  let lookTold = false;
+  follow.onLock = (on) => {
+    if (on && !lookTold) {
+      lookTold = true;
+      hud.toast('Mouse look on · Esc gives you the cursor back', 2600);
+    }
+  };
   addEventListener('ft:trophy', (e) => trophyCase.earn(e.detail)); // from the games
   hud.el.querySelector('.who')?.addEventListener('click', () => trophyCase.toggle());
   let mapT = 0;
@@ -509,6 +518,7 @@ async function boot() {
   // test hooks (tools/npc.mjs): the townsfolk layer
   window.__sound = sound;
   window.__town = {
+    follow,
     get player() {
       return player;
     },
@@ -556,6 +566,7 @@ async function boot() {
       <ul>
         <li><b>WASD</b> to walk, <b>Shift</b> to run, <b>Space</b> to jump, <b>1–6</b> to emote, <b>Enter</b> to chat</li>
         <li>Grab the glowing <b>Flakes</b>. Talk to townsfolk with <b>E</b>: they have jobs, and they remember you</li>
+        <li><b>Click</b> the world and move the mouse to look around (<b>Esc</b> frees the cursor), <b>wheel</b> to zoom</li>
         <li>Gates: north <b>Avalanche Dash</b>, east <b>Snow Race</b>, west <b>Yeti Arena</b>, south <b>Mystery</b></li>
         <li>South-east of the plaza: the <b>Lucky Igloo</b>. South-west: the <b>Wardrobe</b>. The map is bottom right</li>
         <li><b>T</b> shows your trophies: earn them in the games and around town, minted to your wallet</li>
@@ -657,6 +668,7 @@ async function boot() {
     uniforms.uTime.value = time;
     const game = { dash, race, sumo, snowball }[mode] ?? null;
     minimap.show(!!player && !game?.active && mode === 'town');
+    if (follow.locked && !follow.canLock()) follow.unlock(); // a panel, the chat or a game wants the cursor
     if (game?.active) {
       game.update(dt, input, forcedPhase ?? phaseNow(), time);
       renderer.render(game.scene, game.camera);

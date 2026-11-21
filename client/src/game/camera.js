@@ -1,4 +1,5 @@
-// Third-person follow camera: drag (mouse or the right side of a touch screen) to orbit, wheel to zoom.
+// Third-person follow camera. Mouse look: click the world once and the mouse turns the camera (pointer lock; Esc gives
+// the cursor back). Dragging also orbits, and the wheel zooms.
 // Also has a slow "showcase" orbit for the title screen.
 import * as THREE from 'three';
 
@@ -11,10 +12,35 @@ export class FollowCam {
     this.focus = new THREE.Vector3();
     this.mode = 'showcase';
     this.drag = null;
+    this.locked = false; // mouse look on (the pointer is locked to the game)
+    this.canLock = () => false; // main says when the mouse may steer: in town with no panel open
+    this.sens = 1;
+    dom.addEventListener('contextmenu', (e) => e.preventDefault());
     dom.addEventListener('pointerdown', (e) => {
       if (this.mode !== 'follow') return;
+      if (e.button === 0 && !this.locked && this.canLock()) {
+        try {
+          dom.requestPointerLock()?.catch?.(() => {}); // refused (e.g. too soon after Esc): dragging still works
+        } catch {
+          /* no pointer lock here: dragging still works */
+        }
+      }
+      if (this.locked) return;
       this.drag = { id: e.pointerId, x: e.clientX, y: e.clientY };
       dom.setPointerCapture(e.pointerId);
+    });
+    document.addEventListener('pointerlockchange', () => {
+      this.locked = document.pointerLockElement === dom;
+      this.drag = null;
+      this.onLock?.(this.locked);
+    });
+    document.addEventListener('mousemove', (e) => {
+      if (!this.locked || this.mode !== 'follow') return;
+      // clamp: some systems report a huge jump on the first event after locking
+      const mx = Math.max(-120, Math.min(120, e.movementX));
+      const my = Math.max(-120, Math.min(120, e.movementY));
+      this.yaw -= mx * 0.0032 * this.sens;
+      this.pitch = Math.min(1.15, Math.max(0.06, this.pitch + my * 0.0024 * this.sens));
     });
     dom.addEventListener('pointermove', (e) => {
       if (!this.drag || e.pointerId !== this.drag.id) return;
@@ -35,6 +61,11 @@ export class FollowCam {
       },
       { passive: false },
     );
+  }
+
+  // give the cursor back (a panel opened, a game started)
+  unlock() {
+    if (this.locked) document.exitPointerLock?.();
   }
 
   follow(target) {
