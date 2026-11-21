@@ -48,8 +48,8 @@ Tick parts in the lane files. This page tracks gates.
 ## M5: On-chain core (Nov 22–Dec 1)
 - [x] Start: M2 ledger live, owner chose the hybrid chain layer (2026-11-21)
 - [x] E3 Move package `move/flurry` (Town, Board, Trophy, Cosmetic, GameCap, Display V2) with `sui move test` (8/8). **Testnet publish waits for the owner's OK**
-- [ ] D9 chain writer: batched, server-paid results and Flakes mirror · D10 Walrus replay upload (testnet publisher)
-- [ ] E4 sponsored player transactions (buy, spin) · F3 wardrobe/shop minting cosmetics · E5 zkLogin (could)
+- [x] D9 chain writer: batched, server-paid (credits, debits, NPC standing, board posts, cosmetic mints), verified on a local Sui network · [ ] D10 Walrus replay upload (testnet publisher)
+- [x] F3 wardrobe/shop minting Cosmetic objects to the buyer (server pays gas, so no sponsored player tx needed) · [ ] E5 zkLogin (could)
 - [ ] Done: a verified Dash/Race result shows on the on-chain board with a replay link; a cosmetic bought with Flakes is owned on testnet
 - [ ] Audit: Move tests pass, fresh deployer key never printed or committed, owner OK'd the testnet publish, Package ID in README
 
