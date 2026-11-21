@@ -11,6 +11,7 @@ import { DayNight } from '../game/daynight.js';
 import { Snowfall } from '../game/snow.js';
 import { Puffs } from '../game/fx.js';
 import { Tags } from '../game/remotes.js';
+import { sound } from '../audio/sound.js';
 import { WS, fetchJSON } from '../net/net.js';
 import { SUMO, step, floeRadius } from '../../../shared/sumo.js';
 
@@ -359,12 +360,14 @@ export class IceSumo {
     if (e.k === 'bump') {
       this.puffs.emit(p.x, 0.5, p.z, 10 + Math.min(20, e.power * 3), { vy: 2, spread: 2.6, size: 0.5, life: 0.6, color: 0xdff2ff, gravity: 4, drag: 2 });
       if (e.id === this.myId || e.by === this.myId) this.shake = 0.35;
+      sound.play('bump', e.id === this.myId || e.by === this.myId ? 1.2 : 0.5);
     } else if (e.k === 'out') {
       r.out = true;
       r.outAt = performance.now();
       this.puffs.emit(p.x, 0.0, p.z, 30, { vy: 4.5, spread: 2.2, size: 0.8, life: 1.0, color: 0xffffff, gravity: 7, drag: 1.2 });
       this.puffs.emit(p.x, -0.1, p.z, 16, { vy: 1.2, spread: 3.2, size: 1.1, life: 1.3, color: 0x9fdcff, drag: 1.5 });
       r.anim.to('jump', { once: true, fade: 0.05 });
+      sound.play('splash');
       if (e.id === this.myId) {
         this.shake = 0.6;
         this.toast(e.by && this.yetis.get(e.by) ? `Splash! ${this.yetis.get(e.by).me ? 'You' : this.yetis.get(e.by).name} got you.` : 'Splash! Into the sea.');
@@ -385,6 +388,7 @@ export class IceSumo {
     const name = (id) => (id === this.myId ? 'You' : this.yetis.get(id)?.name ?? '?');
     const winner = this.yetis.get(m.winner);
     if (winner) winner.anim.to('cheer', { fade: 0.2 });
+    if (m.winner === this.myId) sound.play('win');
     const mine = m.places.find((p) => p[0] === this.myId);
     const rows = m.places.map(([id, place, reward]) => [`${place}. ${name(id)}${this.yetis.get(id)?.bot ? ' (bot)' : ''}`, reward ? `+${reward} Flakes` : place === 1 ? 'Champion!' : '', id === this.myId ? 'score' : '']);
     const title = !mine ? 'Round over' : mine[1] === 1 ? 'Last yeti standing!' : `You came ${['', '1st', '2nd', '3rd'][mine[1]] ?? `${mine[1]}th`}`;
@@ -455,7 +459,10 @@ export class IceSumo {
     const { x, y } = input.axis();
     const mx = x;
     const mz = -y;
-    if (input.consume('Space')) this.shoveLatch = true;
+    if (input.consume('Space')) {
+      this.shoveLatch = true;
+      if (this.phase === 'fight' && this.local && this.local.cool <= 0) sound.play('shove');
+    }
     const brace = input.keys.has('ShiftLeft') || input.keys.has('ShiftRight');
     if (this.phase === 'fight' && input.consume('Escape')) {
       this.panel('Leave the arena?', [], 'You can always come back for another round.', [['stay', 'Keep fighting', { primary: true, hotkey: ['Enter'] }], ['back', 'Back to town', { hotkey: ['Escape'] }]]).then((k) => k === 'back' && this.leave());
@@ -569,6 +576,7 @@ export class IceSumo {
         cd.classList.remove('pop');
         void cd.offsetWidth;
         cd.classList.add('pop');
+        sound.play(left > 0 ? 'beep' : 'go');
       }
       cd.classList.add('on');
     } else if (this.phase === 'fight' && now - (this.fightStart ?? 0) < 700) {

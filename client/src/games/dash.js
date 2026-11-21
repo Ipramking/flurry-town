@@ -12,6 +12,7 @@ import { makeYeti, Animator } from '../game/yeti.js';
 import { DayNight } from '../game/daynight.js';
 import { Snowfall } from '../game/snow.js';
 import { Puffs } from '../game/fx.js';
+import { sound } from '../audio/sound.js';
 import { UP, V, T, B, ease, clamp01, parts, Pool, crystal, openPanel, ghostify } from './kit.js';
 import { LANES, CHUNK, JUMP_V, GRAVITY, chunk, speedAt, mulberry32 } from '../../../shared/dash-track.js';
 
@@ -484,6 +485,7 @@ export class AvalancheDash {
         el.classList.remove('pop');
         void el.offsetWidth; // restart the pop animation
         el.classList.add('pop');
+        sound.play(c > 0 ? 'beep' : 'go');
       }
       el.classList.add('on');
       if (this.countdown <= 0) {
@@ -538,6 +540,7 @@ export class AvalancheDash {
       this.slide = 0;
       this.anim.to('jump', { once: true, fade: 0.06, timeScale: 1.75 });
       this.puffs.emit(this.x, 0.1, this.z, 6, { vy: 1.2, spread: 1.4, size: 0.55, life: 0.55 });
+      sound.play('jump');
     }
     if (wantSlide) {
       if (!grounded) this.vy = Math.min(this.vy, -14); // slam down
@@ -549,7 +552,10 @@ export class AvalancheDash {
     this.y = Math.max(0, this.y + this.vy * dt);
     if (this.y === 0) {
       this.vy = 0;
-      if (wasAir) this.puffs.emit(this.x, 0.08, this.z, 10, { vy: 0.9, spread: 2.2, size: 0.6, life: 0.6 });
+      if (wasAir) {
+        this.puffs.emit(this.x, 0.08, this.z, 10, { vy: 0.9, spread: 2.2, size: 0.6, life: 0.6 });
+        sound.play('land');
+      }
     }
     this.slide = Math.max(0, this.slide - dt);
     const prevX = this.x;
@@ -596,6 +602,7 @@ export class AvalancheDash {
         if (Math.abs(this.z - f.z) < 0.8 && Math.abs(this.x - LANES[f.lane]) < 0.9 && Math.abs(this.y + 0.9 - f.y) < 1.1) {
           f.got = true;
           this.got++;
+          sound.play('flake');
           this.sparks.emit(LANES[f.lane], f.y, f.z - 0.6, 7, { vy: 1.6, vz: -v * 0.6, spread: 1.8, size: 0.4, life: 0.45, color: 0x9fe4ff, kind: 1, drag: 3 });
           const pill = this.$('.flk-pill');
           pill.classList.remove('bump');
@@ -629,6 +636,7 @@ export class AvalancheDash {
     const smash = o.type === 'block' || o.type === 'roller';
     this.puffs.emit(x, 1.0, o.z, smash ? 22 : 10, { vy: 2.4, vz: -2, spread: 3, size: smash ? 0.7 : 0.5, life: 0.8, color: o.type === 'block' ? 0xbfe6ff : 0xffffff, gravity: smash ? 6 : 0, drag: 1.5 });
     this.shake = 0.45;
+    sound.play('crash');
     if (this.threat > 0.05 && this.t - this.lastHit < GRACE) {
       this.end('avalanche');
       return;

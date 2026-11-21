@@ -37,6 +37,7 @@ import { Snowmen } from './world/snowmen.js';
 import { Markers } from './world/markers.js';
 import { Statue } from './world/statue.js';
 import { Wardrobe } from './ui/wardrobe.js';
+import { sound } from './audio/sound.js';
 
 const P = new URLSearchParams(location.search);
 const forcedPhase = P.has('phase') ? Number(P.get('phase')) : null;
@@ -224,27 +225,37 @@ async function boot() {
     input.enabled = false;
     input.keys.clear();
     dialogue.open(m);
+    sound.play('talk');
   });
   net.on('quest', (m) => {
     quest = m.done ? null : m;
     hud.quest(m);
     if (m.done) {
+      sound.play(m.failed ? 'ui' : 'quest');
       markers.clearItems();
       if (!m.failed && player) puffs.emit(player.root.position.x, 2.2, player.root.position.z, 24, { vy: 3, spread: 2.5, size: 0.45, life: 0.9, color: 0xffd27a, kind: 1, drag: 2 });
     }
   });
-  net.on('item', (m) => markers.item(m));
+  net.on('item', (m) => {
+    markers.item(m);
+    if (m.taken) sound.play('flake');
+  });
   net.on('hit', (m) => {
     const from = entPos(m.by);
     const to = entPos(m.id);
-    if (from && to) markers.throw(from.clone().setY(1.5), to.clone().setY(1.3));
+    if (from && to) markers.throw(from.clone().setY(1.5), to.clone().setY(1.3), () => player && to.distanceTo(player.root.position) < 25 && sound.play('hit'));
   });
   net.on('fix', (m) => (fixK = m.k));
-  net.on('f', (m) => (m.on ? flakes.set(m.id, m.x, m.z) : flakes.remove(m.id, m.by === net.id)));
+  net.on('f', (m) => {
+    if (m.on) return flakes.set(m.id, m.x, m.z);
+    flakes.remove(m.id, m.by === net.id);
+    if (m.by === net.id) sound.play('flake');
+  });
   net.on('shop', (m) => {
     owned = new Set(m.owned ?? [...owned]);
     if (typeof m.flakes === 'number') myFlakes = m.flakes;
     wardrobe.result(m);
+    if (m.ok) sound.play('buy');
   });
   net.on('bal', (m) => {
     if (typeof m.n === 'number') {
@@ -326,7 +337,7 @@ async function boot() {
     hud.el.style.display = '';
     tags.layer.style.display = '';
     input.keys.clear();
-    clock.getDelta(); // don't count the time spent in the game as one long town frame
+    clock.update(); // don't count the time spent in the game as one long town frame
   };
   const playSumo = async () => {
     if (!sumo) {
@@ -406,6 +417,7 @@ async function boot() {
     }
   };
   // test hooks (tools/npc.mjs): the townsfolk layer
+  window.__sound = sound;
   window.__town = {
     get player() {
       return player;
@@ -492,14 +504,18 @@ async function boot() {
       e.preventDefault();
     }
   });
-  const clock = new THREE.Clock();
+  const clock = new THREE.Timer();
   let time = 0;
   let frames = 0;
   let fpsT = 0;
   let fpsN = 0;
   window.__fps = 0;
 
+  let lastPos = null;
+  let stepT = 0;
+  let musicT = 0;
   renderer.setAnimationLoop(() => {
+    clock.update();
     const dt = Math.min(clock.getDelta(), 0.05);
     time += dt;
     uniforms.uTime.value = time;
@@ -511,12 +527,35 @@ async function boot() {
       return;
     }
     // a snowball (emote 6) is aimed at whoever you're facing: the server decides if it hits
-    if (player && net.ready && input.enabled && input.pressed.has('Digit6')) net.send({ t: 'throw', ry: player.root.rotation.y });
+    if (player && net.ready && input.enabled && input.pressed.has('Digit6')) {
+      net.send({ t: 'throw', ry: player.root.rotation.y });
+      sound.play('throw');
+    }
+    if (player && input.enabled && input.pressed.has('KeyM')) hud.toast(sound.toggleMute() ? 'Sound off (M)' : 'Sound on (M)', 1600);
+    const wasGround = player?.onGround;
     if (player) player.update(dt, input, follow.yaw, town.colliders);
+    if (player) {
+      // footsteps in the snow, a whoosh on jumps, a thump on landing
+      const pp = player.root.position;
+      const moved = lastPos ? Math.hypot(pp.x - lastPos.x, pp.z - lastPos.z) / Math.max(dt, 1e-3) : 0;
+      lastPos = { x: pp.x, z: pp.z };
+      if (wasGround && !player.onGround) sound.play('jump');
+      if (!wasGround && player.onGround) sound.play('land');
+      stepT -= dt;
+      if (player.onGround && moved > 0.6 && stepT <= 0) {
+        stepT = moved > 3.2 ? 0.27 : 0.42;
+        sound.play('step', moved > 3.2 ? 1.2 : 0.8);
+      }
+    }
     else yeti.mixer.update(dt);
     follow.update(dt, player?.root.position, time, town.colliders);
     const focus = player ? player.root.position : SHOWCASE_AT;
     const st = dayNight.update(forcedPhase ?? phaseNow(), camera, focus, time);
+    musicT -= dt;
+    if (musicT <= 0) {
+      musicT = 1;
+      sound.setNight(1 - st.day);
+    }
     snow.update(dt, camera);
     smoke.update(dt, st.day, time);
     glows.update(st.day);
