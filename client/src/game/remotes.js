@@ -1,0 +1,183 @@
+// Other players and bots: interpolated movement (rendered ~130 ms behind the server), animations,
+// distance-based detail (near: everything, mid: no fur teeth/ink outlines, far: hidden), name tags, chat bubbles.
+import * as THREE from 'three';
+import { makeYeti, dress, Animator } from './yeti.js';
+import { tintFur } from '../toon.js';
+
+const NEAR = 14;
+const NEAR_MAX = 3; // only the closest few get full detail (fur teeth, every ink line, shadows)
+const FAR = 48;
+const DELAY = 130;
+const DETAIL_PARTS = new Set(['Yeti_Detail', 'Yeti_FurTorso']);
+
+// which exported part ("Yeti_Main", "Yeti_Detail", "Acc_Halo"...) an object belongs to
+function partOf(o) {
+  for (let p = o; p; p = p.parent) if (/^(Yeti_|Acc_)/.test(p.name)) return p.name.replace(/_\d+$/, '');
+  return '';
+}
+const v = new THREE.Vector3();
+
+function lerpAngle(a, b, t) {
+  let d = ((b - a + Math.PI) % (Math.PI * 2)) - Math.PI;
+  if (d < -Math.PI) d += Math.PI * 2;
+  return a + d * t;
+}
+
+export class Tags {
+  constructor(ui) {
+    this.layer = document.createElement('div');
+    this.layer.className = 'tags';
+    ui.appendChild(this.layer);
+  }
+
+  make(name, { bot = false, me = false } = {}) {
+    const el = document.createElement('div');
+    el.className = `tag${bot ? ' bot' : ''}${me ? ' me' : ''}`;
+    el.innerHTML = '<div class="bubble"></div><div class="nm"></div>';
+    el.querySelector('.nm').textContent = name;
+    this.layer.appendChild(el);
+    return { el, bubble: el.querySelector('.bubble'), until: 0 };
+  }
+
+  say(tag, text, now) {
+    tag.bubble.textContent = text;
+    tag.until = now + 5500;
+    tag.el.classList.add('talking');
+  }
+
+  place(tag, pos, camera, now, w, h, maxDist = 32) {
+    if (tag.until && now > tag.until) {
+      tag.until = 0;
+      tag.el.classList.remove('talking');
+    }
+    const d = camera.position.distanceTo(pos);
+    v.set(pos.x, pos.y + 2.25, pos.z).project(camera);
+    if (v.z > 1 || d > maxDist) {
+      tag.el.style.display = 'none';
+      return;
+    }
+    tag.el.style.display = '';
+    tag.el.style.transform = `translate(${(v.x * 0.5 + 0.5) * w}px, ${(-v.y * 0.5 + 0.5) * h}px) translate(-50%, -100%)`;
+    tag.el.style.opacity = String(Math.min(1, (maxDist - d) / 8));
+  }
+}
+
+export class Remotes {
+  constructor(scene, gltf, tags) {
+    this.scene = scene;
+    this.gltf = gltf;
+    this.tags = tags;
+    this.map = new Map();
+  }
+
+  add({ id, name, fur, acc = [], bot = false }) {
+    if (this.map.has(id)) return;
+    const yeti = makeYeti(this.gltf, { fur, acc });
+    this.scene.add(yeti.root);
+    const anim = new Animator(yeti);
+    anim.to('idle', { fade: 0 });
+    // mid distance keeps the body silhouette ink (hull of the main Fur) and drops everything finer
+    const detail = [];
+    yeti.root.traverse((o) => {
+      if (!o.isMesh) return;
+      const part = partOf(o);
+      const isHull = o.name.endsWith('_ink');
+      const keepHull = isHull && part === 'Yeti_Main' && o.parent?.material?.name === 'Fur';
+      if (DETAIL_PARTS.has(part) || (isHull && !keepHull)) detail.push(o);
+    });
+    const tag = this.tags.make(bot ? `${name} · bot` : name, { bot });
+    this.map.set(id, { id, name, bot, acc, yeti, anim, detail, tag, buf: [], lod: 'near' });
+  }
+
+  remove(id) {
+    const r = this.map.get(id);
+    if (!r) return;
+    this.scene.remove(r.yeti.root);
+    r.yeti.root.traverse((o) => o.isMesh && o.name.endsWith('_ink') && o.geometry.dispose());
+    r.tag.el.remove();
+    this.map.delete(id);
+  }
+
+  clear() {
+    for (const id of [...this.map.keys()]) this.remove(id);
+  }
+
+  look(id, fur, acc) {
+    const r = this.map.get(id);
+    if (!r) return;
+    tintFur(r.yeti.root, `#${fur}`);
+    r.acc = acc;
+    dress(r.yeti.root, acc);
+  }
+
+  snapshot(list, now) {
+    for (const [id, x, z, ry, a] of list) {
+      const r = this.map.get(id);
+      if (!r) continue;
+      r.buf.push({ t: now, x, z, ry, a });
+      if (r.buf.length > 8) r.buf.shift();
+    }
+  }
+
+  chat(id, text, now) {
+    const r = this.map.get(id);
+    if (r) this.tags.say(r.tag, text, now);
+  }
+
+  setLod(r, lod) {
+    r.lod = lod;
+    r.yeti.root.visible = lod !== 'far';
+    for (const o of r.detail) o.visible = lod === 'near';
+    if (lod === 'near') dress(r.yeti.root, r.acc); // restores torso fur unless a jersey covers it
+    r.yeti.root.traverse((o) => {
+      if (o.isMesh && !o.name.endsWith('_ink')) o.castShadow = lod === 'near';
+    });
+  }
+
+  update(dt, camera, now, w, h) {
+    const rt = now - DELAY;
+    // every 250 ms pick who gets full detail: the closest NEAR_MAX within NEAR metres
+    if (!this.lodAt || now - this.lodAt > 250) {
+      this.lodAt = now;
+      const byDist = [...this.map.values()].map((r) => [r, camera.position.distanceTo(r.yeti.root.position)]).sort((a, b) => a[1] - b[1]);
+      byDist.forEach(([r, d], i) => {
+        const lod = d < NEAR && i < NEAR_MAX ? 'near' : d < FAR ? 'mid' : 'far';
+        if (lod !== r.lod) this.setLod(r, lod);
+      });
+    }
+    for (const r of this.map.values()) {
+      const b = r.buf;
+      if (!b.length) continue;
+      let s0 = b[0];
+      let s1 = b[b.length - 1];
+      for (let i = 0; i < b.length - 1; i++) {
+        if (b[i].t <= rt && b[i + 1].t >= rt) {
+          s0 = b[i];
+          s1 = b[i + 1];
+          break;
+        }
+      }
+      const k = s1.t > s0.t ? Math.min(1, Math.max(0, (rt - s0.t) / (s1.t - s0.t))) : 1;
+      const root = r.yeti.root;
+      root.position.set(s0.x + (s1.x - s0.x) * k, 0, s0.z + (s1.z - s0.z) * k);
+      root.rotation.y = lerpAngle(s0.ry, s1.ry, k);
+      const speed = s1.t > s0.t ? Math.hypot(s1.x - s0.x, s1.z - s0.z) / ((s1.t - s0.t) / 1000) : 0;
+      if (s1.a === 'walk') r.anim.to('walk', { timeScale: Math.max(0.6, speed / 1.5) });
+      else if (s1.a === 'run') r.anim.to('run', { timeScale: Math.max(0.8, speed / 3.4) });
+      else r.anim.to(s1.a, { once: s1.a === 'jump' || s1.a === 'throw' });
+
+      if (r.lod !== 'far') r.yeti.mixer.update(dt);
+      this.tags.place(r.tag, root.position, camera, now, w, h);
+    }
+  }
+
+  get count() {
+    return this.map.size;
+  }
+
+  get players() {
+    let n = 0;
+    for (const r of this.map.values()) if (!r.bot) n++;
+    return n;
+  }
+}

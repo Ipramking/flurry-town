@@ -1,0 +1,19 @@
+{
+  // Flurry Town server: Cloudflare Workers + Durable Objects (free tier). Local dev: `npm run dev`.
+  // Deploying needs the owner's explicit OK.
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "flurry-town-server",
+  "main": "src/index.js",
+  "compatibility_date": "2026-09-01",
+  "compatibility_flags": ["nodejs_compat"],
+  "durable_objects": {
+    "bindings": [
+      { "name": "TOWN", "class_name": "TownRoom" },
+      { "name": "LEDGER", "class_name": "Ledger" }
+    ]
+  },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["TownRoom", "Ledger"] }],
+  "vars": {
+    "ALLOWED_ORIGINS": "http://localhost:5173,http://127.0.0.1:5173"
+  }
+}

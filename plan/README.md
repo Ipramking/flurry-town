@@ -139,6 +139,6 @@ an `AdminCap` holder to weekly winners. It goes on testnet first. Mainnet is dec
 ## Rules for anyone working on this
 - Visual work isn't done until you've looked at `node tools/shot.mjs` screenshots (in `client/`).
 - No push or deploy without the owner's explicit OK each time. No AI attribution lines in commits.
-- No secrets in the repo. Because of the 2026-11-14 PC compromise, use a **freshly generated** Sui deployer key and
-  a fresh, empty test wallet. Never reuse older keys.
+- No secrets in the repo. Generate a new Sui deployer key for the Move package and keep keystores out of git.
+  (No wallet was ever logged in on the dev PC, owner confirmed 2026-11-21.)
 - Tick boxes in the lane file and `CHECKLIST.md` as you go. Pass the audit gate before marking a milestone done.

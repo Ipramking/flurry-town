@@ -128,8 +128,10 @@ function toonMaterial(src, ramp, isFur) {
 }
 
 const hullCache = new Map();
-function hullMaterial(thickness) {
-  if (hullCache.has(thickness)) return hullCache.get(thickness);
+// perVertex: the mesh carries an _outline attribute (ink width per vertex, set in Blender), uThickness scales it
+function hullMaterial(thickness, perVertex = false) {
+  const key = `${thickness}|${perVertex}`;
+  if (hullCache.has(key)) return hullCache.get(key);
   const m = new THREE.MeshBasicMaterial({ color: INK, side: THREE.BackSide });
   const u = { value: thickness };
   m.onBeforeCompile = (sh) => {
@@ -137,7 +139,10 @@ function hullMaterial(thickness) {
     sh.uniforms.uLightDir = uniforms.uLightDir;
     // comic line weight: lines swell on the side facing away from the key light and thin out in the light
     sh.vertexShader = sh.vertexShader
-      .replace('#include <common>', '#include <common>\nuniform float uThickness;\nuniform vec3 uLightDir;')
+      .replace(
+        '#include <common>',
+        `#include <common>\nuniform float uThickness;\nuniform vec3 uLightDir;\n${perVertex ? 'attribute float _outline;\n#define FT_W (_outline * uThickness)' : '#define FT_W uThickness'}`,
+      )
       .replace('#if defined ( USE_ENVMAP ) || defined ( USE_SKINNING )', '#if 1')
       .replace(
         '#include <skinning_vertex>',
@@ -150,19 +155,19 @@ function hullMaterial(thickness) {
 	#endif
 	// keep lines readable far away: grow with distance beyond 7 m (roughly constant on screen)
 	float ftS = clamp( distance( ftWP.xyz, cameraPosition ) / 7.0, 1.0, 5.0 );
-	transformed += normalize( objectNormal ) * uThickness * ftW * ftS;`,
+	transformed += normalize( objectNormal ) * FT_W * ftW * ftS;`,
       );
   };
-  m.customProgramCacheKey = () => 'ft-hull';
+  m.customProgramCacheKey = () => (perVertex ? 'ft-hull-attr' : 'ft-hull');
   m.userData.thickness = u;
-  hullCache.set(thickness, m);
+  hullCache.set(key, m);
   return m;
 }
 
 // weld by position so the hull has smooth normals (flat-shaded tufts would otherwise crack at the tips)
 function hullGeometry(geo) {
   const g = new THREE.BufferGeometry();
-  for (const name of ['position', 'skinIndex', 'skinWeight']) {
+  for (const name of ['position', 'skinIndex', 'skinWeight', '_outline']) {
     if (geo.attributes[name]) g.setAttribute(name, geo.attributes[name]);
   }
   if (geo.index) g.setIndex(geo.index);
@@ -186,10 +191,11 @@ export function applyToon(root, { outline = true, thicknessScale = 1 } = {}) {
     mesh.material = toonMaterial(src, ramp, src.name === 'Fur');
     mesh.frustumCulled = false;
     if (!outline || /^(Ink|Emit)/.test(src.name)) continue;
-    const th = outlineOf(mesh) * thicknessScale;
+    const perVertex = !!mesh.geometry.attributes._outline;
+    const th = perVertex ? thicknessScale : outlineOf(mesh) * thicknessScale;
     if (!(th > 0)) continue;
     const geo = hullGeometry(mesh.geometry);
-    const mat = hullMaterial(th);
+    const mat = hullMaterial(th, perVertex);
     let hull;
     if (mesh.isInstancedMesh) {
       hull = new THREE.InstancedMesh(geo, mat, mesh.count);

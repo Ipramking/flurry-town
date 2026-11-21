@@ -33,20 +33,24 @@ export function newNonce() {
   return Array.from(b, (x) => x.toString(16).padStart(2, '0')).join('');
 }
 
-// contract (plan/README.md): message = "Flurry Town sign-in: <nonce>"; the server issues the nonce from M2
-export async function signIn(wallet, account, nonce = newNonce()) {
-  const message = new TextEncoder().encode(`Flurry Town sign-in: ${nonce}`);
-  const out = await wallet.features['sui:signPersonalMessage'].signPersonalMessage({ message, account, chain: CHAIN });
-  let verified = false;
+// contract (plan/README.md): message = "Flurry Town sign-in: <nonce>". The server issues the nonce, checks the
+// signature and returns a session token. If the server can't be reached, play continues offline (nothing saved).
+export async function signIn(wallet, account, fetchJSON) {
+  let nonce = null;
   try {
-    // M1 sanity check in the browser; the server re-verifies for real from M2 (zkLogin needs a client there)
-    const { verifyPersonalMessageSignature } = await import('@mysten/sui/verify');
-    await verifyPersonalMessageSignature(message, out.signature, { address: account.address });
-    verified = true;
+    ({ nonce } = await fetchJSON(`/auth/nonce?addr=${account.address}`));
   } catch {
-    verified = false;
+    nonce = null;
   }
-  return { address: account.address, nonce, signature: out.signature, verified };
+  const message = new TextEncoder().encode(`Flurry Town sign-in: ${nonce ?? newNonce()}`);
+  const out = await wallet.features['sui:signPersonalMessage'].signPersonalMessage({ message, account, chain: CHAIN });
+  if (!nonce) return { address: account.address, token: null, offline: true };
+  const { token } = await fetchJSON('/auth/verify', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ addr: account.address, nonce, signature: out.signature }),
+  });
+  return { address: account.address, token, offline: false };
 }
 
 export const shortAddr = (a) => (a ? `${a.slice(0, 6)}…${a.slice(-4)}` : '');

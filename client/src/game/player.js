@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { EMOTE_KEYS } from './input.js';
 import { WALK_RADIUS } from './world.js';
+import { Animator } from './yeti.js';
 
 const WALK = 2.1;
 const RUN = 4.6;
@@ -64,25 +65,16 @@ export class Player {
     this.vy = 0;
     this.onGround = true;
     this.emote = null;
+    this.anim = new Animator(yeti);
     this.active = null;
     this.activeName = null;
     this.to('idle', { fade: 0 });
   }
 
-  to(name, { fade = 0.2, once = false, timeScale = 1 } = {}) {
-    const a = this.yeti.actions[name];
-    if (!a) return;
-    a.timeScale = timeScale;
-    if (this.active === a) return;
-    a.reset();
-    a.setLoop(once ? THREE.LoopOnce : THREE.LoopRepeat, Infinity);
-    a.clampWhenFinished = once;
-    a.setEffectiveWeight(1);
-    a.play();
-    if (this.active && fade > 0) this.active.crossFadeTo(a, fade, false);
-    else if (this.active) this.active.stop();
-    this.active = a;
-    this.activeName = name;
+  to(name, opts) {
+    this.anim.to(name, opts);
+    this.active = this.anim.active;
+    this.activeName = this.anim.name;
   }
 
   update(dt, input, camYaw, colliders) {

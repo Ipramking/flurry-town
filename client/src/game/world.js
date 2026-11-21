@@ -53,10 +53,33 @@ class Batcher {
   }
 }
 
-export function textTexture(lines, { w = 1024, h = 256, bg = '#7b5339', fg = '#fdf6e3', size = 120, align = 'center' } = {}) {
+export function textTexture(lines, opts = {}) {
   const c = document.createElement('canvas');
-  c.width = w;
-  c.height = h;
+  c.width = opts.w ?? 1024;
+  c.height = opts.h ?? 256;
+  paint(c, lines, opts);
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.anisotropy = 4;
+  t.userData.opts = opts;
+  return t;
+}
+
+// live leaderboard: today's top Flake collectors from the server
+export function drawBoard(tex, rows) {
+  const lines = [
+    { text: 'TOP YETIS', size: 92, y: 80, color: '#7cd8ff' },
+    { text: 'Flakes collected today', size: 46, y: 150 },
+  ];
+  const list = rows.length ? rows : [{ name: 'be the first!', n: '' }];
+  list.slice(0, 5).forEach((r, i) => lines.push({ text: `${i + 1}. ${String(r.name).slice(0, 14)}  ${r.n}`, size: 48, y: 225 + i * 62, align: 'left', color: i === 0 ? '#ffd27a' : undefined }));
+  paint(tex.image, lines, tex.userData.opts);
+  tex.needsUpdate = true;
+}
+
+function paint(c, lines, { bg = '#7b5339', fg = '#fdf6e3', size = 120, align = 'center' } = {}) {
+  const w = c.width;
+  const h = c.height;
   const g = c.getContext('2d');
   g.fillStyle = bg;
   g.fillRect(0, 0, w, h);
@@ -76,10 +99,6 @@ export function textTexture(lines, { w = 1024, h = 256, bg = '#7b5339', fg = '#f
     g.fillStyle = row.color ?? fg;
     g.fillText(text, x, y);
   });
-  const t = new THREE.CanvasTexture(c);
-  t.colorSpace = THREE.SRGBColorSpace;
-  t.anisotropy = 4;
-  return t;
 }
 
 export function buildTown({ quality = 'high' } = {}) {

@@ -13,17 +13,62 @@ export class Hud {
       <div class="hud-top">
         <div class="pill who"><span class="avatar"></span><b class="name"></b><span class="badge"></span></div>
         <div class="hud-right">
+          <div class="pill online" title="Yetis in this town"><span class="dot"></span><b class="count">1</b><span class="lbl">online</span></div>
           <div class="pill time"><span class="ico"></span><b class="label"></b><span class="clock"></span></div>
           <div class="pill flakes" title="Flakes">${ICONS.flake}<b class="count">0</b></div>
         </div>
       </div>
-      <div class="hint">WASD move · Shift run · Space jump · 1–6 emotes · drag to look · scroll to zoom</div>
+      <div class="hint">WASD move · Shift run · Space jump · 1–6 emotes · Enter to chat · drag to look · scroll to zoom</div>
       <div class="prompt"></div>
+      <form class="chat" autocomplete="off"><input maxlength="80" placeholder="Say something nice… (Enter to send, Esc to close)" aria-label="Chat message" /></form>
+      <div class="toast"></div>
       <div class="stats"></div>`;
     ui.appendChild(this.el);
     this.q = (s) => this.el.querySelector(s);
     this.el.style.display = 'none';
     this.lastLabel = '';
+    const form = this.q('.chat');
+    const box = form.querySelector('input');
+    form.addEventListener('submit', (e) => {
+      e.preventDefault();
+      const text = box.value.trim();
+      box.value = '';
+      this.closeChat();
+      if (text) this.onChat?.(text);
+    });
+    box.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') this.closeChat();
+    });
+  }
+
+  get chatOpen() {
+    return this.q('.chat').classList.contains('open');
+  }
+
+  openChat() {
+    const form = this.q('.chat');
+    form.classList.add('open');
+    form.querySelector('input').focus();
+  }
+
+  closeChat() {
+    const form = this.q('.chat');
+    form.classList.remove('open');
+    form.querySelector('input').blur();
+  }
+
+  setOnline(n, connected, bots = 0) {
+    this.q('.online .count').textContent = connected ? String(n) : '—';
+    this.q('.online .lbl').textContent = connected ? `online${bots ? ` · ${bots} bots` : ''}` : 'offline';
+    this.q('.online').classList.toggle('off', !connected);
+  }
+
+  toast(text, ms = 2600) {
+    const el = this.q('.toast');
+    el.textContent = text;
+    el.classList.add('on');
+    clearTimeout(this.toastT);
+    this.toastT = setTimeout(() => el.classList.remove('on'), ms);
   }
 
   show({ name, guest }) {

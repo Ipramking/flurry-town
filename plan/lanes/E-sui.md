@@ -24,5 +24,4 @@ This lane lives in `client/src/sui/` and `move/flurry/`. Read the Auth and Sui p
 - [ ] read the $LOFI balance or Mystic Yetis ownership and grant a cosmetic perk
 
 ## E6 Key hygiene (before E3)
-- [ ] fresh deployer key, generated after the 2026-11-14 compromise. Never commit keystores
-- [ ] fresh, empty test wallet for playtests
+- [ ] new deployer key for the package, keystore never committed (no wallet was ever on the dev PC, owner 2026-11-21)

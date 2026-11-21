@@ -2,6 +2,7 @@
 // (sign a message, no gas) or play as a guest (owner: guests may explore and try one run).
 import { FUR_SWATCHES, ACCESSORIES } from '../game/palette.js';
 import { suiWallets, onWalletsChanged, connect, signIn, shortAddr } from '../sui/wallet.js';
+import { fetchJSON } from '../net/net.js';
 
 const ACC_LABELS = { none: 'None', headset: 'Headset', bandana: 'Bandana', halo: 'Halo', jersey: 'Jersey' };
 
@@ -79,9 +80,9 @@ export class Title {
           this.say(`Connecting to ${w.name}…`);
           const account = await connect(w);
           this.say('Check your wallet and approve the sign-in message.');
-          const res = await signIn(w, account);
-          this.say(res.verified ? 'Signed in.' : 'Signed. (Full check happens on the server once it is live.)');
-          this.onEnter({ name: shortAddr(res.address), address: res.address, guest: false, signature: res.signature, nonce: res.nonce });
+          const res = await signIn(w, account, fetchJSON);
+          this.say(res.offline ? 'Signed, but the town server is offline: playing without saving.' : 'Signed in.');
+          this.onEnter({ name: shortAddr(res.address), address: res.address, guest: false, token: res.token });
         } catch (err) {
           this.say(`Sign-in stopped: ${err?.message ?? err}`);
         }

@@ -429,8 +429,29 @@ jersey = JERSEY.finish("Acc_Jersey", smooth_shading=True)
 for obj, th in ((body, 0.012), (fur, 0.0045), (fur_torso, 0.0045), (skin, 0.010), (mask, 0.009), (face, 0.005),
                 (ink, 0.0), (headset, 0.008), (bandana, 0.007), (halo, 0.0), (jersey, 0.009)):
     obj["outline"] = th
+    # per-vertex ink width survives merging parts into one mesh (exported as the glTF attribute _outline)
+    attr = obj.data.attributes.new("_outline", "FLOAT", "POINT")
+    attr.data.foreach_set("value", [th] * len(obj.data.vertices))
 for obj, tag in ((headset, "headset"), (bandana, "bandana"), (halo, "halo"), (jersey, "jersey")):
     obj["accessory"] = tag
+
+
+def join(name, objs):
+    """Merge meshes (materials, vertex groups and _outline carry over) so the game draws far fewer primitives."""
+    bpy.ops.object.select_all(action="DESELECT")
+    for o in objs:
+        o.select_set(True)
+    bpy.context.view_layer.objects.active = objs[0]
+    with bpy.context.temp_override(active_object=objs[0], selected_editable_objects=objs, selected_objects=objs):
+        bpy.ops.object.join()
+    objs[0].name = name
+    objs[0].data.name = name
+    objs[0]["outline"] = 0.012
+    return objs[0]
+
+
+main = join("Yeti_Main", [body, skin, mask, face])  # always drawn
+detail = join("Yeti_Detail", [fur, ink])  # fur teeth + ink creases: dropped at a distance
 
 # ---------------------------------------------------------------- rig
 EL, ER = EYES["L"], EYES["R"]
@@ -456,7 +477,7 @@ for _sx, _S in ((1, "L"), (-1, "R")):
         (f"foot_{_S}", (0.17 * _sx, 0, 0.14), (0.17 * _sx, -0.22, 0.07), f"shin_{_S}"),
     ]
 rig = ft.Rig(BONES, "YetiRig")
-parts = [body, fur, fur_torso, skin, mask, face, ink]
+parts = [main, detail, fur_torso]
 accs = [headset, bandana, halo, jersey]
 rig.bind(*(parts + accs))
 
@@ -732,5 +753,5 @@ print("[yeti] tris:", counts)
 print(f"[yeti] character {core} tris (+ accessories {sum(ft.tri_count(o) for o in accs)})")
 ft.save_blend(os.path.join(OUT, "yeti.blend"))
 ft.export_glb([rig.obj] + parts + accs, os.path.join(OUT, "yeti.glb"), animations=True)
-# crowd LOD: no fur teeth / ink lines (eyes, mouth, nostrils live in the face mesh so they stay)
-ft.export_glb([rig.obj, body, skin, mask, face] + accs, os.path.join(OUT, "yeti_lod1.glb"), animations=True)
+# crowd LOD: no fur teeth / ink lines (eyes, mouth, nostrils live in the main mesh so they stay)
+ft.export_glb([rig.obj, main, fur_torso] + accs, os.path.join(OUT, "yeti_lod1.glb"), animations=True)

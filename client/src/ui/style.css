@@ -62,6 +62,21 @@ button { font: inherit; cursor: pointer; }
 .hint.fade { opacity: 0; }
 .prompt { position: absolute; left: 50%; bottom: 22%; transform: translate(-50%, 10px); opacity: 0; transition: opacity 0.2s, transform 0.2s; background: var(--snow); color: var(--ink); border: 3px solid var(--ink); border-radius: 16px; padding: 10px 18px; font-family: Gluten, Nunito, sans-serif; font-size: 22px; box-shadow: 0 4px 0 var(--ink); }
 .prompt.on { opacity: 1; transform: translate(-50%, 0); }
+.online .dot { width: 9px; height: 9px; border-radius: 50%; background: #5ee49a; box-shadow: 0 0 8px #5ee49a; }
+.online.off .dot { background: #8a94ad; box-shadow: none; }
+.online .lbl { color: #9fb0d0; }
+.chat { position: absolute; left: 50%; bottom: 70px; transform: translateX(-50%); display: none; pointer-events: auto; }
+.chat.open { display: block; }
+.chat input { width: min(520px, 80vw); font: 800 15px Nunito, sans-serif; color: var(--ink); background: var(--snow); border: 3px solid var(--ink); border-radius: 999px; padding: 10px 16px; box-shadow: 0 4px 0 var(--ink); outline: none; }
+.toast { position: absolute; left: 50%; top: 70px; transform: translate(-50%, -8px); opacity: 0; transition: opacity 0.25s, transform 0.25s; background: var(--blue); color: #fff; border: 3px solid var(--ink); border-radius: 999px; padding: 8px 16px; font-weight: 900; box-shadow: 0 3px 0 var(--ink); }
+.toast.on { opacity: 1; transform: translate(-50%, 0); }
+.tags { position: fixed; inset: 0; pointer-events: none; overflow: hidden; }
+.tag { position: absolute; left: 0; top: 0; display: flex; flex-direction: column; align-items: center; gap: 4px; will-change: transform; }
+.tag .nm { font: 800 12.5px Nunito, sans-serif; color: #fff; background: rgba(11, 21, 48, 0.72); border: 2px solid var(--ink); border-radius: 999px; padding: 2px 9px; white-space: nowrap; }
+.tag.bot .nm { color: #cfe6ff; background: rgba(47, 107, 209, 0.6); }
+.tag.me .nm { display: none; }
+.tag .bubble { display: none; max-width: 220px; font: 800 13.5px/1.3 Nunito, sans-serif; color: var(--ink); background: var(--snow); border: 2.5px solid var(--ink); border-radius: 14px; padding: 6px 10px; box-shadow: 0 3px 0 var(--ink); text-align: center; overflow-wrap: anywhere; }
+.tag.talking .bubble { display: block; }
 .stats { position: absolute; left: 12px; bottom: 12px; font: 700 12px/1.3 ui-monospace, monospace; color: #cfe; text-shadow: 0 1px 2px #000; }
 .fatal { position: fixed; inset: auto 16px 16px; background: #fff; color: var(--ink); border: 3px solid var(--ink); border-radius: 14px; padding: 12px; pointer-events: auto; }
 

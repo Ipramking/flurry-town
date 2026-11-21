@@ -1,0 +1,72 @@
+// Flurry Town Worker: HTTP routes (health, sign-in, room join) and WebSocket hand-off to TownRoom.
+import { TownRoom } from './town.js';
+import { Ledger } from './ledger.js';
+import { issueNonce, checkNonce, signToken, verifySignIn, isAddress } from './auth.js';
+
+export { TownRoom, Ledger };
+
+function corsFor(req, env) {
+  const origin = req.headers.get('Origin') ?? '';
+  const allowed = String(env.ALLOWED_ORIGINS ?? '')
+    .split(',')
+    .map((s) => s.trim())
+    .filter(Boolean);
+  // local dev only: when the Worker itself runs on localhost, any localhost page (random test ports) may call it
+  const local = ['127.0.0.1', 'localhost'].includes(new URL(req.url).hostname);
+  const devLocal = local && /^http:\/\/(localhost|127\.0\.0\.1):\d+$/.test(origin);
+  if (!allowed.includes(origin) && !devLocal) return {};
+  return { 'Access-Control-Allow-Origin': origin, 'Access-Control-Allow-Headers': 'content-type', 'Access-Control-Allow-Methods': 'GET,POST,OPTIONS', Vary: 'Origin' };
+}
+
+const json = (data, status, cors) => new Response(JSON.stringify(data), { status, headers: { 'content-type': 'application/json', ...cors } });
+
+export default {
+  async fetch(req, env) {
+    const url = new URL(req.url);
+    const cors = corsFor(req, env);
+    if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors });
+    if (!env.TOKEN_SECRET) return json({ error: 'server not configured (TOKEN_SECRET missing)' }, 500, cors);
+    try {
+      if (url.pathname === '/health') return json({ ok: true }, 200, cors);
+
+      if (url.pathname === '/auth/nonce') {
+        const addr = url.searchParams.get('addr') ?? '';
+        if (!isAddress(addr)) return json({ error: 'bad address' }, 400, cors);
+        return json({ nonce: await issueNonce(env.TOKEN_SECRET, addr) }, 200, cors);
+      }
+
+      if (url.pathname === '/auth/verify' && req.method === 'POST') {
+        const { addr, nonce, signature } = await req.json();
+        if (!isAddress(addr) || typeof signature !== 'string') return json({ error: 'bad request' }, 400, cors);
+        if (!(await checkNonce(env.TOKEN_SECRET, addr, nonce))) return json({ error: 'sign-in expired, try again' }, 401, cors);
+        try {
+          await verifySignIn(addr, nonce, signature);
+        } catch {
+          return json({ error: 'signature check failed' }, 401, cors);
+        }
+        return json({ token: await signToken(env.TOKEN_SECRET, { addr: addr.toLowerCase() }) }, 200, cors);
+      }
+
+      if (url.pathname === '/join') {
+        const room = await env.LEDGER.get(env.LEDGER.idFromName('main')).pickRoom();
+        return json({ room }, 200, cors);
+      }
+
+      if (url.pathname === '/ws') {
+        if (req.headers.get('Upgrade') !== 'websocket') return json({ error: 'expected a websocket' }, 426, cors);
+        const origin = req.headers.get('Origin');
+        if (origin && !Object.keys(cors).length) return json({ error: 'origin not allowed' }, 403, {});
+        const room = url.searchParams.get('room') ?? 'town-1';
+        if (!/^town-\d{1,3}$/.test(room)) return json({ error: 'bad room' }, 400, cors);
+        const stub = env.TOWN.get(env.TOWN.idFromName(room));
+        const fwd = new Request(req, { headers: new Headers(req.headers) });
+        fwd.headers.set('x-room', room);
+        return stub.fetch(fwd);
+      }
+
+      return json({ error: 'not found' }, 404, cors);
+    } catch (e) {
+      return json({ error: String(e?.message ?? e) }, 400, cors);
+    }
+  },
+};

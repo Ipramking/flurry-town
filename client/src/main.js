@@ -22,6 +22,10 @@ import { Input } from './game/input.js';
 import { FollowCam } from './game/camera.js';
 import { Player } from './game/player.js';
 import { makeYeti } from './game/yeti.js';
+import { Remotes, Tags } from './game/remotes.js';
+import { FlakeField } from './game/flakes.js';
+import { drawBoard } from './game/world.js';
+import { Net, WS, fetchJSON } from './net/net.js';
 import { Hud } from './ui/hud.js';
 import { Title } from './ui/title.js';
 
@@ -121,6 +125,60 @@ async function boot() {
   addEventListener('resize', layout);
   layout();
 
+  // multiplayer: other players + bots, Flakes, chat, live board (the town still works if the server is down)
+  const tags = new Tags(ui);
+  const remotes = new Remotes(scene, gltf, tags);
+  const flakes = new FlakeField(scene);
+  const net = new Net();
+  let myTag = null;
+  let lastSend = 0;
+  const connect = async (who) => {
+    let room = 'town-1';
+    try {
+      room = (await fetchJSON('/join')).room;
+    } catch {
+      /* offline: stays town-1 and the connect below fails fast */
+    }
+    const welcome = await net.connect(`${WS}/ws?room=${room}`, { t: 'hello', token: who.token ?? null, name: who.name, fur: prefs.fur, acc: prefs.acc });
+    if (!welcome) {
+      hud.setOnline(0, false);
+      hud.toast('Town server offline: exploring solo');
+      return;
+    }
+    for (const p of welcome.players) remotes.add(p);
+    for (const [id, x, z] of welcome.flakes) flakes.set(id, x, z);
+    hud.setFlakes(welcome.balance ?? 0);
+    if (welcome.you.guest) hud.toast('Exploring as a guest: Flakes reset when you leave');
+  };
+  net.on('join', (m) => remotes.add(m));
+  net.on('leave', (m) => remotes.remove(m.id));
+  net.on('s', (m) => remotes.snapshot(m.p, performance.now()));
+  net.on('look', (m) => remotes.look(m.id, m.fur, m.acc));
+  net.on('chat', (m) => (m.id === net.id ? myTag && tags.say(myTag, m.text, performance.now()) : remotes.chat(m.id, m.text, performance.now())));
+  net.on('f', (m) => (m.on ? flakes.set(m.id, m.x, m.z) : flakes.remove(m.id, m.by === net.id)));
+  net.on('bal', (m) => {
+    if (typeof m.n === 'number') hud.setFlakes(m.n);
+    if (m.capped) hud.toast('Daily Flake limit reached: come back tomorrow');
+  });
+  net.on('board', (m) => drawBoard(town.boardTex, m.rows));
+  net.on('close', () => {
+    hud.setOnline(0, false);
+    hud.toast('Lost the town server');
+    remotes.clear();
+    flakes.clear();
+  });
+  hud.onChat = (text) => {
+    if (net.ready) net.send({ t: 'chat', text });
+    else if (myTag) tags.say(myTag, text, performance.now());
+  };
+  addEventListener('keydown', (e) => {
+    if (e.code === 'Enter' && player && !hud.chatOpen && e.target?.tagName !== 'INPUT') {
+      e.preventDefault();
+      input.keys.clear();
+      hud.openChat();
+    }
+  });
+
   let title = null;
   const start = (who) => {
     title?.hide();
@@ -137,7 +195,9 @@ async function boot() {
     camera.position.set(player.root.position.x, 4, player.root.position.z + 8);
     input.enabled = true;
     hud.show(who);
+    myTag = tags.make(who.name, { me: true });
     layout();
+    connect(who);
   };
   if (P.get('guest') === '1') start({ name: 'Guest', guest: true });
   else
@@ -197,6 +257,19 @@ async function boot() {
     if (bloom) {
       bloom.strength = 0.22 + 0.55 * (1 - st.day);
       bloom.threshold = 0.9 - 0.25 * (1 - st.day);
+    }
+    const now = performance.now();
+    if (player) {
+      const pp = player.root.position;
+      if (net.ready && now - lastSend > 100) {
+        lastSend = now;
+        net.send({ t: 'move', x: pp.x, z: pp.z, ry: player.root.rotation.y, a: player.activeName ?? 'idle' });
+      }
+      const touch = flakes.update(dt, time, pp, now);
+      if (touch && net.ready) net.send({ t: 'collect', id: touch });
+      remotes.update(dt, camera, now, innerWidth, innerHeight);
+      tags.place(myTag, pp, camera, now, innerWidth, innerHeight);
+      hud.setOnline(remotes.players + 1, net.ready, remotes.count - remotes.players);
     }
     if (player) {
       hud.update(st);

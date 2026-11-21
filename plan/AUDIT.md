@@ -35,4 +35,4 @@ Git repo, game app shell, controller, town, server, wallet, Move package, games,
 - The LOFI print uses Blender's default font. A brand font needs its font file.
 - Coloured variants keep the blue face. Face tints are an open option (A3).
 - Ink outline width is in world units, so distant characters get hairline outlines. Scale with distance (B2).
-- The machine was compromised on 2026-11-14. Wallet and deploy keys must be fresh (E6).
+- Deployer key for the Move package: generate a new one, keep it out of git (E6). No wallet was ever on the dev PC.

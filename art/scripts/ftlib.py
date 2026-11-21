@@ -369,7 +369,7 @@ def export_glb(objs, path, animations=False, compress=False):
     props = set(bpy.ops.export_scene.gltf.get_rna_type().properties.keys())
     want = dict(filepath=path, export_format="GLB", use_selection=True, export_animations=animations,
                 export_skins=True, export_yup=True, export_image_format="NONE", export_cameras=False,
-                export_lights=False, export_extras=True)
+                export_lights=False, export_extras=True, export_attributes=True)
     if compress and "export_draco_mesh_compression_enable" in props:
         want["export_draco_mesh_compression_enable"] = True
     bpy.ops.export_scene.gltf(**{k: v for k, v in want.items() if k in props})
