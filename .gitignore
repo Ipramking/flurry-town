@@ -35,3 +35,4 @@ move/**/build.err
 server/chain/localnet.json
 client/.dev.pid
 client/.dev.log*
+client/.vite-dev/

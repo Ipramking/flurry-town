@@ -25,7 +25,7 @@ import { Player } from './game/player.js';
 import { makeYeti, dress } from './game/yeti.js';
 import { Remotes, Tags } from './game/remotes.js';
 import { FlakeField } from './game/flakes.js';
-import { drawBoard } from './game/world.js';
+import { drawBoard, LUCKY_AT } from './game/world.js';
 import { Net, WS, fetchJSON, postJSON } from './net/net.js';
 import { AvalancheDash } from './games/dash.js';
 import { SnowRace } from './games/race.js';
@@ -37,6 +37,7 @@ import { Snowmen } from './world/snowmen.js';
 import { Markers } from './world/markers.js';
 import { Statue } from './world/statue.js';
 import { Wardrobe } from './ui/wardrobe.js';
+import { LuckyWheel } from './ui/lucky.js';
 import { sound } from './audio/sound.js';
 
 const P = new URLSearchParams(location.search);
@@ -163,6 +164,20 @@ async function boot() {
     dress(yeti.root, look.acc);
     if (tell && net.ready) net.send({ t: 'look', fur: look.fur, acc: look.acc });
   };
+  // the Lucky Igloo: a prize wheel drawn on Sui (wallets only)
+  let spinsLeft;
+  // the igloo's door faces the plaza: that's where you spin
+  const LUCKY_DOOR = (() => {
+    const d = Math.hypot(LUCKY_AT.x, LUCKY_AT.z);
+    return { x: LUCKY_AT.x - (LUCKY_AT.x / d) * 2.9, z: LUCKY_AT.z - (LUCKY_AT.z / d) * 2.9 };
+  })();
+  const lucky = new LuckyWheel(ui, {
+    onSpin: () => net.send({ t: 'spin' }),
+    onClose: () => {
+      input.enabled = true;
+      input.keys.clear();
+    },
+  });
   const wardrobe = new Wardrobe(ui, {
     onEquip: (look) => wearLook(look),
     onBuy: (sku) => net.send({ t: 'buy', sku }),
@@ -251,6 +266,10 @@ async function boot() {
     flakes.remove(m.id, m.by === net.id);
     if (m.by === net.id) sound.play('flake');
   });
+  net.on('spun', (m) => {
+    if (typeof m.spinsLeft === 'number') spinsLeft = m.spinsLeft;
+    lucky.result(m);
+  });
   net.on('shop', (m) => {
     owned = new Set(m.owned ?? [...owned]);
     if (typeof m.flakes === 'number') myFlakes = m.flakes;
@@ -262,6 +281,7 @@ async function boot() {
       hud.setFlakes(m.n);
       myFlakes = m.n;
       wardrobe.setFlakes(m.n);
+      lucky.setFlakes(m.n);
     }
     if (m.capped) hud.toast('Daily Flake limit reached: come back tomorrow');
   });
@@ -468,7 +488,9 @@ async function boot() {
     layout();
     connect(who);
   };
-  if (P.get('guest') === '1') start({ name: 'Guest', guest: true });
+  // test hook, local dev build only (stripped from production builds): start signed in with a session token
+  if (import.meta.env.DEV && P.get('devtoken')) start({ name: P.get('name') ?? 'Tester', token: P.get('devtoken'), address: P.get('addr') ?? null, guest: false });
+  else if (P.get('guest') === '1') start({ name: 'Guest', guest: true });
   else
     title = new Title(ui, {
       prefs,
@@ -595,8 +617,17 @@ async function boot() {
       const near = mode === 'town' && !folk ? town.gates.find((g) => Math.hypot(p.x - g.x * 0.86, p.z - g.z * 0.86) < 4.2) : null;
       const open = near && OPEN.has(near.id);
       let prompt = null;
-      if (dialogue.isOpen || wardrobe.isOpen || mode !== 'town') prompt = null;
-      else if (folk?.down) {
+      const doorD = Math.hypot(p.x - LUCKY_DOOR.x, p.z - LUCKY_DOOR.z);
+      const atDoor = doorD < 2.8 && (!folk || doorD < folk.d); // whichever is closer: the igloo door or a townsfolk
+      if (dialogue.isOpen || wardrobe.isOpen || lucky.isOpen || mode !== 'town') prompt = null;
+      else if (atDoor) {
+        prompt = 'Press E · Lucky Igloo';
+        if (input.consume('KeyE') && !hud.chatOpen) {
+          input.enabled = false;
+          input.keys.clear();
+          lucky.open({ flakes: myFlakes, guest: !!me?.guest, spinsLeft });
+        }
+      } else if (folk?.down) {
         prompt = fixK > 0 && fixK < 1 ? `Rebuilding ${folk.name}… ${Math.round(fixK * 100)}%` : `Hold E · Help ${folk.name} up`;
         if (input.keys.has('KeyE') && net.ready && now - lastFix > 400) {
           lastFix = now;

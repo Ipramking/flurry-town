@@ -200,3 +200,25 @@ button { font: inherit; cursor: pointer; }
 .wr-msg.good { color: #5ee49a; }
 .wr-msg.warn { color: var(--warm); }
 .wr-foot { display: flex; align-items: center; justify-content: space-between; gap: 12px; font-size: 12.5px; color: #9fb0d0; }
+
+/* ---- Lucky Igloo */
+.lucky { position: absolute; left: 50%; top: 50%; width: min(720px, 95vw); transform: translate(-50%, -47%); opacity: 0; visibility: hidden; transition: opacity 0.2s, transform 0.2s, visibility 0s 0.2s; background: var(--glass); backdrop-filter: blur(6px); border: 3px solid var(--ink); border-radius: 24px; padding: 18px 20px 16px; box-shadow: 0 8px 0 var(--ink); pointer-events: auto; }
+.lucky.on { opacity: 1; visibility: visible; transform: translate(-50%, -50%); transition: opacity 0.2s, transform 0.2s; }
+.lk-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; }
+.lk-head h2 { margin: 0; font: 800 32px Gluten, Nunito, sans-serif; color: #fff; text-shadow: 3px 3px 0 var(--ink); }
+.lk-body { display: flex; gap: 18px; align-items: center; }
+.lk-wheel { position: relative; width: 280px; height: 280px; flex: none; }
+.lk-wheel canvas { width: 280px; height: 280px; }
+.lk-pointer { position: absolute; left: 50%; top: -6px; width: 0; height: 0; transform: translateX(-50%); border-left: 14px solid transparent; border-right: 14px solid transparent; border-top: 26px solid #d9453d; filter: drop-shadow(0 3px 0 #0b1226); }
+.lk-side { flex: 1; display: flex; flex-direction: column; gap: 10px; }
+.lk-odds { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 12px; }
+.lk-odds div { display: flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 800; color: #dfe8ff; }
+.lk-odds i { width: 12px; height: 12px; border-radius: 3px; background: var(--c); border: 2px solid var(--ink); flex: none; }
+.lk-odds b { margin-left: auto; color: #9fb0d0; font-variant-numeric: tabular-nums; }
+.lk-spin { font-size: 18px; display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
+.lk-left { margin: 0; font-size: 12.5px; color: #9fb0d0; font-weight: 800; }
+.lk-msg { min-height: 2.6em; margin: 12px 0 8px; font-weight: 800; font-size: 15px; color: #cfdcf3; }
+.lk-msg.good { color: #5ee49a; }
+.lk-msg.warn { color: var(--warm); }
+.lk-msg .tx { display: block; margin-top: 2px; font-size: 12px; font-weight: 700; color: #9fb0d0; font-family: ui-monospace, monospace; }
+.lk-foot { display: flex; align-items: center; justify-content: space-between; gap: 12px; font-size: 12.5px; color: #9fb0d0; }
