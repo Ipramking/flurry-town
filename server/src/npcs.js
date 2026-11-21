@@ -1,0 +1,191 @@
+// The townsfolk: who they are, where they stand, how they talk, and the little jobs they hand out.
+// Pure data and functions (no I/O) so lines and missions can be tested without a server.
+// Standing (how an NPC feels about a player) comes from the Ledger; long memories come from Engram (memory.js).
+import { FLAKE_SPOTS, LAMP_SPOTS } from './townmap.js';
+
+// Yetis wander the town (they were the bots); snowmen stay at their posts. `at` = [x, z, facing].
+export const NPCS = [
+  { key: 'frosty', name: 'Frosty', kind: 'yeti', role: 'lost & found', about: "I lose things. Lots of things.", tic: 'Oh!', jobs: ['lost'], voice: 'cheerful and scatterbrained, always losing mittens' },
+  { key: 'mochi', name: 'Mochi', kind: 'yeti', role: 'baker', about: "I bake the best snow buns in town.", tic: 'Oh, sweetie!', jobs: ['cocoa'], voice: 'warm and motherly, talks about baking' },
+  { key: 'pebble', name: 'Pebble', kind: 'yeti', role: 'future champion', about: "I'm going to be a champion one day!", tic: 'Whoa!', jobs: ['dash'], voice: 'an excitable little yeti who idolises the top scorers' },
+  { key: 'juniper', name: 'Juniper', kind: 'yeti', role: 'forest keeper', about: "I look after the forest.", tic: 'Mm.', jobs: ['lost'], voice: 'calm and poetic, loves the trees and the aurora' },
+  { key: 'sleet', name: 'Sleet', kind: 'yeti', role: 'grump', about: "I complain. Professionally.", tic: 'Hmph.', jobs: ['cocoa'], voice: 'dry and sarcastic but secretly kind' },
+  { key: 'biscuit', name: 'Biscuit', kind: 'yeti', role: 'gossip', about: "I know everyone's business. Everyone's.", tic: 'Psst!', jobs: ['lost'], voice: "nosy, knows everyone's business" },
+  { key: 'sirflake', name: 'Sir Flake', kind: 'snowman', hat: 'tophat', scarf: 'd9453d', at: [6.5, 5.5, -0.8], role: 'town crier', about: "I am the town crier, and I announce the records!", tic: 'Hear ye!', jobs: ['dash'], voice: 'a pompous town crier who announces records' },
+  { key: 'coco', name: 'Coco', kind: 'snowman', hat: 'beanie', scarf: '38bdf8', at: [-7.2, -4.8, 2.4], role: 'cocoa stand', about: "I run the cocoa stand!", tic: 'Hiii!', jobs: ['cocoa'], voice: 'bubbly and obsessed with hot cocoa' },
+  { key: 'bucket', name: 'Old Bucket', kind: 'snowman', hat: 'bucket', scarf: '8ce04f', at: [5.4, -16.2, -0.3], role: 'Dash gatekeeper', about: "I guard the Avalanche gate. Have done for years.", tic: 'Eh?', jobs: ['dash'], voice: 'a very old snowman who has seen many avalanches' },
+  { key: 'muffin', name: 'Muffin', kind: 'snowman', hat: 'earmuffs', scarf: 'e58bd3', at: [-5.6, 16.5, 2.8], role: 'lamplighter', about: "I light the lanterns... when I'm brave enough.", tic: 'Oh! Um...', jobs: ['lanterns', 'lost'], voice: 'shy and a little afraid of the dark' },
+];
+export const NPC = Object.fromEntries(NPCS.map((n) => [n.key, n]));
+
+export const TALK_RANGE = 3.6;
+export const TAKE_RANGE = 2.4;
+const LOST = ['mitten', 'scarf', 'snow globe', 'lucky pebble', 'spare carrot', 'teacup', 'favourite spoon'];
+
+// small deterministic hash -> 0..1 (stable for a day, so a job doesn't change between visits)
+export function h01(...parts) {
+  let h = 2166136261;
+  for (const ch of parts.join('|')) h = Math.imul(h ^ ch.charCodeAt(0), 16777619);
+  return ((h >>> 0) % 100000) / 100000;
+}
+const choose = (arr, ...seed) => arr[Math.floor(h01(...seed) * arr.length) % arr.length];
+const fill = (s, v) => s.replace(/\{(\w+)\}/g, (_, k) => String(v[k] ?? ''));
+
+// ---------------------------------------------------------------- relationships
+export function relationship(st) {
+  if (!st) return 'stranger';
+  const good = (st.helped ?? 0) + (st.missions ?? 0) + (st.gifts ?? 0);
+  if ((st.hurt ?? 0) > good) return 'grudge';
+  if (good >= 3) return 'friend';
+  return st.met ? 'known' : 'stranger';
+}
+
+const GREET = {
+  stranger: [
+    "A new face! I'm {npc}. {about}",
+    "Hello there, {name}. I'm {npc}. {about} Welcome to Flurry Town!",
+    "{tic} Haven't seen you before. {npc}'s the name. {about}",
+  ],
+  known: ['Back again, {name}?', '{tic} {name}! Good to see you.', 'Oh, hello {name}. Cold enough for you?'],
+  friend: ['{name}! My favourite yeti in town.', "{tic} It's {name}! You always brighten my day.", 'There you are, {name}. I was hoping you\'d come by.'],
+  grudge: [
+    "Hmph. {name}. I haven't forgotten that snowball.",
+    '{tic} Oh. It\'s you, {name}. Keep your snowballs to yourself.',
+    "{name}... I remember what you did. Do something nice and maybe I'll forget.",
+  ],
+};
+const MOOD = { stranger: 'wave', known: 'talk', friend: 'happy', grudge: 'grumpy' };
+
+// a line that shows the NPC remembers something specific
+function rememberLine(st, memory) {
+  if (memory) return `I wrote it in my diary: "${memory}"`;
+  if (!st) return '';
+  if (st.lastKind === 'mission') return 'Thanks again for the help last time.';
+  if (st.lastKind === 'rebuild') return 'You put me back together. I won\'t forget that.';
+  if (st.lastKind === 'gift') return 'And thank you for the Flakes!';
+  if (st.hurt > 0 && st.helped + st.missions > 0) return 'We\'ve had our ups and downs, you and me.';
+  return '';
+}
+
+export function greeting(npc, who, st, { memory = null, visit = 0, day = '' } = {}) {
+  const rel = relationship(st);
+  const v = { npc: npc.name, name: who, about: npc.about, tic: npc.tic };
+  let line = fill(choose(GREET[rel], npc.key, who, day, visit), v);
+  const extra = rel === 'stranger' ? '' : rememberLine(st, memory);
+  if (extra && h01(npc.key, who, visit, 'mem') < 0.7) line += ` ${extra}`;
+  return { line, mood: rel === 'stranger' && npc.kind === 'snowman' ? 'wave' : MOOD[rel], rel };
+}
+
+// ---------------------------------------------------------------- gossip (from the boards)
+export function gossip(npc, g, who, visit = 0) {
+  const lines = [];
+  if (g.dash) lines.push(`Did you hear? ${g.dash.name} scored ${g.dash.n} in the Avalanche Dash. Nobody's beaten it yet!`);
+  if (g.race) lines.push(`${g.race.name} came down Flurry Peak in ${(g.race.n / 1000).toFixed(2)} seconds. Faster than a sneeze!`);
+  if (g.today) lines.push(`${g.today.name} has collected ${g.today.n} Flakes today. Busy, busy!`);
+  if (g.richest) lines.push(`Between you and me, ${g.richest.name} is the richest yeti in town: ${g.richest.n} Flakes!`);
+  if (g.busiest && g.busiest.n >= 3) lines.push(`${g.busiest.name} has had ${g.busiest.n} goes at the games today. Most determined yeti I know!`);
+  if (!lines.length) return `${npc.tic} It's been quiet. Someone should go and set a record. Maybe you, ${who}?`;
+  const line = choose(lines, npc.key, who, visit, 'gossip');
+  return npc.key === 'sirflake' ? `Hear ye, hear ye! ${line}` : line;
+}
+
+// ---------------------------------------------------------------- jobs
+// A job is the same all day for a given player and NPC. kind: lost | cocoa | dash | lanterns
+export function jobFor(npc, who, day, { night = false } = {}) {
+  let kinds = npc.jobs.filter((k) => k !== 'lanterns' || night);
+  if (!kinds.length) kinds = ['lost'];
+  const kind = choose(kinds, npc.key, who, day, 'kind');
+  if (kind === 'lost') {
+    const item = choose(LOST, npc.key, who, day, 'item');
+    const home = npc.at ?? [0, 0];
+    const far = FLAKE_SPOTS.filter(([x, z]) => Math.hypot(x - home[0], z - home[1]) > 9);
+    const [x, z] = choose(far, npc.key, who, day, 'spot');
+    return { kind, title: `Find ${npc.name}'s ${item}`, item, spots: [[x, z]], reward: 8 };
+  }
+  if (kind === 'cocoa') {
+    if (npc.key === 'coco') {
+      const to = choose(NPCS.filter((n) => n.key !== 'coco'), who, day, 'to');
+      return { kind, title: `Take hot cocoa to ${to.name}`, item: 'hot cocoa', to: to.key, from: 'coco', reward: 10, limitMs: 120000 };
+    }
+    return { kind, title: `Bring ${npc.name} hot cocoa from Coco`, item: 'hot cocoa', to: npc.key, from: 'coco', reward: 10, limitMs: 120000 };
+  }
+  if (kind === 'dash') {
+    const target = choose([600, 900, 1300], npc.key, who, day, 'score');
+    return { kind, title: `Score ${target}+ in the Avalanche Dash today`, target, reward: 12 };
+  }
+  // lanterns: three lamp posts nearest a random gate path
+  const spots = [...LAMP_SPOTS].sort((a, b) => h01(npc.key, who, day, a.join()) - h01(npc.key, who, day, b.join())).slice(0, 3);
+  return { kind, title: 'Light three lanterns before full dark', item: 'lantern', spots, reward: 10 };
+}
+
+export function offerLine(npc, job, who) {
+  switch (job.kind) {
+    case 'lost':
+      return `${npc.tic} I've lost my ${job.item} somewhere in town. Could you find it for me, ${who}?`;
+    case 'cocoa':
+      return job.to === npc.key
+        ? `I'd love a hot cocoa from Coco's stand. Bring me one before it goes cold?`
+        : `This cocoa is for ${NPC[job.to].name}. Run it over before it goes cold!`;
+    case 'dash':
+      return `Think you're quick? Score ${job.target} or more in the Avalanche Dash today and come back to tell me.`;
+    default:
+      return "It's getting dark and I'm... not keen on the dark. Could you light three lanterns on the paths?";
+  }
+}
+
+export function progressLine(npc, job, q) {
+  if (job.kind === 'lost') return q.have ? `My ${job.item}! You found it!` : `Still no sign of my ${job.item}? Try the paths.`;
+  if (job.kind === 'cocoa') return q.have ? 'Ooh, is that cocoa? Lovely and warm!' : `Pop over to Coco's stand for the cocoa.`;
+  if (job.kind === 'dash') return `Score ${job.target} in the Avalanche Dash. The gate's to the north!`;
+  return `${q.got ?? 0} of 3 lanterns lit. Keep going!`;
+}
+
+export function doneLine(npc, job, who, rel) {
+  const thanks = {
+    lost: `My ${job.item}! You're a star, ${who}. Here, take these Flakes.`,
+    cocoa: 'Mmm, still warm! Thank you. Have some Flakes for your trouble.',
+    dash: `You did it! ${job.target}+ in the Dash. I knew you had it in you, ${who}.`,
+    lanterns: 'The paths are all lit! Thank you. I feel much braver now.',
+  }[job.kind];
+  return rel === 'grudge' ? `${thanks} ...Maybe you're not so bad after all.` : thanks;
+}
+
+export const HURT_LINES = {
+  yeti: ['Ow! {name}, really?', 'Hey! That was cold, {name}!', '{tic} A snowball? I\'ll remember that, {name}.'],
+  snowman: ['Whoa-oh-oh!', 'Not again! Somebody help me up!', '{tic} My buttons! My hat!'],
+};
+export const REBUILT_LINES = ['Good as new! Thank you, {name}!', 'Ahh, much better. You\'re a true friend, {name}.', 'Back on my... well, I don\'t have feet. Thanks, {name}!'];
+export const GIFT_LINES = ['For me? Oh, {name}, you shouldn\'t have!', 'Five whole Flakes! I\'ll treasure them.', '{tic} How kind. I\'ll remember this, {name}.'];
+
+export const line = (bank, npc, who, seed = 0) => fill(choose(bank, npc.key, who, seed), { name: who, tic: npc.tic, npc: npc.name });
+
+// What NPCs write to their long-term memory (Engram). Short names only, never a full address.
+export function memoryText(npc, who, kind, detail = '') {
+  const date = new Date().toISOString().slice(0, 10);
+  switch (kind) {
+    case 'first_help':
+      return `${who} helped me for the first time on ${date}${detail ? `: ${detail}` : ''}.`;
+    case 'first_hurt':
+      return `${who} hit me with a snowball on ${date}. I won't forget it.`;
+    case 'friend':
+      return `${who} has done three good turns for me. A true friend since ${date}.`;
+    case 'record':
+      return `${who} ${detail} (${date}).`;
+    default:
+      return `${who}: ${detail} (${date}).`;
+  }
+}
+
+// the daily digest: yesterday in one line per NPC (keeps Engram under its daily save limit)
+export function digestText(npc, day, rows) {
+  if (!rows.length) return null;
+  const parts = rows.slice(0, 6).map((r) => {
+    const bits = [];
+    if (r.helped) bits.push(`helped ${r.helped}x`);
+    if (r.missions) bits.push(`did ${r.missions} job${r.missions > 1 ? 's' : ''}`);
+    if (r.gifts) bits.push(`gave ${r.gifts} gift${r.gifts > 1 ? 's' : ''}`);
+    if (r.hurt) bits.push(`threw ${r.hurt} snowball${r.hurt > 1 ? 's' : ''} at me`);
+    return `${r.name} ${bits.join(', ')}`;
+  });
+  return `Diary for ${day}: ${parts.join('; ')}.`;
+}

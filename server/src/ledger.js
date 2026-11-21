@@ -75,6 +75,18 @@ export class Ledger extends DurableObject {
       game TEXT NOT NULL, addr TEXT NOT NULL, name TEXT, score INTEGER NOT NULL, at INTEGER NOT NULL, PRIMARY KEY (game, addr))`);
     this.sql.exec(`CREATE TABLE IF NOT EXISTS ghosts (
       game TEXT NOT NULL, addr TEXT NOT NULL, name TEXT, score INTEGER NOT NULL, data TEXT NOT NULL, at INTEGER NOT NULL, PRIMARY KEY (game, addr))`);
+    // NPCs: how each one feels about each player, what happened (for the daily diary), today's jobs
+    this.sql.exec(`CREATE TABLE IF NOT EXISTS npc_standing (
+      npc TEXT NOT NULL, addr TEXT NOT NULL, name TEXT, helped INTEGER NOT NULL DEFAULT 0, hurt INTEGER NOT NULL DEFAULT 0,
+      gifts INTEGER NOT NULL DEFAULT 0, missions INTEGER NOT NULL DEFAULT 0, met INTEGER NOT NULL DEFAULT 0,
+      first_ms INTEGER, last_ms INTEGER, last_kind TEXT, PRIMARY KEY (npc, addr))`);
+    this.sql.exec(`CREATE TABLE IF NOT EXISTS npc_events (
+      ts INTEGER NOT NULL, day TEXT NOT NULL, npc TEXT NOT NULL, addr TEXT NOT NULL, name TEXT, kind TEXT NOT NULL, detail TEXT)`);
+    this.sql.exec('CREATE INDEX IF NOT EXISTS npc_events_by_day ON npc_events (npc, day)');
+    this.sql.exec(`CREATE TABLE IF NOT EXISTS npc_jobs (
+      addr TEXT NOT NULL, npc TEXT NOT NULL, day TEXT NOT NULL, kind TEXT, done INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (addr, npc, day))`);
+    this.sql.exec('CREATE TABLE IF NOT EXISTS memory_quota (day TEXT PRIMARY KEY, saves INTEGER NOT NULL DEFAULT 0)');
+    this.sql.exec('CREATE TABLE IF NOT EXISTS npc_digests (npc TEXT NOT NULL, day TEXT NOT NULL, PRIMARY KEY (npc, day))');
     this.rooms = new Map();
   }
 
@@ -164,6 +176,112 @@ export class Ledger extends DurableObject {
 
   async top(n = 5) {
     return this.sql.exec('SELECT name, today AS n FROM balances WHERE day = ? AND today > 0 ORDER BY today DESC LIMIT ?', today(), n).toArray();
+  }
+
+  // Flakes leave a balance only through a spend (gifts to NPCs now; the shop moves on-chain in M5)
+  async spend(addr, amount, reason = 'spend') {
+    const row = this.sql.exec('SELECT flakes FROM balances WHERE addr = ?', addr).toArray()[0];
+    if (!row || row.flakes < amount) return { ok: false, flakes: row?.flakes ?? 0 };
+    this.sql.exec('UPDATE balances SET flakes = flakes - ? WHERE addr = ?', amount, addr);
+    this.sql.exec('INSERT INTO earn_log (ts, addr, amount, source) VALUES (?, ?, ?, ?)', Date.now(), addr, -amount, reason);
+    return { ok: true, flakes: row.flakes - amount };
+  }
+
+  // best score today in a game (for NPC challenges)
+  async bestToday(addr, game) {
+    const since = Date.parse(`${today()}T00:00:00Z`);
+    const lower = !!GAMES[game]?.lowerIsBetter;
+    const r = this.sql
+      .exec(`SELECT ${lower ? 'MIN' : 'MAX'}(score) AS s FROM runs WHERE addr = ? AND game = ? AND finished >= ? AND score IS NOT NULL`, addr, game, since)
+      .toArray()[0];
+    return r?.s ?? null;
+  }
+
+  // ---- NPCs
+  async npcStanding(npc, addr) {
+    const r = this.sql.exec('SELECT * FROM npc_standing WHERE npc = ? AND addr = ?', npc, addr).toArray()[0];
+    return r ? { helped: r.helped, hurt: r.hurt, gifts: r.gifts, missions: r.missions, met: r.met, first: r.first_ms, last: r.last_ms, lastKind: r.last_kind } : null;
+  }
+
+  // kind: met | hurt | gift | mission | rebuild. Returns the new standing and whether this was a notable first.
+  async npcEvent(npc, addr, name, kind, detail = '') {
+    const now = Date.now();
+    const day = today();
+    if (kind === 'hurt') {
+      const n = this.sql.exec("SELECT COUNT(*) AS c FROM npc_events WHERE npc = ? AND addr = ? AND day = ? AND kind = 'hurt'", npc, addr, day).toArray()[0].c;
+      if (n >= 3) return { st: await this.npcStanding(npc, addr), capped: true }; // the grudge has a ceiling per day
+    }
+    const good = ['mission', 'rebuild', 'gift'];
+    const had = (kinds) =>
+      this.sql.exec(`SELECT 1 FROM npc_events WHERE npc = ? AND addr = ? AND kind IN (${kinds.map(() => '?').join(',')}) LIMIT 1`, npc, addr, ...kinds).toArray().length > 0;
+    const firstGood = good.includes(kind) && !had(good);
+    const firstHurt = kind === 'hurt' && !had(['hurt']);
+    const before = await this.npcStanding(npc, addr);
+    this.sql.exec(
+      `INSERT INTO npc_standing (npc, addr, name, met, first_ms, last_ms) VALUES (?, ?, ?, 1, ?, ?)
+       ON CONFLICT(npc, addr) DO UPDATE SET name = excluded.name, met = 1, last_ms = excluded.last_ms`,
+      npc, addr, name, now, now,
+    );
+    const col = { rebuild: 'helped', hurt: 'hurt', gift: 'gifts', mission: 'missions' }[kind];
+    if (col) this.sql.exec(`UPDATE npc_standing SET ${col} = ${col} + 1, last_kind = ? WHERE npc = ? AND addr = ?`, kind, npc, addr);
+    if (kind !== 'met' || !before) {
+      this.sql.exec('INSERT INTO npc_events (ts, day, npc, addr, name, kind, detail) VALUES (?, ?, ?, ?, ?, ?, ?)', now, day, npc, addr, name, kind, String(detail).slice(0, 120));
+    }
+    const st = await this.npcStanding(npc, addr);
+    const goodNow = st.helped + st.missions + st.gifts;
+    const goodBefore = before ? before.helped + before.missions + before.gifts : 0;
+    return { st, firstGood, firstHurt, becameFriend: goodBefore < 3 && goodNow >= 3 && st.hurt <= goodNow };
+  }
+
+  async npcJob(addr, npc, day) {
+    return this.sql.exec('SELECT kind, done FROM npc_jobs WHERE addr = ? AND npc = ? AND day = ?', addr, npc, day).toArray()[0] ?? null;
+  }
+
+  async setNpcJob(addr, npc, day, kind, done) {
+    this.sql.exec(
+      `INSERT INTO npc_jobs (addr, npc, day, kind, done) VALUES (?, ?, ?, ?, ?)
+       ON CONFLICT(addr, npc, day) DO UPDATE SET kind = excluded.kind, done = excluded.done`,
+      addr, npc, day, kind, done ? 1 : 0,
+    );
+  }
+
+  // Engram saves used today (inc > 0 counts one more)
+  async memoryQuota(day, inc = 0) {
+    if (inc) this.sql.exec('INSERT INTO memory_quota (day, saves) VALUES (?, ?) ON CONFLICT(day) DO UPDATE SET saves = saves + ?', day, inc, inc);
+    return this.sql.exec('SELECT saves FROM memory_quota WHERE day = ?', day).toArray()[0]?.saves ?? 0;
+  }
+
+  // claim the diary for (npc, day): true once, then false (so only one room writes it)
+  async claimDigest(npc, day) {
+    if (this.sql.exec('SELECT 1 FROM npc_digests WHERE npc = ? AND day = ?', npc, day).toArray().length) return false;
+    this.sql.exec('INSERT INTO npc_digests (npc, day) VALUES (?, ?)', npc, day);
+    return true;
+  }
+
+  async digestRows(npc, day) {
+    return this.sql
+      .exec(
+        `SELECT MAX(name) AS name, SUM(kind = 'rebuild') AS helped, SUM(kind = 'mission') AS missions, SUM(kind = 'gift') AS gifts,
+                SUM(kind = 'hurt') AS hurt, COUNT(*) AS n
+         FROM npc_events WHERE npc = ? AND day = ? AND kind != 'met' GROUP BY addr ORDER BY n DESC LIMIT 6`,
+        npc, day,
+      )
+      .toArray();
+  }
+
+  // what the town is talking about
+  async gossip() {
+    const one = (q, ...a) => this.sql.exec(q, ...a).toArray()[0] ?? null;
+    const since = Date.parse(`${today()}T00:00:00Z`);
+    const busy = one('SELECT addr, COUNT(*) AS n FROM runs WHERE addr IS NOT NULL AND started >= ? GROUP BY addr ORDER BY n DESC LIMIT 1', since);
+    const busyName = busy ? one('SELECT name FROM balances WHERE addr = ?', busy.addr)?.name ?? null : null;
+    return {
+      dash: one("SELECT name, score AS n FROM bests WHERE game = 'dash' ORDER BY score DESC LIMIT 1"),
+      race: one("SELECT name, score AS n FROM bests WHERE game = 'race' ORDER BY score ASC LIMIT 1"),
+      today: one('SELECT name, today AS n FROM balances WHERE day = ? AND today > 0 ORDER BY today DESC LIMIT 1', today()),
+      richest: one('SELECT name, flakes AS n FROM balances WHERE flakes > 0 ORDER BY flakes DESC LIMIT 1'),
+      busiest: busy && busyName ? { name: busyName, n: busy.n } : null,
+    };
   }
 
   async pickRoom() {

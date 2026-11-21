@@ -1,35 +1,58 @@
 // TownRoom: one Durable Object per town room. WebSockets (hibernation API), 10 Hz state broadcast,
-// bots that walk the town, collectible Flakes with server-side checks, chat, looks.
+// townsfolk (yeti NPCs that wander, snowmen at their posts), collectible Flakes with server-side checks, chat, looks,
+// and the NPC layer: talk, jobs, help and hurt, with standing in the Ledger and long memories in Engram.
 // Protocol (JSON), client -> server: hello{token?,name,fur,acc} move{x,z,ry,a} chat{text} collect{id} look{fur,acc}
+//   talk{npc} choose{npc,c} take{id} throw{ry} fix{npc}
 // server -> client: welcome join leave s(state) chat look f(flake) bal board
+//   npc{npc,name,line,choices,mood} quest{...} item{id,kind,x,z,on} na{id,a}(snowman anim) hit{by,id} fix{npc,k}
 import { DurableObject } from 'cloudflare:workers';
 import { readToken } from './auth.js';
-import { WAYPOINTS, EDGES, FLAKE_SPOTS, BOT_NAMES, FURS, ACCS, EMOTES, ANIMS, WALK_RADIUS } from './townmap.js';
+import { WAYPOINTS, EDGES, FLAKE_SPOTS, FURS, ACCS, EMOTES, ANIMS, WALK_RADIUS } from './townmap.js';
+import {
+  NPCS, NPC, TALK_RANGE, TAKE_RANGE, greeting, gossip, jobFor, offerLine, progressLine, doneLine, HURT_LINES,
+  REBUILT_LINES, GIFT_LINES, line, memoryText, digestText, relationship,
+} from './npcs.js';
+import { NpcMemory } from './memory.js';
+import { flavour } from './voice.js';
 
 const TICK_MS = 100;
 const ACTIVE_FLAKES = 18;
 const BOT_SPEED = 1.8;
 const MAX_SPEED = 9; // m/s, generous: running is 4.6
 const COLLECT_RANGE = 2.6;
+const THROW_RANGE = 9;
+const FIX_NEEDED = 3; // seconds of hands-on work to rebuild a snowman (helpers add up)
 
 const rand = (a, b) => a + Math.random() * (b - a);
 const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
 const r2 = (v) => Math.round(v * 100) / 100;
 const cleanText = (s) => String(s ?? '').replace(/[\u0000-\u001f\u007f<>]/g, '').trim().slice(0, 80);
+const today = () => new Date().toISOString().slice(0, 10);
+const yesterday = () => new Date(Date.now() - 86400000).toISOString().slice(0, 10);
+const firstSentence = (s) => (s.match(/^.*?[.!?](\s|$)/)?.[0] ?? s).trim().slice(0, 80);
+// the shared sky (same formula as the client): sun elevation from the 24-minute UTC cycle
+const sunUp = () => Math.sin((((Date.now() / 1000) % 1440) / 1440 - 0.25) * Math.PI * 2);
+const YETI_MOOD = { happy: 'cheer', wave: 'wave', grumpy: 'talk', talk: 'talk', sad: 'idle' };
 
 export class TownRoom extends DurableObject {
   constructor(ctx, env) {
     super(ctx, env);
     this.players = new Map(); // id -> player (ws attached in memory)
     this.bots = [];
+    this.snowmen = [];
     this.flakes = new Map(); // id -> {x, z}
-    this.pending = []; // [{at, }] respawn timers
+    this.pending = []; // flake respawn times
+    this.quests = new Map(); // player id -> active job
+    this.guestStanding = new Map(); // `${npc}|${playerId}` -> standing (guests are remembered for the session only)
     this.nextId = 1;
     this.nextFlake = 1;
+    this.nextItem = 1;
     this.room = 'town-1';
     this.timer = null;
     this.lastBoard = '';
     this.boardAt = 0;
+    this.gossipCache = { at: 0, g: null };
+    this.memory = new NpcMemory(env, { memoryQuota: (d, i) => this.ledger().memoryQuota(d, i) });
     for (const ws of ctx.getWebSockets()) {
       const p = ws.deserializeAttachment();
       if (p?.id) {
@@ -52,13 +75,19 @@ export class TownRoom extends DurableObject {
     return new Response(null, { status: 101, webSocket: client });
   }
 
-  // ---- world: bots + flakes run only while someone is connected
+  // ---- world: townsfolk + flakes run only while someone is connected
   startWorld() {
     if (!this.bots.length) {
-      BOT_NAMES.forEach((name, i) => {
+      NPCS.filter((n) => n.kind === 'yeti').forEach((n, i) => {
         const node = (i * 3) % WAYPOINTS.length;
         const [x, z] = WAYPOINTS[node];
-        this.bots.push({ id: 1000 + i, name, bot: true, fur: FURS[(i + 1) % FURS.length], acc: i % 2 ? [ACCS[i % ACCS.length]] : [], x, z, ry: 0, a: 'idle', node, target: pick(EDGES[node]), wait: rand(0, 3), waitAnim: 'idle' });
+        this.bots.push({ id: 1000 + i, npc: n.key, name: n.name, bot: true, fur: FURS[(i + 1) % FURS.length], acc: i % 2 ? [ACCS[i % ACCS.length]] : [], x, z, ry: 0, a: 'idle', node, target: pick(EDGES[node]), wait: rand(0, 3), waitAnim: 'idle', busyUntil: 0 });
+      });
+    }
+    if (!this.snowmen.length) {
+      NPCS.filter((n) => n.kind === 'snowman').forEach((n, i) => {
+        const [x, z, ry] = n.at;
+        this.snowmen.push({ id: 2000 + i, npc: n.key, name: n.name, hat: n.hat, scarf: n.scarf, x, z, ry, a: 'idle', down: false, fix: 0, fixers: new Set(), until: 0, then: 'idle' });
       });
     }
     if (!this.flakes.size) {
@@ -77,8 +106,14 @@ export class TownRoom extends DurableObject {
 
   tick() {
     const dt = TICK_MS / 1000;
-    for (const b of this.bots) this.stepBot(b, dt);
     const now = Date.now();
+    for (const b of this.bots) this.stepBot(b, dt, now);
+    for (const s of this.snowmen) {
+      if (s.until && now > s.until) {
+        s.until = 0;
+        this.snowAnim(s, s.down ? 'down' : s.then);
+      }
+    }
     for (let i = this.pending.length - 1; i >= 0; i--) {
       if (this.pending[i] <= now) {
         this.pending.splice(i, 1);
@@ -95,7 +130,11 @@ export class TownRoom extends DurableObject {
     }
   }
 
-  stepBot(b, dt) {
+  stepBot(b, dt, now) {
+    if (b.busyUntil > now) {
+      b.a = b.busyAnim; // talking with someone (or reeling from a snowball)
+      return;
+    }
     if (b.wait > 0) {
       b.wait -= dt;
       b.a = b.waitAnim;
@@ -117,6 +156,15 @@ export class TownRoom extends DurableObject {
     b.z += (dz / d) * step;
     b.ry = Math.atan2(dx, dz);
     b.a = 'walk';
+  }
+
+  snowAnim(s, a, ms = 0, then = 'idle') {
+    if (s.a !== a) {
+      s.a = a;
+      this.broadcast({ t: 'na', id: s.id, a });
+    }
+    s.until = ms ? Date.now() + ms : 0;
+    s.then = then;
   }
 
   spawnFlake() {
@@ -169,7 +217,12 @@ export class TownRoom extends DurableObject {
   }
 
   look(p) {
-    return { id: p.id, name: p.name, fur: p.fur, acc: p.acc, bot: !!p.bot, guest: !!p.guest };
+    const o = { id: p.id, name: p.name, fur: p.fur, acc: p.acc, bot: !!p.bot, guest: !!p.guest };
+    if (p.npc) {
+      o.npc = p.npc;
+      o.role = NPC[p.npc].role;
+    }
+    return o;
   }
 
   async webSocketMessage(ws, raw) {
@@ -210,6 +263,16 @@ export class TownRoom extends DurableObject {
       this.broadcast({ t: 'look', id: p.id, fur: p.fur, acc: p.acc });
     } else if (m.t === 'collect') {
       await this.collect(ws, p, Number(m.id));
+    } else if (m.t === 'talk') {
+      await this.talk(ws, p, String(m.npc));
+    } else if (m.t === 'choose') {
+      await this.choose(ws, p, String(m.npc), String(m.c));
+    } else if (m.t === 'take') {
+      await this.take(ws, p, Number(m.id));
+    } else if (m.t === 'throw') {
+      await this.throwAt(ws, p, Number(m.ry));
+    } else if (m.t === 'fix') {
+      await this.fix(ws, p, String(m.npc));
     }
   }
 
@@ -253,6 +316,7 @@ export class TownRoom extends DurableObject {
       id,
       you: { name: p.name, guest },
       players: [...this.players.values()].filter((q) => q.id !== id).map((q) => this.look(q)).concat(this.bots.map((b) => this.look(b))),
+      npcs: this.snowmen.map((s) => ({ id: s.id, npc: s.npc, name: s.name, role: NPC[s.npc].role, hat: s.hat, scarf: s.scarf, x: s.x, z: s.z, ry: s.ry, a: s.a })),
       flakes: [...this.flakes].map(([fid, f]) => [fid, f.x, f.z]),
       balance,
       room: this.room,
@@ -269,16 +333,333 @@ export class TownRoom extends DurableObject {
     this.flakes.delete(id);
     this.broadcast({ t: 'f', id, on: 0, by: p.id });
     this.pending.push(Date.now() + rand(25000, 50000));
+    await this.reward(ws, p, 1, 'town');
+  }
+
+  // Flakes to a player: the Ledger (daily cap) for wallets, the session for guests
+  async reward(ws, p, n, source) {
     if (p.guest) {
-      p.flakes += 1;
+      p.flakes += n;
       this.send(ws, { t: 'bal', n: p.flakes, guest: true });
+      return n;
+    }
+    try {
+      const r = await this.ledger().earn(p.addr, p.name, n, source);
+      this.send(ws, { t: 'bal', n: r.flakes, today: r.today, capped: r.capped });
+      return r.added;
+    } catch {
+      this.send(ws, { t: 'bal', error: 'ledger busy' });
+      return 0;
+    }
+  }
+
+  // ---------------------------------------------------------------- NPCs
+  npcEnt(key) {
+    return this.bots.find((b) => b.npc === key) ?? this.snowmen.find((s) => s.npc === key) ?? null;
+  }
+
+  async standing(key, p) {
+    if (p.guest) return this.guestStanding.get(`${key}|${p.id}`) ?? null;
+    try {
+      return await this.ledger().npcStanding(key, p.addr);
+    } catch {
+      return null;
+    }
+  }
+
+  // record what happened; signed-in players are remembered for good (Ledger + Engram), guests for the session
+  async npcEvent(key, p, kind, detail = '') {
+    if (p.guest) {
+      const k = `${key}|${p.id}`;
+      const st = this.guestStanding.get(k) ?? { helped: 0, hurt: 0, gifts: 0, missions: 0, met: 1 };
+      const col = { rebuild: 'helped', hurt: 'hurt', gift: 'gifts', mission: 'missions' }[kind];
+      if (col) st[col]++;
+      st.lastKind = col ? kind : st.lastKind;
+      this.guestStanding.set(k, st);
+      return { st };
+    }
+    let r;
+    try {
+      r = await this.ledger().npcEvent(key, p.addr, p.name, kind, detail);
+    } catch {
+      return { st: null };
+    }
+    const def = NPC[key];
+    const notes = [];
+    if (r.firstGood) notes.push(memoryText(def, p.name, 'first_help', detail));
+    if (r.becameFriend) notes.push(memoryText(def, p.name, 'friend'));
+    if (r.firstHurt) notes.push(memoryText(def, p.name, 'first_hurt'));
+    for (const text of notes) this.ctx.waitUntil(this.memory.remember(def.name, text));
+    return r;
+  }
+
+  // the NPC says something: a bubble for everyone, an animation that fits the mood
+  npcSay(key, text, mood = 'talk', face = null) {
+    const ent = this.npcEnt(key);
+    if (!ent) return;
+    this.broadcast({ t: 'chat', id: ent.id, text: firstSentence(text) });
+    if (ent.bot) {
+      ent.busyUntil = Date.now() + 4500;
+      ent.busyAnim = YETI_MOOD[mood] ?? 'talk';
+      if (face) ent.ry = Math.atan2(face.x - ent.x, face.z - ent.z);
+    } else if (!ent.down) {
+      this.snowAnim(ent, ['talk', 'happy', 'grumpy', 'wave', 'sad'].includes(mood) ? mood : 'talk', 3500, 'idle');
+    }
+  }
+
+  async gossipNow() {
+    if (Date.now() - this.gossipCache.at < 30000 && this.gossipCache.g) return this.gossipCache.g;
+    try {
+      this.gossipCache = { at: Date.now(), g: await this.ledger().gossip() };
+    } catch {
+      /* keep the old gossip */
+    }
+    return this.gossipCache.g ?? {};
+  }
+
+  // a job this NPC can give this player today (null if done already, or one is on the go)
+  async jobAvailable(p, key) {
+    const def = NPC[key];
+    const day = today();
+    if (p.guest) {
+      if (p.jobsDone?.has(key)) return null;
     } else {
       try {
-        const r = await this.ledger().earn(p.addr, p.name, 1, 'town');
-        this.send(ws, { t: 'bal', n: r.flakes, today: r.today, capped: r.capped });
+        if ((await this.ledger().npcJob(p.addr, key, day))?.done) return null;
       } catch {
-        this.send(ws, { t: 'bal', error: 'ledger busy' });
+        return null;
       }
+    }
+    const job = jobFor(def, p.guest ? `guest-${p.id}` : p.addr, day, { night: sunUp() < 0.15 });
+    if (job.kind === 'dash' && p.guest) return jobFor({ ...def, jobs: ['lost'] }, `guest-${p.id}`, day); // guest runs aren't recorded
+    return job;
+  }
+
+  async jobReady(p, q) {
+    if (q.job.kind === 'lost' || q.job.kind === 'cocoa') return q.have;
+    if (q.job.kind === 'lanterns') return q.got >= q.job.spots.length;
+    if (q.job.kind === 'dash') {
+      try {
+        return ((await this.ledger().bestToday(p.addr, 'dash')) ?? 0) >= q.job.target;
+      } catch {
+        return false;
+      }
+    }
+    return false;
+  }
+
+  questMsg(q, done = false) {
+    const step = done
+      ? 'Done!'
+      : q.job.kind === 'lanterns'
+        ? `${q.got} of ${q.job.spots.length} lanterns lit`
+        : q.job.kind === 'cocoa'
+          ? q.have ? `Take it to ${NPC[q.job.to].name}` : "Get a cocoa at Coco's stand"
+          : q.job.kind === 'lost'
+            ? q.have ? `Bring it back to ${NPC[q.giver].name}` : `Look around town for the ${q.job.item}`
+            : `Score ${q.job.target}+ in the Avalanche Dash`;
+    const goal = q.job.kind === 'cocoa' ? (q.have ? q.job.to : q.job.from) : q.have || q.job.kind === 'dash' || (q.job.kind === 'lanterns' && q.got >= q.job.spots.length) ? q.giver : null;
+    return { t: 'quest', npc: q.giver, title: q.job.title, step, goal, done };
+  }
+
+  async talk(ws, p, key) {
+    const def = NPC[key];
+    const ent = this.npcEnt(key);
+    if (!def || !ent) return;
+    if (Math.hypot(ent.x - p.x, ent.z - p.z) > TALK_RANGE) return;
+    const now = Date.now();
+    if (now - (p.lastTalk ?? 0) < 500) return;
+    p.lastTalk = now;
+    p.visits = (p.visits ?? 0) + 1;
+    if (ent.down) {
+      const text = `${def.tic} I've been knocked over! Hold E to help me back up, ${p.name}?`;
+      this.send(ws, { t: 'npc', npc: key, name: def.name, line: text, choices: [['bye', 'On it!']], mood: 'sad' });
+      return;
+    }
+    const st = await this.standing(key, p); // as it was before this visit (first meeting = stranger)
+    if (!st?.met) await this.npcEvent(key, p, 'met');
+    let memory = null;
+    if (!p.guest && this.memory.live) memory = (await this.memory.recall(def.name, p.name))[0]?.text ?? null;
+    const g = greeting(def, p.name, st, { memory, visit: p.visits, day: today() });
+    let text = g.line;
+    const choices = [];
+    const q = this.quests.get(p.id);
+    if (q) {
+      const deliver = q.job.kind === 'cocoa' && q.have && q.job.to === key;
+      const fetchCocoa = q.job.kind === 'cocoa' && !q.have && key === q.job.from;
+      if (deliver || (q.giver === key && q.job.kind !== 'cocoa' && (await this.jobReady(p, q)))) choices.push(['turnin', q.job.kind === 'dash' ? 'I did it!' : 'Here you go!']);
+      else if (fetchCocoa) choices.push(['cocoa', `A cocoa for ${NPC[q.job.to].name}, please!`]);
+      else if (q.giver === key) text += ` ${progressLine(def, q.job, q)}`;
+    } else if (await this.jobAvailable(p, key)) {
+      choices.push(['job', 'Any jobs for me?']);
+    }
+    choices.push(['news', "What's the news?"]);
+    if (!p.guest || p.flakes >= 5) choices.push(['gift', 'Give 5 Flakes']);
+    choices.push(['bye', 'Bye!']);
+    const facts = st ? [`You have met ${p.name} before.`, st.helped + st.missions ? `${p.name} has helped you ${st.helped + st.missions} times.` : '', st.hurt ? `${p.name} has thrown ${st.hurt} snowballs at you.` : ''].filter(Boolean) : [];
+    text = await flavour(this.env, def, text, facts);
+    this.npcSay(key, text, g.mood, p);
+    this.send(ws, { t: 'npc', npc: key, name: def.name, line: text, choices, mood: g.mood });
+    if (!p.guest) this.ctx.waitUntil(this.diary(def));
+  }
+
+  async choose(ws, p, key, c) {
+    const def = NPC[key];
+    const ent = this.npcEnt(key);
+    if (!def || !ent || Math.hypot(ent.x - p.x, ent.z - p.z) > TALK_RANGE + 1.5) return;
+    const say = (text, choices = [['bye', 'Bye!']], mood = 'talk') => {
+      this.npcSay(key, text, mood, p);
+      this.send(ws, { t: 'npc', npc: key, name: def.name, line: text, choices, mood });
+    };
+    const q = this.quests.get(p.id);
+    if (c === 'job') {
+      const job = q ? null : await this.jobAvailable(p, key);
+      if (!job) return say("That's all for today. Come back tomorrow!");
+      return say(offerLine(def, job, p.name), [['accept', 'Sure, leave it to me!'], ['bye', 'Maybe later']]);
+    }
+    if (c === 'accept') {
+      if (q) return say('One job at a time, friend!');
+      const job = await this.jobAvailable(p, key);
+      if (!job) return say("That's all for today. Come back tomorrow!");
+      const nq = { giver: key, job, have: false, got: 0, started: Date.now(), items: new Map() };
+      if (job.kind === 'cocoa' && job.from === key) nq.have = true; // Coco hands you the cup herself
+      for (const [x, z] of job.spots ?? []) {
+        const id = this.nextItem++;
+        nq.items.set(id, { x, z, kind: job.kind === 'lanterns' ? 'lantern' : 'lost' });
+        this.send(ws, { t: 'item', id, kind: job.kind === 'lanterns' ? 'lantern' : 'lost', label: job.item, x, z, on: 1 });
+      }
+      this.quests.set(p.id, nq);
+      this.send(ws, this.questMsg(nq));
+      return say(nq.have ? `Here's the cocoa. Off you go, it won't stay warm forever!` : 'Thank you! Good luck!', [['bye', 'Bye!']], 'happy');
+    }
+    if (c === 'cocoa') {
+      if (!q || q.job.kind !== 'cocoa' || q.have || key !== q.job.from) return;
+      q.have = true;
+      q.started = Date.now();
+      this.send(ws, this.questMsg(q));
+      return say(`One hot cocoa for ${NPC[q.job.to].name}, coming right up! Hurry before it cools.`, [['bye', 'Thanks!']], 'happy');
+    }
+    if (c === 'turnin') {
+      if (!q) return;
+      const deliver = q.job.kind === 'cocoa' && q.have && q.job.to === key;
+      const own = q.giver === key && q.job.kind !== 'cocoa' && (await this.jobReady(p, q));
+      if (!deliver && !own) return say(progressLine(def, q.job, q));
+      if (q.job.kind === 'cocoa' && Date.now() - q.started > q.job.limitMs) {
+        this.quests.delete(p.id);
+        this.send(ws, { t: 'quest', done: true, failed: true, title: q.job.title, step: 'The cocoa went cold' });
+        return say("Oh... it's gone cold. Never mind, maybe tomorrow!", [['bye', 'Sorry!']], 'sad');
+      }
+      this.quests.delete(p.id);
+      for (const id of q.items.keys()) this.send(ws, { t: 'item', id, on: 0 });
+      const credited = await this.reward(ws, p, q.job.reward, `npc:${q.giver}`);
+      if (p.guest) (p.jobsDone ??= new Set()).add(q.giver);
+      else this.ledger().setNpcJob(p.addr, q.giver, today(), q.job.kind, true).catch(() => {});
+      const r = await this.npcEvent(q.giver, p, 'mission', q.job.title);
+      if (deliver && q.giver !== key) await this.npcEvent(key, p, 'mission', 'brought me hot cocoa');
+      this.send(ws, { ...this.questMsg(q, true), reward: credited });
+      return say(doneLine(def, q.job, p.name, relationship(r.st)), [['bye', 'Happy to help!']], 'happy');
+    }
+    if (c === 'news') return say(gossip(def, await this.gossipNow(), p.name, p.visits ?? 0), [['bye', 'Bye!']], 'talk');
+    if (c === 'gift') {
+      if (p.guest) {
+        if (p.flakes < 5) return say('Keep your Flakes, friend. You need them more than me!');
+        p.flakes -= 5;
+        this.send(ws, { t: 'bal', n: p.flakes, guest: true });
+      } else {
+        const r = await this.ledger().spend(p.addr, 5, `gift:${key}`).catch(() => ({ ok: false }));
+        if (!r.ok) return say("You're a bit short on Flakes. It's the thought that counts!");
+        this.send(ws, { t: 'bal', n: r.flakes });
+      }
+      await this.npcEvent(key, p, 'gift', 'gave me 5 Flakes');
+      return say(line(GIFT_LINES, def, p.name, p.visits ?? 0), [['bye', 'Bye!']], 'happy');
+    }
+    if (c === 'bye') this.send(ws, { t: 'npc', npc: key, close: true });
+  }
+
+  async take(ws, p, id) {
+    const q = this.quests.get(p.id);
+    const it = q?.items.get(id);
+    if (!it || Math.hypot(it.x - p.x, it.z - p.z) > TAKE_RANGE) return;
+    q.items.delete(id);
+    if (it.kind === 'lantern') q.got++;
+    else q.have = true;
+    this.send(ws, { t: 'item', id, on: 0, taken: 1 });
+    this.send(ws, this.questMsg(q));
+  }
+
+  // a snowball at whoever you're facing (within range and a 35 degree cone)
+  async throwAt(ws, p, ry) {
+    const now = Date.now();
+    if (now - (p.lastThrow ?? 0) < 1200 || !Number.isFinite(ry)) return;
+    p.lastThrow = now;
+    const fx = Math.sin(ry);
+    const fz = Math.cos(ry);
+    let best = null;
+    for (const e of [...this.bots, ...this.snowmen]) {
+      const dx = e.x - p.x;
+      const dz = e.z - p.z;
+      const d = Math.hypot(dx, dz);
+      if (d > THROW_RANGE || d < 0.3 || e.down) continue;
+      if ((dx * fx + dz * fz) / d < Math.cos(0.6)) continue;
+      if (!best || d < best.d) best = { e, d };
+    }
+    if (!best) return;
+    const e = best.e;
+    const def = NPC[e.npc];
+    this.broadcast({ t: 'hit', by: p.id, id: e.id });
+    if (e.bot) {
+      e.busyUntil = now + 1600;
+      e.busyAnim = 'hit';
+      e.ry = Math.atan2(p.x - e.x, p.z - e.z);
+    } else {
+      e.down = true;
+      e.fix = 0;
+      e.fixers = new Set();
+      this.snowAnim(e, 'knocked', 1300, 'down');
+    }
+    this.broadcast({ t: 'chat', id: e.id, text: line(HURT_LINES[e.bot ? 'yeti' : 'snowman'], def, p.name, now) });
+    await this.npcEvent(e.npc, p, 'hurt');
+  }
+
+  // rebuilding a knocked-over snowman: hold E nearby (several helpers add up)
+  async fix(ws, p, key) {
+    const s = this.snowmen.find((x) => x.npc === key);
+    if (!s?.down || Math.hypot(s.x - p.x, s.z - p.z) > 2.8) return;
+    const now = Date.now();
+    if (now - (p.lastFix ?? 0) < 380) return;
+    p.lastFix = now;
+    s.fix += 0.5;
+    s.fixers.add(p.id);
+    const k = Math.min(1, s.fix / FIX_NEEDED);
+    for (const id of s.fixers) {
+      const f = this.players.get(id);
+      if (f) this.send(f.ws, { t: 'fix', npc: key, k });
+    }
+    if (k < 1) return;
+    s.down = false;
+    this.snowAnim(s, 'rebuild', 1100, 'happy');
+    setTimeout(() => !s.down && this.snowAnim(s, 'happy', 1500, 'idle'), 1150);
+    const helpers = [...s.fixers].map((id) => this.players.get(id)).filter(Boolean);
+    s.fixers = new Set();
+    s.fix = 0;
+    const def = NPC[key];
+    this.broadcast({ t: 'chat', id: s.id, text: line(REBUILT_LINES, def, helpers[0]?.name ?? 'friend', now) });
+    for (const h of helpers) {
+      await this.reward(h.ws, h, 2, `npc:${key}:rebuild`);
+      await this.npcEvent(key, h, 'rebuild', 'helped rebuild me after a snowball');
+    }
+  }
+
+  // once a day per NPC: yesterday in one diary entry, saved to Engram
+  async diary(def) {
+    if (!this.memory.live) return;
+    const day = yesterday();
+    try {
+      if (!(await this.ledger().claimDigest(def.key, day))) return;
+      const text = digestText(def, day, await this.ledger().digestRows(def.key, day));
+      if (text) await this.memory.remember(def.name, text);
+    } catch {
+      /* try again tomorrow */
     }
   }
 
@@ -294,6 +675,8 @@ export class TownRoom extends DurableObject {
     const p = this.byWs(ws);
     if (!p) return;
     this.players.delete(p.id);
+    this.quests.delete(p.id);
+    for (const s of this.snowmen) s.fixers.delete(p.id);
     this.broadcast({ t: 'leave', id: p.id });
     this.ledger().roomCount(this.room, this.players.size).catch(() => {});
     this.stopWorldIfEmpty();

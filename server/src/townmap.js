@@ -42,4 +42,10 @@ export const BOT_NAMES = ['Frosty', 'Mochi', 'Pebble', 'Juniper', 'Sleet', 'Bisc
 export const FURS = ['eef3fa', 'e8761c', '8657da', '1da78c', 'e58bd3', '38bdf8', 'f4c84a', '5c6c88'];
 export const ACCS = ['headset', 'bandana', 'halo', 'jersey'];
 export const EMOTES = ['wave', 'cheer', 'dance', 'sit', 'talk'];
-export const ANIMS = new Set(['idle', 'walk', 'run', 'jump', 'wave', 'cheer', 'dance', 'sit', 'throw', 'board', 'talk', 'slide', 'hit']);
+export const ANIMS = new Set(['idle', 'walk', 'run', 'jump', 'wave', 'cheer', 'dance', 'sit', 'throw', 'board', 'talk', 'slide', 'hit', 'grab']);
+
+// lamp posts beside each gate path (world.js: 12.5 m and 19 m out, 2.5 m either side)
+export const LAMP_SPOTS = [];
+for (const [dx, dz] of AXES) {
+  for (const t of [12.5, 19]) for (const s of [-1, 1]) LAMP_SPOTS.push([dx * t - dz * s * 2.5, dz * t + dx * s * 2.5]);
+}
