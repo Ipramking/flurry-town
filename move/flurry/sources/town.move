@@ -169,6 +169,18 @@ public fun record(
     });
 }
 
+/// Server: Flakes spent inside the game (gifts to NPCs, shop purchases it fulfils), mirrored on-chain.
+/// Never goes below zero: the game's ledger is the referee for what a player can afford.
+public fun debit(town: &mut Town, _: &GameCap, player: address, amount: u64) {
+    if (!town.profiles.contains(player) || amount == 0) return;
+    let p = town.profiles.borrow_mut(player);
+    let take = if (p.flakes < amount) p.flakes else amount;
+    p.flakes = p.flakes - take;
+    let balance = p.flakes;
+    town.flakes_spent = town.flakes_spent + take;
+    event::emit(Spent { player, amount: take, balance });
+}
+
 /// Package-only: spend a player's own Flakes (called from purchases they sign).
 public(package) fun spend(town: &mut Town, player: address, amount: u64) {
     assert!(town.profiles.contains(player), ENoProfile);

@@ -80,6 +80,11 @@ export default {
         return json({ room }, 200, cors);
       }
 
+      // what's mirrored on Sui (public ids, queue size, recent transaction digests)
+      if (url.pathname === '/chain') {
+        return json(await env.LEDGER.get(env.LEDGER.idFromName('main')).chainStatus(), 200, cors);
+      }
+
       if (url.pathname === '/arena/join') {
         const mode = url.searchParams.get('mode') === 'sumo' ? 'sumo' : 'sumo';
         const room = await env.LEDGER.get(env.LEDGER.idFromName('main')).pickArena(mode);

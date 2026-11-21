@@ -3,6 +3,7 @@
 import { DurableObject } from 'cloudflare:workers';
 import { maxDistance, flakesWithin, dailySeed } from '../../shared/dash-track.js';
 import { CHECKPOINTS, FLAKES as RACE_FLAKES, IDEAL, PAR } from '../../shared/race-track.js';
+import { ChainWriter, mergeOps } from './chain.js';
 
 export const DAILY_CAP = 300; // Flakes a wallet can earn per UTC day (town + games)
 export const ROOM_CAP = 30;
@@ -91,6 +92,50 @@ export class Ledger extends DurableObject {
     this.sql.exec('CREATE TABLE IF NOT EXISTS profiles (addr TEXT PRIMARY KEY, name TEXT, fur TEXT, acc TEXT, at INTEGER)');
     this.rooms = new Map();
     this.arenas = new Map(); // arena room -> { count, open }
+    // what goes on-chain next (batched by the alarm), and what went (digests, for "verified on Sui" links)
+    this.sql.exec('CREATE TABLE IF NOT EXISTS chain_queue (id INTEGER PRIMARY KEY AUTOINCREMENT, op TEXT NOT NULL, tries INTEGER NOT NULL DEFAULT 0, at INTEGER NOT NULL)');
+    this.sql.exec('CREATE TABLE IF NOT EXISTS chain_log (at INTEGER NOT NULL, digest TEXT, ops INTEGER, error TEXT)');
+    this.chain = new ChainWriter(env);
+  }
+
+  // ---- on-chain mirror: queue now, send in one batch shortly after
+  async queueChain(op) {
+    if (!this.chain.on) return;
+    this.sql.exec('INSERT INTO chain_queue (op, at) VALUES (?, ?)', JSON.stringify(op), Date.now());
+    if (!(await this.ctx.storage.getAlarm())) await this.ctx.storage.setAlarm(Date.now() + 20000);
+  }
+
+  async alarm() {
+    if (!this.chain.on) return;
+    let rows = this.sql.exec('SELECT id, op, tries FROM chain_queue ORDER BY id LIMIT 160').toArray();
+    if (!rows.length) return;
+    let ops = mergeOps(rows.map((r) => JSON.parse(r.op)));
+    while (ops.length > 90 && rows.length > 1) {
+      rows = rows.slice(0, Math.ceil(rows.length / 2));
+      ops = mergeOps(rows.map((r) => JSON.parse(r.op)));
+    }
+    const ids = rows.map((r) => r.id);
+    const marks = ids.map(() => '?').join(',');
+    try {
+      const { digest, sent } = await this.chain.send(ops);
+      this.sql.exec(`DELETE FROM chain_queue WHERE id IN (${marks})`, ...ids);
+      this.sql.exec('INSERT INTO chain_log (at, digest, ops) VALUES (?, ?, ?)', Date.now(), digest, sent);
+      const left = this.sql.exec('SELECT COUNT(*) AS c FROM chain_queue').toArray()[0].c;
+      if (left) await this.ctx.storage.setAlarm(Date.now() + 2000);
+    } catch (e) {
+      this.sql.exec(`UPDATE chain_queue SET tries = tries + 1 WHERE id IN (${marks})`, ...ids);
+      this.sql.exec('DELETE FROM chain_queue WHERE tries > 8');
+      this.sql.exec('INSERT INTO chain_log (at, error, ops) VALUES (?, ?, ?)', Date.now(), String(e?.message ?? e).slice(0, 300), ops.length);
+      const tries = Math.max(...rows.map((r) => r.tries + 1));
+      await this.ctx.storage.setAlarm(Date.now() + Math.min(600000, 15000 * 2 ** Math.min(tries, 5)));
+    }
+    this.sql.exec('DELETE FROM chain_log WHERE at < ?', Date.now() - 7 * 86400000);
+  }
+
+  async chainStatus() {
+    const pending = this.sql.exec('SELECT COUNT(*) AS c FROM chain_queue').toArray()[0].c;
+    const last = this.sql.exec('SELECT at, digest, ops, error FROM chain_log ORDER BY at DESC LIMIT 5').toArray();
+    return { on: this.chain.on, network: this.chain.cfg?.network ?? null, package: this.chain.cfg?.pkg ?? null, town: this.chain.cfg?.town ?? null, boards: this.chain.cfg?.boards ?? null, server: this.chain.address ?? null, pending, last };
   }
 
   // mode 'daily': today's shared track (same seed for everyone, changes at 00:00 UTC); 'random': a one-off track
@@ -123,6 +168,7 @@ export class Ledger extends DurableObject {
            ON CONFLICT(game, addr) DO UPDATE SET name = excluded.name, score = excluded.score, at = excluded.at`,
           run.game, addr, name, verdict.score, Date.now(),
         );
+        await this.queueChain({ kind: 'post', game: run.game, lower: !!game.lowerIsBetter, addr, name, score: verdict.score, replay: '' });
       }
       if (best && claim.ghost) {
         const data = cleanGhost(claim.ghost, Number(claim.timeMs ?? claim.durationMs));
@@ -168,7 +214,10 @@ export class Ledger extends DurableObject {
        ON CONFLICT(addr) DO UPDATE SET name = excluded.name, flakes = excluded.flakes, day = excluded.day, today = excluded.today`,
       addr, name, flakes, d, t,
     );
-    if (add > 0) this.sql.exec('INSERT INTO earn_log (ts, addr, amount, source) VALUES (?, ?, ?, ?)', Date.now(), addr, add, source);
+    if (add > 0) {
+      this.sql.exec('INSERT INTO earn_log (ts, addr, amount, source) VALUES (?, ?, ?, ?)', Date.now(), addr, add, source);
+      await this.queueChain({ kind: 'credit', addr, name, amount: add, runs: ['dash', 'race', 'sumo'].includes(source) ? 1 : 0 });
+    }
     return { flakes, today: t, capped: add < amount, added: add };
   }
 
@@ -187,6 +236,7 @@ export class Ledger extends DurableObject {
     if (!row || row.flakes < amount) return { ok: false, flakes: row?.flakes ?? 0 };
     this.sql.exec('UPDATE balances SET flakes = flakes - ? WHERE addr = ?', amount, addr);
     this.sql.exec('INSERT INTO earn_log (ts, addr, amount, source) VALUES (?, ?, ?, ?)', Date.now(), addr, -amount, reason);
+    await this.queueChain({ kind: 'debit', addr, amount });
     return { ok: true, flakes: row.flakes - amount };
   }
 
@@ -226,7 +276,10 @@ export class Ledger extends DurableObject {
       npc, addr, name, now, now,
     );
     const col = { rebuild: 'helped', hurt: 'hurt', gift: 'gifts', mission: 'missions' }[kind];
-    if (col) this.sql.exec(`UPDATE npc_standing SET ${col} = ${col} + 1, last_kind = ? WHERE npc = ? AND addr = ?`, kind, npc, addr);
+    if (col) {
+      this.sql.exec(`UPDATE npc_standing SET ${col} = ${col} + 1, last_kind = ? WHERE npc = ? AND addr = ?`, kind, npc, addr);
+      await this.queueChain({ kind: 'record', npc, addr, [col]: 1 });
+    }
     if (kind !== 'met' || !before) {
       this.sql.exec('INSERT INTO npc_events (ts, day, npc, addr, name, kind, detail) VALUES (?, ?, ?, ?, ?, ?, ?)', now, day, npc, addr, name, kind, String(detail).slice(0, 120));
     }
@@ -331,6 +384,8 @@ export class Ledger extends DurableObject {
        ON CONFLICT(game, addr) DO UPDATE SET name = excluded.name, score = score + 1, at = excluded.at`,
       game, addr, name, Date.now(),
     );
+    const wins = this.sql.exec('SELECT score FROM bests WHERE game = ? AND addr = ?', game, addr).toArray()[0]?.score ?? 1;
+    await this.queueChain({ kind: 'post', game, lower: false, addr, name, score: wins, replay: '' });
   }
 
   async pickRoom() {

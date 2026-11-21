@@ -27,3 +27,9 @@ art/refs/
 move/**/build/
 move/**/Move.lock
 __pycache__/
+
+# Move build dumps
+move/**/build.json
+move/**/build.err
+# local Sui network deployment (testnet IDs are committed)
+server/chain/localnet.json

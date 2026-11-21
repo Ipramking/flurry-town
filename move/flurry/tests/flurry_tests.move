@@ -77,6 +77,26 @@ fun credits_add_up_and_buying_spends_your_own_flakes() {
     sc.end();
 }
 
+#[test]
+fun server_debits_mirror_in_game_spending_and_never_go_negative() {
+    let mut sc = setup();
+    credit(&mut sc, ALICE, 30);
+    sc.next_tx(ADMIN);
+    {
+        let cap = sc.take_from_sender<GameCap>();
+        let mut town = sc.take_shared<Town>();
+        town.debit(&cap, ALICE, 5);
+        assert!(town.flakes(ALICE) == 25);
+        town.debit(&cap, ALICE, 100);
+        assert!(town.flakes(ALICE) == 0);
+        town.debit(&cap, BOB, 10); // never met: nothing to take
+        assert!(town.earned(ALICE) == 30);
+        ts::return_shared(town);
+        sc.return_to_sender(cap);
+    };
+    sc.end();
+}
+
 #[test, expected_failure(abort_code = flurry::town::ENotEnoughFlakes)]
 fun cant_spend_more_than_you_have() {
     let mut sc = setup();
