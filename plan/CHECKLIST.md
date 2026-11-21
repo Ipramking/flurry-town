@@ -65,7 +65,7 @@ Tick parts in the lane files. This page tracks gates.
 - [x] Start: M6 done (2026-11-21)
 - [x] C4 Ice Sumo (shrinking floe, knock-outs; tools/sumo.mjs 60 fps, server/test/arena.mjs 12/12) · [x] D8 arena rooms + bots · [x] C6 Snowball Showdown (teams, forts, mouse aim, freezes; 13/13 server checks, tools/snowball.mjs 45 fps) · [ ] F7 spectate + predict (should)
 - [x] Done: a round vs bots in each arena (a second browser joins the same room: same code path as bots)
-- [ ] Audit: hits feel fair at 150 ms simulated latency; results reach the on-chain board
+- [x] Audit: hits feel fair at 150 ms simulated latency (throws predicted, hits judged against the thrower's screen: server/test/aim-sim.mjs 150 ms 45% -> 51%, ~flat 0-250 ms; tools/aim.mjs via server/tools/lagproxy.mjs: every throw drawn at once, none refused); results reach the on-chain board (server/test/snowball-chain.mjs)
 
 ## M8: Lucky Igloo + world events (Dec 17–21), cut first if late
 - [x] C7 Lucky Igloo wheel (`sui::random`, Flakes/cosmetics only, odds shown on the wheel and on-chain, 20 spins a day) · [ ] ice fishing · [ ] snow globes
