@@ -2,9 +2,16 @@
 
 Working title. A 3D, cel-shaded multiplayer yeti town on Sui for **CLAY Hackathon III** (Lofi the Yeti).
 Players connect a Sui wallet, walk around a snowy starter town with other players, and enter gates
-to mini-games (endless runner, snowboard race, snowball fight, random gate). They earn in-game currency and
+to mini-games (endless runner, snowboard race, arenas, random gate). They earn in-game currency and
 spend it on looks. There's a day/night cycle and leaderboards in town. The characters are built in Blender and
 match the Lofi ink-art style.
+
+**Direction since 2026-11-21 (round 2):**
+- What matters lives on Sui: profiles, Flakes mirror, trophies, cosmetics, leaderboards, NPC reputation, chance-game randomness.
+- Memory lives on Walrus: replays and NPC memory through the owner's own **Engram**.
+- Yeti and snowman NPCs remember players, hand out small missions and gossip about the board.
+- Two arenas: **Ice Sumo** and **Snowball Showdown**.
+- **Lucky Igloo** chance games, paying Flakes and cosmetics only.
 
 Owner briefs are saved word for word in [`briefs/`](briefs/). Progress lives in [`CHECKLIST.md`](CHECKLIST.md).
 What already exists is in [`AUDIT.md`](AUDIT.md). Each lane has its own file in [`lanes/`](lanes/).
@@ -19,7 +26,7 @@ What already exists is in [`AUDIT.md`](AUDIT.md). Each lane has its own file in 
 ## Scope and cut line
 | Must (the entry) | Should | Could |
 |---|---|---|
-| Wallet sign-in, town with other players + bots, day/night, leaderboard board, collectible currency, **Avalanche Dash** (endless runner) end to end, deployed site, demo video, public repo | **Snow Race** (snowboard time trial vs ghosts), wardrobe (fur colours + accessories bought with currency), Sui package with trophies | **Snowball Showdown** (live arena), more mini-games, live multiplayer race, holder perks, music |
+| ~~Wallet sign-in, town + bots, day/night, board, Flakes, Avalanche Dash, Snow Race~~ (done), **Sui package on testnet** (profiles, leaderboards with Walrus replays, trophies, cosmetics), **NPCs that remember you** + missions (Engram memory), **Ice Sumo**, deployed site, demo video, public repo | **Snowball Showdown**, wardrobe/shop on-chain, champion statue, world events (Aurora Hour, Blizzard Night), AI flavour for NPC lines | **Lucky Igloo** (wheel, ice fishing, snow globes), spectate + predict, zkLogin, live multiplayer race, music |
 
 Rule: nothing from a right-hand column starts until everything to its left works "perfectly" (owner's words) on the owner's laptop.
 
@@ -33,6 +40,7 @@ Rule: nothing from a right-hand column starts until everything to its left works
 | [E. Sui](lanes/E-sui.md) | Wallet connect, sign-in, Move package (trophies), gas, holder perks | `client/src/sui/`, `move/` | nothing |
 | [F. UI/UX](lanes/F-ui.md) | Title/wallet gate, HUD, wardrobe/shop, leaderboards, settings, mobile controls | `client/src/ui/` | B, D |
 | [G. Ship](lanes/G-ship.md) | Repo, deploys, README, demo video, logo, submission, organizer comms | repo root | all |
+| [H. World](lanes/H-world.md) | NPCs (yetis + snowmen), missions, reputation, NPC memory (Engram/Walrus), dialogue (templates + Workers AI), champion statue, world events | `client/src/world/`, `server/src/npc*` | A, B, D, E |
 
 Lanes are separable so several AIs or people can work at once. Read the contracts below before touching another lane's interface.
 
@@ -44,9 +52,13 @@ Lanes are separable so several AIs or people can work at once. Read the contract
 | M2 | Town alive | Nov 29–Dec 5 | Other players and bots visible, emotes, chat bubbles, collectible currency saved on the server, leaderboard board, gates with prompts |
 | M3 | Game 1: Avalanche Dash | Dec 6–12 | Gate → run → score → reward → leaderboard → back to town, with a ghost of your best run |
 | M4 | Game 2: Snow Race | Dec 13–18 | Snowboard time trial vs ghosts, rewards, leaderboard |
-| M5 | Economy + Sui | Dec 14–24 (parallel) | Wardrobe purchases work. Trophy package on testnet, Package ID in README |
-| M6 | Game 3: Snowball Showdown | Dec 19–23 | Arena with bots, plus live players when online |
-| M7 | Ship | Dec 24–29 | Deployed, demo video, README, logo, submitted by **Dec 29** (buffer to Dec 31, pending the real cutoff) |
+| M5 | On-chain core | Nov 22–Dec 1 | Move package `move/flurry` on testnet (after the owner's OK to publish): Town registry (profiles, Flakes mirror, NPC reputation), per-game boards whose entries link a Walrus replay, soulbound trophies, cosmetics. The server batches verified results on-chain and pays gas. Wardrobe purchases mint cosmetics |
+| M6 | NPCs, missions, memory | Dec 2–9 | Yeti + snowman NPCs in town with daily missions, help/hurt reputation, gossip from the boards, memory in Engram (Walrus), template lines + optional Workers AI flavour, champion statue |
+| M7 | Arenas | Dec 10–16 | **Ice Sumo** (shrinking floe, knock-outs) and **Snowball Showdown**, bots + live players; spectate + Flake predictions if time allows |
+| M8 | Lucky Igloo + world events | Dec 17–21 | Wheel, ice fishing, snow globes with Sui randomness (Flakes/cosmetics only, odds shown); Aurora Hour, Blizzard Night, Avalanche Alarm |
+| M9 | Ship | Dec 22–29 | Deployed, demo video, README, logo, submitted by **Dec 29** (buffer to Dec 31, pending the real cutoff) |
+
+Cut order if late: Lucky Igloo, then predictions, then zkLogin, then world events. M0–M4 were done by 2026-11-21, about two weeks early.
 
 ## Contracts (interfaces between lanes)
 **Assets (A → B, C).**
@@ -103,13 +115,34 @@ The server rebuilds the track from the run's seed (code shared with the client i
 window, the speed curve and what the track actually holds, recomputes the score, and applies daily earn caps.
 
 **Economy (D, F).**
-- Currency is "Flakes" (working name). It's off-chain, server-authoritative and keyed by wallet address.
-- Earn: town collectibles, game rewards, daily caps.
-- Spend: fur colours and accessories.
-- **No real $LOFI payouts and no cash value.**
+- Currency is "Flakes". Live play is server-authoritative (instant, anti-cheat, daily caps) and keyed by wallet address.
+- Balances are **mirrored on Sui** in batches by the server.
+- Earn: town collectibles, game rewards, missions.
+- Spend: cosmetics (minted as Sui objects), Lucky Igloo spins, arena entries.
+- **No cash value and no cash-out.** Chance games pay Flakes or cosmetics only (owner, 2026-11-21).
+- Our own token comes later. Design sources and sinks now; real-value wagers would need a legal check first.
 
-**Sui package (E → G).** `move/flurry`. A `Trophy` object (key only, so it can't be transferred) is minted by
-an `AdminCap` holder to weekly winners. It goes on testnet first. Mainnet is decided in M5.
+**Chain layer (E ↔ D), hybrid (owner, 2026-11-21).**
+- Real-time play stays on the server (the referee). Results, ownership, reputation and randomness go on Sui.
+- Package `move/flurry`:
+  - shared `Town`: profiles keyed by address (name, look, Flakes mirror, stats), per-NPC reputation
+  - shared `Board` per game: top N entries `{addr, score, replay}`, where `replay` is a Walrus blob id
+  - `Trophy`: key only, so it's soulbound
+  - `Cosmetic`: key + store
+  - `GameCap`: held by the server
+- The server sends batched transactions and pays gas. Players sign only for things they own or choose: buying, spinning.
+  Those transactions are gas-sponsored, so players never need SUI.
+- Chance games use `sui::random` in entry functions.
+- Testnet first. **Publishing needs the owner's OK each time.** Use a fresh deployer key that's never printed or committed.
+
+**NPC memory (H ↔ D), Engram on Walrus (owner, 2026-11-21).**
+- Live memory sits in the Ledger Durable Object (SQLite): events like helped, hurt, gift, mission, beat-my-score, with per-player reputation.
+- The durable record goes to Engram's REST API (`/api/remember`, `/api/recall`).
+  - Auth: a save+recall-only key in `ENGRAM_API_KEY`. The owner adds it to `server/.dev.vars` (never pasted in chat).
+  - Free plan: 50 saves/day (150 for a free team). So the server writes **daily digests + notable firsts**, at most about 40 a day.
+  - Without a key, an offline stand-in keeps everything local.
+- Dialogue: template lines filled with memories always work. An optional small Workers AI model rewrites them in the NPC's
+  voice: two sentences, PG, short names only. It falls back to the template on any error.
 
 ## Defaults and decisions
 - **Client:** Vite 8 + three 0.187, Chrome on PC **only**. The owner dropped the mobile version on 2026-11-21, so there are
@@ -138,6 +171,15 @@ an `AdminCap` holder to weekly winners. It goes on testnet first. Mainnet is dec
 5. Hosting budget: **none**. So the server runs on the **Cloudflare free tier (Workers + Durable Objects with SQLite)**,
    which doesn't sleep like other free hosts. The client goes on Cloudflare Pages (free). Check the free-tier limits when D1 starts.
 6. Music: **both**. A lo-fi loop we generate ourselves, plus CC0 tracks (credited in the README).
+
+## Owner decisions (2026-11-21, round 2)
+1. On-chain scope: **hybrid** (the chain layer above).
+2. Walrus memory: **through Engram**. Owner says the audit criticals are fixed; code-side checks agree. Still confirm
+   the manual key/token rotations.
+3. Chance games: **Flakes and cosmetics only** for now (Claude's choice, owner delegated).
+4. Arenas: **both**, Ice Sumo and Snowball Showdown.
+5. NPC talk: **templates plus free AI** (Cloudflare Workers AI free allowance).
+6. Asking the Lofi team about their token: **no**.
 
 ## Rules for anyone working on this
 - Visual work isn't done until you've looked at `node tools/shot.mjs` screenshots (in `client/`).

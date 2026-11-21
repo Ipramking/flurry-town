@@ -45,19 +45,34 @@ Tick parts in the lane files. This page tracks gates.
   fall through; 60 fps headless, 185–203 draw calls, 128–149k triangles (was 370 calls before instancing the obstacles,
   baking the board and culling static props)
 
-## M5: Economy + Sui (Dec 14–24, parallel)
-- [ ] Start: M2 ledger live
-- [ ] F3 wardrobe/shop · E3 Move package on testnet · E4 gasless trophies · D5 spend
-- [ ] Done: buy a colour or accessory with Flakes and see it on other players. Trophy minted on testnet. Package ID in README
-- [ ] Audit: Move tests pass, no secrets committed, fresh deployer key used
+## M5: On-chain core (Nov 22–Dec 1)
+- [x] Start: M2 ledger live, owner chose the hybrid chain layer (2026-11-21)
+- [ ] E3 Move package `move/flurry` (Town, Board, Trophy, Cosmetic, GameCap) with `sui move test`
+- [ ] D9 chain writer: batched, server-paid results and Flakes mirror · D10 Walrus replay upload (testnet publisher)
+- [ ] E4 sponsored player transactions (buy, spin) · F3 wardrobe/shop minting cosmetics · E5 zkLogin (could)
+- [ ] Done: a verified Dash/Race result shows on the on-chain board with a replay link; a cosmetic bought with Flakes is owned on testnet
+- [ ] Audit: Move tests pass, fresh deployer key never printed or committed, owner OK'd the testnet publish, Package ID in README
 
-## M6: Game 3, Snowball Showdown (Dec 19–23), cut first if late
-- [ ] Start: M3 audit passed, M4 done or dropped
-- [ ] C4 arena + D8 room + bots
-- [ ] Done: a round vs bots, and vs a second browser
-- [ ] Audit: hits feel fair at 150 ms simulated latency
+## M6: NPCs, missions, memory (Dec 2–9)
+- [ ] Start: M5 town registry live (reputation has somewhere to land) or stubbed
+- [ ] A7 snowman NPC model (Blender) · H1 NPC agents in the town room · H2 missions (6–8 templates, daily rotation)
+- [ ] H3 reputation (help/hurt) · H4 Engram memory adapter + offline stand-in · H5 dialogue templates + Workers AI flavour
+- [ ] H6 gossip from the boards (top, richest, most determined) · H7 champion statue in the plaza
+- [ ] Done: help an NPC, leave, come back: it remembers you by name and says so; hurt one and it holds a grudge
+- [ ] Audit: Engram saves stay under the daily limit; no NPC line leaks a full address or anything unkind
 
-## M7: Ship (Dec 24–29)
+## M7: Arenas (Dec 10–16)
+- [ ] Start: M6 done or trimmed
+- [ ] C4 Ice Sumo (shrinking floe, knock-outs) · C6 Snowball Showdown · D8 arena rooms + bots · F7 spectate + predict (should)
+- [ ] Done: a round vs bots and vs a second browser in each arena
+- [ ] Audit: hits feel fair at 150 ms simulated latency; results reach the on-chain board
+
+## M8: Lucky Igloo + world events (Dec 17–21), cut first if late
+- [ ] C7 wheel, ice fishing, snow globes (`sui::random`, Flakes/cosmetics only, odds shown) · H8 Aurora Hour, Blizzard Night, Avalanche Alarm
+- [ ] Done: a provably fair spin on testnet, paid in Flakes, prize visible in the wardrobe
+- [ ] Audit: no cash value anywhere; odds match the Move code
+
+## M9: Ship (Dec 22–29)
 - [ ] Start: Must column of the cut line complete
 - [ ] G2 deploy · G3 README · G4 demo video · G5 logo + description + submit · G6 organizer comms closed
 - [ ] Done: submitted, links work in a fresh browser with a fresh wallet

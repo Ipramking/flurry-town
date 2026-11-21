@@ -39,3 +39,24 @@ These are saved exactly as written so nobody has to work from a paraphrase. Mess
 
 **11.**
 > create a task on how the work will go
+
+**12.** (answers to the plan questions)
+> 1. ignore for now, 2. yes. 3. yes. 4. testnet first then we'll think of mainnet. 5. none. 6. both  go
+
+**13.** (sent mid-turn)
+> i dont want mobile version, just pc
+
+**14.** (sent mid-turn)
+> if you planeed for that, scratch it and whatever that plan made us rethink, like the graphics and the quality, pls let upgrade it and make it beter
+
+**15.**
+> first, i didnt login anhy wallet on this pc so it wasnt compromised. anyway, go. i want you to continue working none stop
+
+**16.** (sent mid-turn)
+> what have you done so far
+
+**17.** (sent mid-turn)
+> while doing that can you give me a subagent that i can plan with while you work in background? this will be the only time im allowing the use of subagent until i allow/request it again
+
+**18.** (PLANNING ONLY: direction under discussion, not approved for build. M4 continues unchanged until decisions land in plan/README.md)
+> first, im think that everything should be onchain and im also thinking that we should use walrus memory in this game too, for storing things like scores, leadership borad npc interractions and all because im thinking of adding small missions to the game and i want yeti and snowman npcs and i want them to be able to remember things like the highest scorer, the lowest scorer, people that help, hurt the npcs, those tht is the richest and things like that. also i want us o plan and add more things to the game because my guys aere building  the same idea as us so i want us to include and add different things that will make us unique, different and will get people hooked, like arena fight, gambling site that will make use of sui and stuffs like that, well use our own tokens later and use that for the economy but lets use this infos to plan first, and give me ideas and suggestions
