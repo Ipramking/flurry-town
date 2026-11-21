@@ -40,6 +40,7 @@ import { Statue } from './world/statue.js';
 import { Wardrobe } from './ui/wardrobe.js';
 import { LuckyWheel } from './ui/lucky.js';
 import { Minimap } from './ui/minimap.js';
+import { TrophyCase } from './ui/trophies.js';
 import { sound } from './audio/sound.js';
 
 const P = new URLSearchParams(location.search);
@@ -107,6 +108,9 @@ async function boot() {
   const hud = new Hud(ui);
   const minimap = new Minimap(ui);
   minimap.show(false);
+  const trophyCase = new TrophyCase(ui);
+  addEventListener('ft:trophy', (e) => trophyCase.earn(e.detail)); // from the games
+  hud.el.querySelector('.who')?.addEventListener('click', () => trophyCase.toggle());
   let mapT = 0;
 
   const loader = new GLTFLoader();
@@ -248,6 +252,7 @@ async function boot() {
     for (const [id, x, z, g] of welcome.flakes) flakes.set(id, x, z, g);
     for (const [name, on] of Object.entries(welcome.events ?? {})) setEvent(name, on, false);
     hud.setFlakes(welcome.balance ?? 0);
+    trophyCase.set(welcome.trophies ?? [], !!welcome.you.guest);
     if (welcome.you.guest) hud.toast('Exploring as a guest: Flakes reset when you leave');
   };
   net.on('join', (m) => remotes.add(m));
@@ -296,7 +301,9 @@ async function boot() {
   net.on('spun', (m) => {
     if (typeof m.spinsLeft === 'number') spinsLeft = m.spinsLeft;
     lucky.result(m);
+    if (m.trophies?.length) setTimeout(() => m.trophies.forEach((t) => trophyCase.earn(t)), 3700); // once the wheel lands
   });
+  net.on('trophy', (m) => trophyCase.earn(m));
   net.on('shop', (m) => {
     owned = new Set(m.owned ?? [...owned]);
     if (typeof m.flakes === 'number') myFlakes = m.flakes;
@@ -444,6 +451,7 @@ async function boot() {
         try {
           verdict = await postJSON('/runs/finish', { runId: ticket.runId, timeMs: result.timeMs, splits: result.splits, flakes: result.flakes, ghost: result.ghost }, me.token);
           if (typeof verdict.balance === 'number') hud.setFlakes(verdict.balance);
+          for (const t of verdict.trophies ?? []) trophyCase.earn(t);
           if (verdict.capped) note = "You've reached today's Flake limit. Your times still count.";
         } catch (e) {
           note = `Time not saved: ${e.message}`;
@@ -475,6 +483,7 @@ async function boot() {
         try {
           verdict = await postJSON('/runs/finish', { runId: ticket.runId, ...result }, me.token);
           if (typeof verdict.balance === 'number') hud.setFlakes(verdict.balance);
+          for (const t of verdict.trophies ?? []) trophyCase.earn(t);
           if (verdict.capped) note = "You've reached today's Flake limit. Your scores still count.";
         } catch (e) {
           note = `Score not saved: ${e.message}`;
@@ -536,6 +545,7 @@ async function boot() {
         <li>Grab the glowing <b>Flakes</b>. Talk to townsfolk with <b>E</b>: they have jobs, and they remember you</li>
         <li>Gates: north <b>Avalanche Dash</b>, east <b>Snow Race</b>, west <b>Yeti Arena</b>, south <b>Mystery</b></li>
         <li>South-east of the plaza: the <b>Lucky Igloo</b>. South-west: the <b>Wardrobe</b>. The map is bottom right</li>
+        <li><b>T</b> shows your trophies: earn them in the games and around town, minted to your wallet</li>
       </ul>
       <button class="btn primary">Let's go! <kbd>Enter</kbd></button>`;
     ui.appendChild(el);
@@ -734,7 +744,8 @@ async function boot() {
       let prompt = null;
       const doorD = Math.hypot(p.x - LUCKY_DOOR.x, p.z - LUCKY_DOOR.z);
       const atDoor = doorD < 2.8 && (!folk || doorD < folk.d); // whichever is closer: the igloo door or a townsfolk
-      if (dialogue.isOpen || wardrobe.isOpen || lucky.isOpen || mode !== 'town') prompt = null;
+      if (mode === 'town' && !dialogue.isOpen && !wardrobe.isOpen && !lucky.isOpen && !hud.chatOpen && input.consume('KeyT')) trophyCase.toggle();
+      if (dialogue.isOpen || wardrobe.isOpen || lucky.isOpen || trophyCase.isOpen || mode !== 'town') prompt = null;
       else if (atDoor) {
         prompt = 'Press E · Lucky Igloo';
         if (input.consume('KeyE') && !hud.chatOpen) {

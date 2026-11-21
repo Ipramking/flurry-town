@@ -2,6 +2,7 @@
 // node tools/play.mjs --q "phase=0.5" --out shots/title
 // node tools/play.mjs --q "guest=1&phase=0.5&stats=1" --keys "KeyW:1500,ShiftLeft+KeyD:1200" --fps --out shots/walk
 // node tools/play.mjs --q "phase=0.85" --mobile --click ".guest" --out shots/phone
+// node tools/play.mjs --q "guest=1" --eval "dispatchEvent(new Event('x'))" --keys "KeyT:120" --out shots/t
 import { createServer } from 'vite';
 import { chromium } from 'playwright';
 import { mkdirSync } from 'node:fs';
@@ -51,6 +52,12 @@ const fatal = await page.evaluate(() => window.__error);
 if (fatal) errors.push(`boot: ${fatal}`);
 await page.waitForTimeout(+opt('wait', 900));
 
+// --eval: run a snippet in the page first (e.g. fire a test event)
+const snippet = opt('eval', null);
+if (snippet) {
+  await page.evaluate(snippet);
+  await page.waitForTimeout(200);
+}
 const click = opt('click', null);
 if (click) {
   await page.click(click);

@@ -280,6 +280,8 @@ export class IceSumo {
       this.setRoster(m.fighters);
     } else if (m.t === 'st') {
       this.snapshot(m);
+    } else if (m.t === 'trophy') {
+      dispatchEvent(new CustomEvent('ft:trophy', { detail: m }));
     } else if (m.t === 'ev') {
       this.event(m);
     } else if (m.t === 'over') {

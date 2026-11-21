@@ -6,6 +6,7 @@ import { CHECKPOINTS, FLAKES as RACE_FLAKES, IDEAL, PAR } from '../../shared/rac
 import { ChainWriter, mergeOps } from './chain.js';
 import { SKU } from '../../shared/cosmetics.js';
 import { SPIN_COST, SPINS_PER_DAY, PRIZES, TOTAL } from '../../shared/lucky.js';
+import { trophyInfo, HELPER_JOBS, FRIENDS } from '../../shared/trophies.js';
 
 export const DAILY_CAP = 300; // Flakes a wallet can earn per UTC day (town + games)
 export const ROOM_CAP = 30;
@@ -99,6 +100,7 @@ export class Ledger extends DurableObject {
     this.sql.exec('CREATE TABLE IF NOT EXISTS chain_log (at INTEGER NOT NULL, digest TEXT, ops INTEGER, error TEXT)');
     // wardrobe: looks each wallet has bought (each is also minted as a Cosmetic object in that wallet)
     this.sql.exec('CREATE TABLE IF NOT EXISTS owned (addr TEXT NOT NULL, sku TEXT NOT NULL, at INTEGER NOT NULL, PRIMARY KEY (addr, sku))');
+    this.sql.exec('CREATE TABLE IF NOT EXISTS trophies (addr TEXT NOT NULL, key TEXT NOT NULL, rank INTEGER NOT NULL DEFAULT 0, at INTEGER NOT NULL, PRIMARY KEY (addr, key))');
     this.chain = new ChainWriter(env);
     this.chainLock = Promise.resolve(); // one transaction at a time: they share the server's gas coin and GameCap
   }
@@ -195,7 +197,34 @@ export class Ledger extends DurableObject {
     }
     const cmp = game.lowerIsBetter ? '<' : '>';
     const rank = addr ? this.sql.exec(`SELECT COUNT(*) AS c FROM bests WHERE game = ? AND score ${cmp} ?`, run.game, verdict.score).toArray()[0].c + 1 : null;
-    return { score: verdict.score, reward: balance ? balance.added : 0, capped: !!balance?.capped, best, rank, balance: balance?.flakes ?? null };
+    const trophies = best ? await this.boardTrophies(addr, name, run.game, rank) : [];
+    return { score: verdict.score, reward: balance ? balance.added : 0, capped: !!balance?.capped, best, rank, balance: balance?.flakes ?? null, trophies };
+  }
+
+  // ---- trophies (shared/trophies.js): each earned once, minted to the player's wallet as a soulbound object
+  async award(addr, name, key, rank = 0) {
+    if (!addr) return null;
+    const info = trophyInfo(key, rank);
+    if (!info) return null;
+    if (this.sql.exec('SELECT 1 FROM trophies WHERE addr = ? AND key = ?', addr, key).toArray().length) return null;
+    this.sql.exec('INSERT INTO trophies (addr, key, rank, at) VALUES (?, ?, ?, ?)', addr, key, info.rank, Date.now());
+    const url = String(this.env.PUBLIC_URL ?? 'http://localhost:5173');
+    const site = url.endsWith('/') ? url.slice(0, -1) : url;
+    await this.queueChain({ kind: 'trophy', addr, game: info.game, title: info.title, rank: info.rank, season: today(), image: `${site}/trophies/${info.image}.png` });
+    return { key, title: info.title, blurb: info.blurb, image: info.image, rank: info.rank, minted: !!this.chain.on };
+  }
+
+  async trophies(addr) {
+    if (!addr) return [];
+    return this.sql.exec('SELECT key, rank, at FROM trophies WHERE addr = ? ORDER BY at', addr).toArray();
+  }
+
+  // a board place: the top three earn the podium trophy, number one the record trophy
+  async boardTrophies(addr, name, game, rank) {
+    const out = [];
+    if (rank === 1) out.push(await this.award(addr, name, `record:${game}`));
+    if (rank && rank <= 3) out.push(await this.award(addr, name, `podium:${game}`, rank));
+    return out.filter(Boolean);
   }
 
   async topRuns(game, n = 5) {
@@ -298,7 +327,17 @@ export class Ledger extends DurableObject {
     const st = await this.npcStanding(npc, addr);
     const goodNow = st.helped + st.missions + st.gifts;
     const goodBefore = before ? before.helped + before.missions + before.gifts : 0;
-    return { st, firstGood, firstHurt, becameFriend: goodBefore < 3 && goodNow >= 3 && st.hurt <= goodNow };
+    const becameFriend = goodBefore < 3 && goodNow >= 3 && st.hurt <= goodNow;
+    const trophies = [];
+    if (kind === 'mission') {
+      const jobs = this.sql.exec('SELECT COALESCE(SUM(missions), 0) AS n FROM npc_standing WHERE addr = ?', addr).toArray()[0].n;
+      if (jobs >= HELPER_JOBS) trophies.push(await this.award(addr, name, 'helper'));
+    }
+    if (becameFriend) {
+      const friends = this.sql.exec('SELECT COUNT(*) AS n FROM npc_standing WHERE addr = ? AND helped + missions + gifts >= 3 AND hurt <= helped + missions + gifts', addr).toArray()[0].n;
+      if (friends >= FRIENDS) trophies.push(await this.award(addr, name, 'friend'));
+    }
+    return { st, firstGood, firstHurt, becameFriend, trophies: trophies.filter(Boolean) };
   }
 
   async npcJob(addr, npc, day) {
@@ -398,6 +437,9 @@ export class Ledger extends DurableObject {
     );
     const wins = this.sql.exec('SELECT score FROM bests WHERE game = ? AND addr = ?', game, addr).toArray()[0]?.score ?? 1;
     await this.queueChain({ kind: 'post', game, lower: false, addr, name, score: wins, replay: '' });
+    const rank = this.sql.exec('SELECT COUNT(*) AS c FROM bests WHERE game = ? AND score > ?', game, wins).toArray()[0].c + 1;
+    const out = [await this.award(addr, name, `win:${game}`), ...(await this.boardTrophies(addr, name, game, rank))];
+    return out.filter(Boolean);
   }
 
   // Lucky Igloo: pay a spin, draw it on-chain (Sui Random), pay out Flakes or a cosmetic
@@ -437,7 +479,8 @@ export class Ledger extends DurableObject {
     }
     let balance = paid.flakes;
     if (won > 0) balance = (await this.earn(addr, name, won, 'lucky', { uncapped: true })).flakes;
-    return { ok: true, slot: draw.slot, flakes: won, item, roll: draw.roll, digest: draw.digest, balance, spinsLeft: SPINS_PER_DAY - used - 1, owned: await this.owned(addr) };
+    const trophy = PRIZES[draw.slot].weight / TOTAL <= 0.01 ? await this.award(addr, name, 'jackpot') : null;
+    return { ok: true, slot: draw.slot, flakes: won, item, roll: draw.roll, digest: draw.digest, balance, spinsLeft: SPINS_PER_DAY - used - 1, owned: await this.owned(addr), trophies: trophy ? [trophy] : [] };
   }
 
   async owned(addr) {

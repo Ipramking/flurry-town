@@ -43,8 +43,8 @@ export function mergeOps(ops) {
       credits.set(op.addr, c);
     } else if (op.kind === 'debit') {
       debits.set(op.addr, { kind: 'debit', addr: op.addr, amount: (debits.get(op.addr)?.amount ?? 0) + (op.amount ?? 0) });
-    } else if (op.kind === 'grant') {
-      grants.push(op);
+    } else if (op.kind === 'grant' || op.kind === 'trophy') {
+      grants.push(op); // one-off mints: each goes through as it is
     } else if (op.kind === 'record') {
       const k = `${op.npc}|${op.addr}`;
       const r = records.get(k) ?? { kind: 'record', npc: op.npc, addr: op.addr, helped: 0, hurt: 0, gifts: 0, missions: 0 };
@@ -113,6 +113,8 @@ export class ChainWriter {
         tx.moveCall({ target: `${pkg}::cosmetic::grant`, arguments: [tx.object(this.cfg.shop), CAP, tx.pure.string(op.sku), tx.pure.address(op.addr)] });
       } else if (op.kind === 'record') {
         tx.moveCall({ target: `${pkg}::town::record`, arguments: [T, CAP, tx.pure.string(op.npc.slice(0, 24)), tx.pure.address(op.addr), tx.pure.u64(op.helped), tx.pure.u64(op.hurt), tx.pure.u64(op.gifts), tx.pure.u64(op.missions)] });
+      } else if (op.kind === 'trophy') {
+        tx.moveCall({ target: `${pkg}::trophy::award`, arguments: [CAP, tx.pure.address(op.addr), tx.pure.string(String(op.game).slice(0, 40)), tx.pure.string(String(op.title).slice(0, 60)), tx.pure.u64(op.rank ?? 0), tx.pure.string(String(op.season ?? '').slice(0, 24)), tx.pure.string(String(op.image ?? '').slice(0, 200))] });
       } else if (op.kind === 'post' && boards[op.game]) {
         tx.moveCall({ target: `${pkg}::board::post`, arguments: [tx.object(boards[op.game]), CAP, tx.pure.address(op.addr), tx.pure.string(String(op.name ?? '').slice(0, 24)), tx.pure.u64(Math.max(0, Math.round(op.score))), tx.pure.string(String(op.replay ?? '').slice(0, 96))] });
       } else continue;

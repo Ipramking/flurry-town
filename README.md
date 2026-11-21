@@ -27,6 +27,7 @@ mini-games, collect Flakes, and own what you earn. Built for **CLAY Hackathon II
 | **Lucky Igloo** | A prize wheel where **every spin is drawn on Sui with on-chain randomness**. The odds are public on-chain and on the wheel itself. Prizes are Flakes and looks, never money. |
 | **Wardrobe** | Free basic looks, plus premium furs and accessories bought with Flakes and **minted to your wallet** as objects you own. |
 | **World events** | *Aurora Hour* every night (golden Flakes rain down) and the odd *Blizzard* (whiteout, wind, Flakes everywhere). |
+| **Trophies** | Fourteen to collect: records and podiums on every board, your first win in each arena, Snowball MVP, helping the townsfolk, making friends, a Lucky Igloo jackpot. Each one is **minted to your wallet** the moment you earn it, soulbound. Press **T** for your collection. |
 | **Champion statue** | The Avalanche Dash record holder stands in gold in the plaza, wearing their own look. |
 | **Sound** | An original lo-fi soundtrack, made in code, with day and night arrangements that crossfade with the sky. |
 
@@ -49,7 +50,8 @@ flowchart LR
 **On Sui** (`move/flurry`, 10 Move unit tests):
 - `town`: player profiles, a Flakes mirror (credits and in-game spends), and how each NPC feels about each player.
 - `board`: per-game leaderboards (Dash points, Race times, Ice Sumo and Snowball Showdown wins). Each entry has a slot for a Walrus replay id.
-- `trophy`: soulbound trophies (`key` only, so they can't be transferred).
+- `trophy`: soulbound trophies (`key` only, so they can't be transferred), minted the moment they're earned:
+  records, podiums, first arena wins, Snowball MVP, helping the town, friendships, jackpots (`shared/trophies.js`).
 - `cosmetic`: furs and accessories as owned objects, with a shop catalogue; wallets show them through Display V2.
 - `lucky`: the prize wheel. `spin` is a private `entry` function using `sui::random`, so nothing can wrap it and
   throw away results it doesn't like.
@@ -102,7 +104,8 @@ cd server && node chain/keys.mjs && node chain/publish.mjs --network localnet
 # a board added later (e.g. snowball) opens on an existing deployment with: node chain/boards.mjs --network localnet
 ```
 
-Optional: `ENGRAM_API_KEY` in `server/.dev.vars` (a team key that can only save and recall) turns on NPC memories.
+Optional: `PUBLIC_URL` in `server/.dev.vars` is where wallets fetch trophy art (default `http://localhost:5173`; set it
+to the deployed site). `ENGRAM_API_KEY` in `server/.dev.vars` (a team key that can only save and recall) turns on NPC memories.
 
 **Tests:** `server/test/*.mjs` (sign-in and anti-cheat, NPCs, arenas, shop, Lucky Igloo) run against
 `wrangler dev`. `client/tools/*.mjs` play the game headless and take screenshots. Run `sui move test` in `move/flurry`.

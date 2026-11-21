@@ -293,9 +293,14 @@ export class ArenaRoom extends DurableObject {
         try {
           const r = await this.ledger().earn(f.addr, f.name, due, this.modeName);
           reward = r.added;
-          if (o.win) await this.ledger().addWin(f.addr, f.name, this.modeName);
+          const won = [];
+          if (o.win) won.push(...((await this.ledger().addWin(f.addr, f.name, this.modeName)) ?? []));
+          if (mvp?.id === o.id) won.push(await this.ledger().award(f.addr, f.name, `mvp:${this.modeName}`));
           const p = this.players.get(f.id);
-          if (p) this.send(p.ws, { t: 'bal', n: r.flakes });
+          if (p) {
+            this.send(p.ws, { t: 'bal', n: r.flakes });
+            for (const tr of won.filter(Boolean)) this.send(p.ws, { t: 'trophy', ...tr });
+          }
         } catch {
           reward = 0;
         }

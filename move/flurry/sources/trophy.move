@@ -1,4 +1,4 @@
-/// Trophies: soulbound proof of a podium finish. `key` without `store`, so only this module can move one,
+/// Trophies: soulbound proof of something earned (records, podiums, first wins, MVP, helping the town, jackpots). `key` without `store`, so only this module can move one,
 /// and it never does after the award. Wallets show them through Display (image hosted on Walrus).
 module flurry::trophy;
 
@@ -26,13 +26,14 @@ public struct Awarded has copy, drop { trophy: ID, to: address, game: String, ra
 public fun setup_display(registry: &mut DisplayRegistry, _: &AdminCap, ctx: &mut TxContext): DisplayCap<Trophy> {
     let (mut d, cap) = display_registry::new<Trophy>(registry, internal::permit(), ctx);
     d.set(&cap, b"name".to_string(), b"{title}".to_string());
-    d.set(&cap, b"description".to_string(), b"Flurry Town trophy: {game}, #{rank} in {season}. Earned, not bought.".to_string());
+    d.set(&cap, b"description".to_string(), b"A Flurry Town trophy for {game}, earned {season}. Soulbound: earned, not bought.".to_string());
     d.set(&cap, b"image_url".to_string(), b"{image}".to_string());
     d.share();
     cap
 }
 
-/// Server: award a trophy (weekly podium, records). It goes straight to the player and stays there.
+/// Server: award a trophy (shared/trophies.js lists them). It goes straight to the player and stays there.
+/// rank: the podium place for podium trophies, 1 for records, 0 otherwise.
 public fun award(
     _: &GameCap,
     to: address,

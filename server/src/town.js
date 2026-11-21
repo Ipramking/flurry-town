@@ -393,11 +393,13 @@ export class TownRoom extends DurableObject {
     this.startWorld();
     if (!guest) this.ledger().setLook(p.addr, p.name, p.fur, p.acc).catch(() => {});
     let balance = 0;
+    let trophies = [];
     if (!guest) {
       try {
         balance = (await this.ledger().balance(p.addr)).flakes;
+        trophies = await this.ledger().trophies(p.addr);
       } catch {
-        balance = 0;
+        balance = balance ?? 0;
       }
     }
     this.send(ws, {
@@ -409,6 +411,7 @@ export class TownRoom extends DurableObject {
       flakes: [...this.flakes].map(([fid, f]) => [fid, f.x, f.z, f.gold ? 1 : 0]),
       events: { ...this.events },
       balance,
+      trophies,
       room: this.room,
     });
     this.broadcast({ t: 'join', ...this.look(p) }, ws);
@@ -521,6 +524,7 @@ export class TownRoom extends DurableObject {
     if (r.becameFriend) notes.push(memoryText(def, p.name, 'friend'));
     if (r.firstHurt) notes.push(memoryText(def, p.name, 'first_hurt'));
     for (const text of notes) this.ctx.waitUntil(this.memory.remember(def.name, text));
+    for (const tr of r.trophies ?? []) if (p.ws) this.send(p.ws, { t: 'trophy', ...tr });
     return r;
   }
 
