@@ -1,11 +1,16 @@
-// ArenaRoom: one Durable Object per arena (Ice Sumo). The server is the referee: it runs the physics at 20 Hz from
+// ArenaRoom: one Durable Object per arena match. The server is the referee: it runs the physics at 20 Hz from
 // everyone's stick and buttons, fills empty spots with townsfolk bots, and pays out at the end.
-// Round loop: lobby (players gather) -> countdown -> fight -> over (results) -> lobby again.
-// Protocol (JSON), client -> server: hello{token?,name,fur,acc} in{mx,mz,s,b} (s = shove pressed, b = brace held)
-// server -> client: welcome join leave phase st(state) ev over
+// Two games share the room loop (lobby -> countdown -> fight -> over -> lobby again):
+//   Ice Sumo (room "sumo-N", shared/sumo.js): last yeti on a melting floe wins.
+//   Snowball Showdown (room "snowball-N", shared/snowball.js): two teams, three hits freeze, first to 12 wins.
+// Protocol (JSON), client -> server: hello{token?,name,fur,acc}
+//   in{mx,mz,s,b} for sumo (s = shove pressed, b = brace held)
+//   in{mx,mz,ax,az,s,r} for snowball (a = aim direction, s = throw pressed, r = scoop held)
+// server -> client: welcome lobby roster phase st(state) ev over bal
 import { DurableObject } from 'cloudflare:workers';
 import { readToken } from './auth.js';
-import { SUMO, newWorld, makeYeti, step, botInput } from '../../shared/sumo.js';
+import * as Sumo from '../../shared/sumo.js';
+import * as Snow from '../../shared/snowball.js';
 import { allowedLook } from '../../shared/cosmetics.js';
 
 const HZ = 20;
@@ -20,30 +25,113 @@ const BOTS = [
   ['Juniper', 'e58bd3'],
   ['Sleet', '38bdf8'],
   ['Biscuit', 'f4c84a'],
+  ['Sir Flake', 'eef3fa'],
+  ['Coco', '5c6c88'],
 ];
-const PAY = [15, 8, 4]; // Flakes for 1st, 2nd, 3rd (signed-in players; daily cap applies)
 const r2 = (v) => Math.round(v * 100) / 100;
 const cleanName = (s) => String(s ?? '').replace(/[\u0000-\u001f\u007f<>]/g, '').trim().slice(0, 18);
+
+// each game: how to set a round up, read input, step, describe the state, and say who won
+const MODES = {
+  sumo: {
+    min: Sumo.SUMO.MIN_FIGHTERS,
+    max: Sumo.SUMO.MAX_PLAYERS,
+    pay: [15, 8, 4], // 1st, 2nd, 3rd
+    create(roster) {
+      const w = Sumo.newWorld();
+      roster.forEach((f, i) => w.yetis.push(Sumo.makeYeti(f.id, i, roster.length)));
+      return w;
+    },
+    idle: () => ({ mx: 0, mz: 0, shove: false, brace: false }),
+    read(inp, m) {
+      inp.mx = Math.max(-1, Math.min(1, Number(m.mx) || 0));
+      inp.mz = Math.max(-1, Math.min(1, Number(m.mz) || 0));
+      inp.brace = !!m.b;
+      if (m.s) inp.shove = true;
+    },
+    consume: (inp) => (inp.shove = false),
+    alive: (y) => !y.out,
+    step: (w, inputs) => Sumo.step(w, inputs, DT),
+    bot: (w, y) => Sumo.botInput(w, y),
+    state: (w) => ({ t2: r2(w.t), R: r2(w.R), y: w.yetis.map((q) => [q.id, r2(q.x), r2(q.z), r2(q.vx), r2(q.vz), r2(q.ry), (q.shoveT > 0 ? 1 : 0) | (q.brace ? 2 : 0) | (q.out ? 4 : 0) | (q.hitT > 0 ? 8 : 0)]) }),
+    done: (w) => w.yetis.filter((y) => !y.out).length <= 1,
+    // places: the last one standing first, then whoever fell last
+    places(w) {
+      const order = [...w.yetis].sort((a, b) => (a.out === b.out ? (b.outAt ?? 0) - (a.outAt ?? 0) : a.out ? 1 : -1));
+      const winner = w.yetis.find((y) => !y.out) ?? null;
+      return { winner: winner?.id ?? null, order: order.map((y, i) => ({ id: y.id, place: i + 1, win: !!winner && i === 0 })) };
+    },
+  },
+  snowball: {
+    min: Snow.SNOW.MIN_FIGHTERS,
+    max: Snow.SNOW.MAX_PLAYERS,
+    pay: [15], // everyone on the winning team; MVP gets a bonus
+    create(roster) {
+      const w = Snow.newWorld();
+      const slots = [0, 0];
+      roster.forEach((f, i) => {
+        const team = i % 2;
+        f.team = team;
+        w.yetis.push(Snow.makeYeti(f.id, team, slots[team]++));
+      });
+      return w;
+    },
+    idle: () => ({ mx: 0, mz: 0, ax: 0, az: 0, throw: false, scoop: false }),
+    read(inp, m) {
+      inp.mx = Math.max(-1, Math.min(1, Number(m.mx) || 0));
+      inp.mz = Math.max(-1, Math.min(1, Number(m.mz) || 0));
+      inp.ax = Math.max(-1, Math.min(1, Number(m.ax) || 0));
+      inp.az = Math.max(-1, Math.min(1, Number(m.az) || 0));
+      inp.scoop = !!m.r;
+      if (m.s) inp.throw = true;
+    },
+    consume: (inp) => (inp.throw = false),
+    alive: () => true,
+    step: (w, inputs) => Snow.step(w, inputs, DT),
+    bot: (w, y) => Snow.botInput(w, y),
+    state: (w) => ({
+      t2: r2(w.t),
+      score: w.score,
+      y: w.yetis.map((q) => [q.id, r2(q.x), r2(q.z), r2(q.vx), r2(q.vz), r2(q.ry), (q.frozen > 0 ? 1 : 0) | (q.hitT > 0 ? 2 : 0) | (q.scooping ? 4 : 0), q.hp, q.ammo, q.team]),
+      b: w.balls.map((b) => [b.id, r2(b.x), r2(b.y), r2(b.z)]),
+    }),
+    done: (w) => w.over,
+    places(w) {
+      const [b, o] = w.score;
+      const win = b === o ? null : b > o ? 0 : 1;
+      const order = [...w.yetis].sort((x, y) => (x.team === win ? -1 : 0) - (y.team === win ? -1 : 0) || (y.freezes ?? 0) - (x.freezes ?? 0));
+      return { winner: win, order: order.map((y) => ({ id: y.id, place: win === null ? 1 : y.team === win ? 1 : 2, win: y.team === win, team: y.team, freezes: y.freezes ?? 0 })) };
+    },
+  },
+};
 
 export class ArenaRoom extends DurableObject {
   constructor(ctx, env) {
     super(ctx, env);
     this.room = 'sumo-1';
+    this.mode = MODES.sumo;
     this.players = new Map(); // id -> { id, ws, name, fur, acc, guest, addr, input }
     this.nextId = 1;
     this.phase = 'idle';
     this.phaseEnds = 0;
     this.world = null;
-    this.fighters = new Map(); // id -> { id, name, fur, acc, bot, addr, guest }
+    this.fighters = new Map(); // id -> { id, name, fur, acc, bot, addr, guest, team? }
     this.timer = null;
     for (const ws of ctx.getWebSockets()) {
       const a = ws.deserializeAttachment();
       if (a?.id) {
-        this.players.set(a.id, { ...a, ws, input: { mx: 0, mz: 0, shove: false, brace: false } });
+        if (a.room) this.setRoom(a.room);
+        this.players.set(a.id, { ...a, ws, input: this.mode.idle() });
         this.nextId = Math.max(this.nextId, a.id + 1);
       }
     }
     if (this.players.size) this.toLobby();
+  }
+
+  setRoom(room) {
+    this.room = room;
+    this.modeName = room.startsWith('snowball') ? 'snowball' : 'sumo';
+    this.mode = MODES[this.modeName];
   }
 
   ledger() {
@@ -51,7 +139,7 @@ export class ArenaRoom extends DurableObject {
   }
 
   async fetch(req) {
-    this.room = req.headers.get('x-room') ?? this.room;
+    this.setRoom(req.headers.get('x-room') ?? this.room);
     const pair = new WebSocketPair();
     const [client, server] = Object.values(pair);
     this.ctx.acceptWebSocket(server);
@@ -97,19 +185,17 @@ export class ArenaRoom extends DurableObject {
   }
 
   startCountdown() {
-    // everyone here fights; bots fill up to the minimum
-    const humans = [...this.players.values()].slice(0, SUMO.MAX_PLAYERS);
+    // everyone here fights; townsfolk bots fill up to the minimum
+    const humans = [...this.players.values()].slice(0, this.mode.max);
     const roster = humans.map((p) => ({ id: p.id, name: p.name, fur: p.fur, acc: p.acc, bot: false, addr: p.addr, guest: p.guest }));
-    const need = Math.max(0, SUMO.MIN_FIGHTERS - roster.length);
+    const need = Math.max(0, this.mode.min - roster.length);
     const bots = [...BOTS].sort(() => Math.random() - 0.5).slice(0, need);
     bots.forEach(([name, fur], i) => roster.push({ id: 900 + i, name, fur, acc: [], bot: true }));
-    this.world = newWorld();
+    this.world = this.mode.create(roster);
     this.fighters.clear();
-    roster.forEach((f, i) => {
-      this.fighters.set(f.id, f);
-      this.world.yetis.push(makeYeti(f.id, i, roster.length));
-    });
-    this.broadcast({ t: 'roster', fighters: roster.map(({ id, name, fur, acc, bot }) => ({ id, name, fur, acc, bot })) });
+    for (const f of roster) this.fighters.set(f.id, f);
+    for (const p of this.players.values()) p.input = this.mode.idle();
+    this.broadcast({ t: 'roster', mode: this.modeName, fighters: roster.map(({ id, name, fur, acc, bot, team }) => ({ id, name, fur, acc, bot, team })) });
     this.setPhase('countdown', COUNT_S);
     this.sendState();
   }
@@ -123,57 +209,62 @@ export class ArenaRoom extends DurableObject {
       this.status();
       return;
     }
-    if (this.phase === 'lobby' && (now >= this.phaseEnds || this.players.size >= SUMO.MAX_PLAYERS)) return this.startCountdown();
+    if (this.phase === 'lobby' && (now >= this.phaseEnds || this.players.size >= this.mode.max)) return this.startCountdown();
     if (this.phase === 'countdown' && now >= this.phaseEnds) this.setPhase('fight', 0);
     if (this.phase === 'over' && now >= this.phaseEnds) return this.toLobby();
     if (this.phase !== 'fight') return;
     const inputs = new Map();
     for (const y of this.world.yetis) {
-      if (y.out) continue;
+      if (!this.mode.alive(y)) continue;
       const f = this.fighters.get(y.id);
-      if (f?.bot) inputs.set(y.id, botInput(this.world, y));
+      if (f?.bot) inputs.set(y.id, this.mode.bot(this.world, y));
       else {
         const p = this.players.get(y.id);
-        const inp = p?.input ?? { mx: 0, mz: 0, shove: false, brace: false };
-        inputs.set(y.id, { ...inp });
-        if (p) p.input.shove = false; // a shove is one press
+        inputs.set(y.id, { ...(p?.input ?? this.mode.idle()) });
+        if (p) this.mode.consume(p.input); // a shove or a throw is one press
       }
     }
-    const events = step(this.world, inputs, DT);
-    for (const e of events) if (e.k !== 'shove') this.broadcast({ t: 'ev', ...e });
+    const events = this.mode.step(this.world, inputs);
+    for (const e of events) {
+      if (e.k === 'freeze' && e.by) {
+        const by = this.world.yetis.find((y) => y.id === e.by);
+        if (by) by.freezes = (by.freezes ?? 0) + 1;
+      }
+      if (e.k !== 'shove') this.broadcast({ t: 'ev', ...e });
+    }
     this.sendState();
-    const alive = this.world.yetis.filter((y) => !y.out);
-    if (alive.length <= 1) this.finish(alive[0] ?? null);
+    if (this.mode.done(this.world)) this.finish();
   }
 
   sendState() {
-    const y = this.world.yetis.map((q) => [q.id, r2(q.x), r2(q.z), r2(q.vx), r2(q.vz), r2(q.ry), (q.shoveT > 0 ? 1 : 0) | (q.brace ? 2 : 0) | (q.out ? 4 : 0) | (q.hitT > 0 ? 8 : 0)]);
-    this.broadcast({ t: 'st', t2: r2(this.world.t), R: r2(this.world.R), y });
+    this.broadcast({ t: 'st', ...this.mode.state(this.world) });
   }
 
-  async finish(winner) {
+  async finish() {
     this.phase = 'over';
     this.phaseEnds = Date.now() + OVER_S * 1000;
-    // places: the winner first, then whoever fell last
-    const order = [...this.world.yetis].sort((a, b) => (a.out === b.out ? (b.outAt ?? 0) - (a.outAt ?? 0) : a.out ? 1 : -1));
+    const { winner, order } = this.mode.places(this.world);
+    const sumo = this.modeName === 'sumo';
+    const mvp = sumo ? null : order.reduce((a, o) => (o.freezes > (a?.freezes ?? 0) ? o : a), null);
     const places = [];
-    for (const [i, y] of order.entries()) {
-      const f = this.fighters.get(y.id);
+    for (const [i, o] of order.entries()) {
+      const f = this.fighters.get(o.id);
       let reward = 0;
-      if (f && !f.bot && !f.guest && f.addr && i < PAY.length && (winner || i > 0)) {
+      const due = sumo ? (winner !== null || i > 0 ? this.mode.pay[i] ?? 0 : 0) : o.win ? this.mode.pay[0] + (mvp?.id === o.id ? 5 : 0) : mvp?.id === o.id ? 5 : 0;
+      if (f && !f.bot && !f.guest && f.addr && due > 0) {
         try {
-          const r = await this.ledger().earn(f.addr, f.name, PAY[i], 'sumo');
+          const r = await this.ledger().earn(f.addr, f.name, due, this.modeName);
           reward = r.added;
-          if (i === 0 && winner) await this.ledger().addWin(f.addr, f.name, 'sumo');
+          if (o.win) await this.ledger().addWin(f.addr, f.name, this.modeName);
           const p = this.players.get(f.id);
           if (p) this.send(p.ws, { t: 'bal', n: r.flakes });
         } catch {
           reward = 0;
         }
       }
-      places.push([y.id, i + 1, reward]);
+      places.push([o.id, o.place, reward]);
     }
-    this.broadcast({ t: 'over', winner: winner?.id ?? null, places, in: OVER_S });
+    this.broadcast({ t: 'over', winner, places, in: OVER_S, score: this.world.score ?? null, mvp: mvp?.id ?? null });
     this.status();
   }
 
@@ -189,14 +280,7 @@ export class ArenaRoom extends DurableObject {
     const id = ws.deserializeAttachment()?.id;
     const p = id ? this.players.get(id) : null;
     if (!p) return;
-    if (m.t === 'in') {
-      const mx = Math.max(-1, Math.min(1, Number(m.mx) || 0));
-      const mz = Math.max(-1, Math.min(1, Number(m.mz) || 0));
-      p.input.mx = mx;
-      p.input.mz = mz;
-      p.input.brace = !!m.b;
-      if (m.s) p.input.shove = true;
-    }
+    if (m.t === 'in') this.mode.read(p.input, m);
   }
 
   async hello(ws, m) {
@@ -220,13 +304,13 @@ export class ArenaRoom extends DurableObject {
       fur: look.fur,
       acc: look.acc,
       ws,
-      input: { mx: 0, mz: 0, shove: false, brace: false },
+      input: this.mode.idle(),
     };
     this.players.set(id, p);
-    ws.serializeAttachment({ id, name: p.name, guest: p.guest, addr: p.addr, fur: p.fur, acc: p.acc });
+    ws.serializeAttachment({ id, name: p.name, guest: p.guest, addr: p.addr, fur: p.fur, acc: p.acc, room: this.room });
     if (this.phase === 'idle') this.toLobby();
-    const fighters = [...this.fighters.values()].map(({ id: fid, name, fur, acc, bot }) => ({ id: fid, name, fur, acc, bot }));
-    this.send(ws, { t: 'welcome', id, you: { name: p.name, guest: p.guest }, phase: this.phase, in: Math.max(0, (this.phaseEnds - Date.now()) / 1000), fighters, waiting: this.players.size });
+    const fighters = [...this.fighters.values()].map(({ id: fid, name, fur, acc, bot, team }) => ({ id: fid, name, fur, acc, bot, team }));
+    this.send(ws, { t: 'welcome', id, mode: this.modeName, you: { name: p.name, guest: p.guest }, phase: this.phase, in: Math.max(0, (this.phaseEnds - Date.now()) / 1000), fighters, waiting: this.players.size });
     this.broadcast({ t: 'lobby', waiting: this.players.size });
     this.status();
   }
@@ -243,7 +327,7 @@ export class ArenaRoom extends DurableObject {
     const id = ws.deserializeAttachment()?.id;
     if (!id || !this.players.has(id)) return;
     this.players.delete(id);
-    // someone who leaves mid-fight just stops pushing (and will probably fall in)
+    // someone who leaves mid-fight just stops (a bot-less body: easy points)
     this.broadcast({ t: 'lobby', waiting: this.players.size });
     this.status();
   }
