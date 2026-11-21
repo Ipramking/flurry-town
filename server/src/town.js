@@ -140,10 +140,20 @@ export class TownRoom extends DurableObject {
   }
 
   stepBot(b, dt, now) {
+    // in a conversation: stay put and face them (until they say bye, walk off, or 20 s pass)
+    if (b.talkUntil > now) {
+      const p = [...this.players.values()].find((q) => q.id === b.talkingTo);
+      if (!p || Math.hypot(p.x - b.x, p.z - b.z) > TALK_RANGE + 3) b.talkUntil = 0;
+      else {
+        b.ry = Math.atan2(p.x - b.x, p.z - b.z);
+        if (b.busyUntil <= now) b.a = 'idle';
+      }
+    }
     if (b.busyUntil > now) {
       b.a = b.busyAnim; // talking with someone (or reeling from a snowball)
       return;
     }
+    if (b.talkUntil > now) return;
     if (b.wait > 0) {
       b.wait -= dt;
       b.a = b.waitAnim;
@@ -334,7 +344,15 @@ export class TownRoom extends DurableObject {
     } else if (m.t === 'talk') {
       await this.talk(ws, p, String(m.npc));
     } else if (m.t === 'choose') {
+      const ent = this.npcEnt(String(m.npc));
+      if (String(m.c) === 'bye') {
+        if (ent?.bot && ent.talkingTo === p.id) ent.talkUntil = 0; // goodbye: off they go
+      } else this.hold(ent, p);
       await this.choose(ws, p, String(m.npc), String(m.c));
+    } else if (m.t === 'bye') {
+      // the dialogue closed: the yeti can wander again
+      const ent = this.npcEnt(String(m.npc));
+      if (ent?.bot && ent.talkingTo === p.id) ent.talkUntil = 0;
     } else if (m.t === 'take') {
       await this.take(ws, p, Number(m.id));
     } else if (m.t === 'throw') {
@@ -597,11 +615,19 @@ export class TownRoom extends DurableObject {
     return { t: 'quest', npc: q.giver, title: q.job.title, step, goal, done };
   }
 
+  // a yeti you're talking to stays with you while the dialogue is open
+  hold(ent, p) {
+    if (!ent?.bot) return;
+    ent.talkingTo = p.id;
+    ent.talkUntil = Date.now() + 20000;
+  }
+
   async talk(ws, p, key) {
     const def = NPC[key];
     const ent = this.npcEnt(key);
     if (!def || !ent) return;
     if (Math.hypot(ent.x - p.x, ent.z - p.z) > TALK_RANGE) return;
+    this.hold(ent, p);
     const now = Date.now();
     if (now - (p.lastTalk ?? 0) < 500) return;
     p.lastTalk = now;

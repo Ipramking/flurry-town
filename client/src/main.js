@@ -193,9 +193,10 @@ async function boot() {
   })();
   const lucky = new LuckyWheel(ui, {
     onSpin: () => net.send({ t: 'spin' }),
-    onClose: () => {
+    onClose: (npc) => {
       input.enabled = true;
       input.keys.clear();
+      if (npc && npc !== 'arena' && net.ready) net.send({ t: 'bye', npc });
     },
   });
   const wardrobe = new Wardrobe(ui, {
