@@ -7,6 +7,7 @@ import { SuiGrpcClient } from '@mysten/sui/grpc';
 import { Ed25519Keypair } from '@mysten/sui/keypairs/ed25519';
 import { decodeSuiPrivateKey } from '@mysten/sui/cryptography';
 import { Transaction } from '@mysten/sui/transactions';
+import { bcs } from '@mysten/sui/bcs';
 
 const MAX_OPS = 90; // commands per transaction (well under the limit, keeps gas predictable)
 
@@ -20,8 +21,11 @@ export function chainConfig(env) {
     shop: env.FLURRY_SHOP ?? null,
     gameCap: env.FLURRY_GAMECAP,
     boards: { dash: env.FLURRY_BOARD_DASH ?? null, race: env.FLURRY_BOARD_RACE ?? null, sumo: env.FLURRY_BOARD_SUMO ?? null },
+    wheel: env.FLURRY_WHEEL ?? null,
   };
 }
+
+const Spun = bcs.struct('Spun', { wheel: bcs.Address, player: bcs.Address, slot: bcs.u64(), flakes: bcs.u64(), sku: bcs.string(), roll: bcs.u64() });
 
 // merge a batch: credits add up per player, NPC standing adds up per (npc, player), posts keep each player's best
 export function mergeOps(ops) {
@@ -70,6 +74,27 @@ export class ChainWriter {
     return !!this.cfg;
   }
 
+  get canSpin() {
+    return !!this.cfg?.wheel;
+  }
+
+  // one spin of the Lucky Igloo wheel, drawn on-chain with Sui's Random (0x8). Sent right away, not batched:
+  // the player is watching the wheel. Returns what the Spun event says and the transaction digest.
+  async spin(addr) {
+    const { pkg, gameCap, wheel } = this.cfg;
+    const tx = new Transaction();
+    tx.setSender(this.address);
+    tx.moveCall({ target: `${pkg}::lucky::spin`, arguments: [tx.object(wheel), tx.object(gameCap), tx.object('0x8'), tx.pure.address(addr)] });
+    const res = await this.client.core.signAndExecuteTransaction({ transaction: tx, signer: this.signer, include: { effects: true, events: true } });
+    const t = res.Transaction ?? res.FailedTransaction ?? res;
+    if (!t.effects?.status?.success) throw new Error(`spin failed: ${JSON.stringify(t.effects?.status ?? 'no effects').slice(0, 200)}`);
+    await this.client.core.waitForTransaction({ digest: t.digest });
+    const ev = (t.events ?? []).find((e) => e.eventType?.endsWith('::lucky::Spun'));
+    if (!ev) throw new Error('spin: no Spun event');
+    const v = Spun.parse(Uint8Array.from(ev.bcs));
+    return { slot: Number(v.slot), flakes: Number(v.flakes), sku: v.sku, roll: Number(v.roll), digest: t.digest };
+  }
+
   // send one batch; returns { digest } or throws
   async send(ops) {
     const { pkg, town, gameCap, boards } = this.cfg;
@@ -97,6 +122,7 @@ export class ChainWriter {
     const res = await this.client.core.signAndExecuteTransaction({ transaction: tx, signer: this.signer, include: { effects: true } });
     const t = res.Transaction ?? res.FailedTransaction ?? res;
     if (!t.effects?.status?.success) throw new Error(`chain tx failed: ${JSON.stringify(t.effects?.status ?? 'no effects').slice(0, 300)}`);
+    await this.client.core.waitForTransaction({ digest: t.digest }); // the next transaction must see this one's object versions
     return { digest: t.digest, sent: n };
   }
 }

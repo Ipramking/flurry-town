@@ -5,6 +5,7 @@ import { maxDistance, flakesWithin, dailySeed } from '../../shared/dash-track.js
 import { CHECKPOINTS, FLAKES as RACE_FLAKES, IDEAL, PAR } from '../../shared/race-track.js';
 import { ChainWriter, mergeOps } from './chain.js';
 import { SKU } from '../../shared/cosmetics.js';
+import { SPIN_COST, SPINS_PER_DAY, PRIZES, TOTAL } from '../../shared/lucky.js';
 
 export const DAILY_CAP = 300; // Flakes a wallet can earn per UTC day (town + games)
 export const ROOM_CAP = 30;
@@ -99,6 +100,13 @@ export class Ledger extends DurableObject {
     // wardrobe: looks each wallet has bought (each is also minted as a Cosmetic object in that wallet)
     this.sql.exec('CREATE TABLE IF NOT EXISTS owned (addr TEXT NOT NULL, sku TEXT NOT NULL, at INTEGER NOT NULL, PRIMARY KEY (addr, sku))');
     this.chain = new ChainWriter(env);
+    this.chainLock = Promise.resolve(); // one transaction at a time: they share the server's gas coin and GameCap
+  }
+
+  withChain(fn) {
+    const run = this.chainLock.then(fn, fn);
+    this.chainLock = run.catch(() => {});
+    return run;
   }
 
   // ---- on-chain mirror: queue now, send in one batch shortly after
@@ -120,7 +128,7 @@ export class Ledger extends DurableObject {
     const ids = rows.map((r) => r.id);
     const marks = ids.map(() => '?').join(',');
     try {
-      const { digest, sent } = await this.chain.send(ops);
+      const { digest, sent } = await this.withChain(() => this.chain.send(ops));
       this.sql.exec(`DELETE FROM chain_queue WHERE id IN (${marks})`, ...ids);
       this.sql.exec('INSERT INTO chain_log (at, digest, ops) VALUES (?, ?, ?)', Date.now(), digest, sent);
       const left = this.sql.exec('SELECT COUNT(*) AS c FROM chain_queue').toArray()[0].c;
@@ -204,14 +212,15 @@ export class Ledger extends DurableObject {
       .map((r) => ({ name: r.name, score: r.score, data: JSON.parse(r.data) }));
   }
 
-  async earn(addr, name, amount, source = 'town') {
+  // uncapped: wheel prizes and refunds skip the daily earn cap and don't count as "collected today"
+  async earn(addr, name, amount, source = 'town', { uncapped = false } = {}) {
     const d = today();
     const row = this.sql.exec('SELECT flakes, day, today FROM balances WHERE addr = ?', addr).toArray()[0];
     let flakes = row?.flakes ?? 0;
     let t = row && row.day === d ? row.today : 0;
-    const add = Math.max(0, Math.min(amount, DAILY_CAP - t));
+    const add = uncapped ? Math.max(0, amount) : Math.max(0, Math.min(amount, DAILY_CAP - t));
     flakes += add;
-    t += add;
+    if (!uncapped) t += add;
     this.sql.exec(
       `INSERT INTO balances (addr, name, flakes, day, today) VALUES (?, ?, ?, ?, ?)
        ON CONFLICT(addr) DO UPDATE SET name = excluded.name, flakes = excluded.flakes, day = excluded.day, today = excluded.today`,
@@ -389,6 +398,46 @@ export class Ledger extends DurableObject {
     );
     const wins = this.sql.exec('SELECT score FROM bests WHERE game = ? AND addr = ?', game, addr).toArray()[0]?.score ?? 1;
     await this.queueChain({ kind: 'post', game, lower: false, addr, name, score: wins, replay: '' });
+  }
+
+  // Lucky Igloo: pay a spin, draw it on-chain (Sui Random), pay out Flakes or a cosmetic
+  async spinWheel(addr, name) {
+    const since = Date.parse(`${today()}T00:00:00Z`);
+    const used = this.sql.exec("SELECT COUNT(*) AS c FROM earn_log WHERE addr = ? AND source = 'lucky:spin' AND ts >= ?", addr, since).toArray()[0].c;
+    if (used >= SPINS_PER_DAY) return { ok: false, error: `That's ${SPINS_PER_DAY} spins today. The igloo opens again tomorrow!` };
+    const paid = await this.spend(addr, SPIN_COST, 'lucky:spin');
+    if (!paid.ok) return { ok: false, error: `A spin costs ${SPIN_COST} Flakes.` };
+    let draw;
+    if (this.chain.canSpin) {
+      try {
+        draw = await this.withChain(() => this.chain.spin(addr));
+      } catch {
+        await this.earn(addr, name, SPIN_COST, 'lucky:refund', { uncapped: true });
+        return { ok: false, error: 'The wheel is stuck. Your Flakes are back: try again in a moment.' };
+      }
+    } else {
+      // no chain configured (offline dev): a server-side draw, marked as such (no digest)
+      const roll = Math.floor(Math.random() * TOTAL);
+      let slot = 0;
+      for (let acc = 0; slot < PRIZES.length; slot++) {
+        acc += PRIZES[slot].weight;
+        if (roll < acc) break;
+      }
+      draw = { slot, flakes: PRIZES[slot].flakes, sku: PRIZES[slot].sku, roll, digest: null };
+    }
+    let won = draw.flakes;
+    let item = null;
+    if (draw.sku) {
+      const owns = this.sql.exec('SELECT 1 FROM owned WHERE addr = ? AND sku = ?', addr, draw.sku).toArray().length > 0;
+      if (!owns) {
+        this.sql.exec('INSERT INTO owned (addr, sku, at) VALUES (?, ?, ?)', addr, draw.sku, Date.now());
+        await this.queueChain({ kind: 'grant', addr, sku: draw.sku });
+        item = draw.sku;
+      } else won += SKU[draw.sku]?.price ?? 50; // already yours: its value in Flakes instead
+    }
+    let balance = paid.flakes;
+    if (won > 0) balance = (await this.earn(addr, name, won, 'lucky', { uncapped: true })).flakes;
+    return { ok: true, slot: draw.slot, flakes: won, item, roll: draw.roll, digest: draw.digest, balance, spinsLeft: SPINS_PER_DAY - used - 1, owned: await this.owned(addr) };
   }
 
   async owned(addr) {

@@ -297,6 +297,8 @@ export class TownRoom extends DurableObject {
       await this.fix(ws, p, String(m.npc));
     } else if (m.t === 'buy') {
       await this.buy(ws, p, String(m.sku));
+    } else if (m.t === 'spin') {
+      await this.spin(ws, p);
     }
   }
 
@@ -404,6 +406,27 @@ export class TownRoom extends DurableObject {
       this.send(ws, { t: 'bal', n: r.flakes });
     }
     this.send(ws, { t: 'shop', ...r, sku, owned: [...(p.owned ?? [])] });
+  }
+
+  // the Lucky Igloo: one spin per press, drawn on-chain (wallets only: the draw is a Sui transaction)
+  async spin(ws, p) {
+    if (p.guest) return this.send(ws, { t: 'spun', ok: false, error: 'Connect a Sui wallet to spin: every spin is drawn on Sui.' });
+    const now = Date.now();
+    if (p.spinning || now - (p.lastSpin ?? 0) < 1500) return;
+    p.spinning = true;
+    p.lastSpin = now;
+    let r;
+    try {
+      r = await this.ledger().spinWheel(p.addr, p.name);
+    } catch {
+      r = { ok: false, error: 'The wheel is busy. Try again in a moment.' };
+    }
+    p.spinning = false;
+    if (r.ok) {
+      p.owned = new Set(r.owned);
+      this.send(ws, { t: 'bal', n: r.balance });
+    }
+    this.send(ws, { t: 'spun', ...r, owned: undefined });
   }
 
   // ---------------------------------------------------------------- NPCs

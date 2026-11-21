@@ -15,6 +15,7 @@ import { Ed25519Keypair } from '@mysten/sui/keypairs/ed25519';
 import { decodeSuiPrivateKey } from '@mysten/sui/cryptography';
 import { Transaction } from '@mysten/sui/transactions';
 import { CATALOG } from '../../shared/cosmetics.js';
+import { PRIZES } from '../../shared/lucky.js';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const argv = process.argv.slice(2);
@@ -95,6 +96,13 @@ for (const [sku, kind, item, name, rarity, price] of SHOP) {
   });
 }
 await run(setup, 'shop');
+// the Lucky Igloo wheel: the same prize table the game shows, now readable by anyone on-chain
+const wheel = new Transaction();
+wheel.moveCall({
+  target: `${ids.package}::lucky::open`,
+  arguments: [wheel.object(ids.gameCap), wheel.pure.vector('u64', PRIZES.map((p) => p.flakes)), wheel.pure.vector('string', PRIZES.map((p) => p.sku)), wheel.pure.vector('u64', PRIZES.map((p) => p.weight))],
+});
+ids.wheel = (await run(wheel, 'lucky wheel')).created.find((o) => o.type.endsWith('::lucky::Wheel'))?.id ?? null;
 ids.shopItems = SHOP.map(([sku, , , name, , price]) => ({ sku, name, price }));
 
 // display (needs the system display registry, which newer networks have at 0xd)
@@ -130,6 +138,7 @@ const env = {
   FLURRY_BOARD_DASH: ids.boards.dash,
   FLURRY_BOARD_RACE: ids.boards.race,
   FLURRY_BOARD_SUMO: ids.boards.sumo,
+  FLURRY_WHEEL: ids.wheel,
 };
 const devVars = resolve(here, '../.dev.vars');
 const kept = readFileSync(devVars, 'utf8')

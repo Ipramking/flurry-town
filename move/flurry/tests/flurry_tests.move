@@ -218,3 +218,45 @@ fun trophies_land_with_the_winner() {
     };
     sc.end();
 }
+
+#[test]
+fun lucky_wheel_draws_from_public_odds() {
+    let mut sc = ts::begin(@0x0);
+    sui::random::create_for_testing(sc.ctx());
+    sc.next_tx(@0x0);
+    {
+        let mut r = sc.take_shared<sui::random::Random>();
+        r.update_randomness_state_for_testing(0, x"1F1F1F1F1F1F1F1F1F1F1F1F1F1F1F1F1F1F1F1F1F1F1F1F1F1F1F1F1F1F1F1F", sc.ctx());
+        ts::return_shared(r);
+    };
+    sc.next_tx(ADMIN);
+    town::init_for_testing(sc.ctx());
+    sc.next_tx(ADMIN);
+    {
+        let cap = sc.take_from_sender<GameCap>();
+        flurry::lucky::open(&cap, vector[0, 5, 100], vector[s(b""), s(b""), s(b"acc:halo")], vector[50, 40, 10], sc.ctx());
+        sc.return_to_sender(cap);
+    };
+    sc.next_tx(ADMIN);
+    {
+        let cap = sc.take_from_sender<GameCap>();
+        let mut w = sc.take_shared<flurry::lucky::Wheel>();
+        let r = sc.take_shared<sui::random::Random>();
+        assert!(w.total() == 100);
+        assert!(flurry::lucky::pick_for_testing(&w, 0) == 0 && flurry::lucky::pick_for_testing(&w, 49) == 0);
+        assert!(flurry::lucky::pick_for_testing(&w, 50) == 1 && flurry::lucky::pick_for_testing(&w, 89) == 1);
+        assert!(flurry::lucky::pick_for_testing(&w, 90) == 2 && flurry::lucky::pick_for_testing(&w, 99) == 2);
+        let mut i = 0;
+        while (i < 20) {
+            flurry::lucky::spin_for_testing(&mut w, &cap, &r, ALICE, sc.ctx());
+            i = i + 1;
+        };
+        assert!(w.spins() == 20);
+        let (f, _, wt) = w.prize(2);
+        assert!(f == 100 && wt == 10);
+        ts::return_shared(w);
+        ts::return_shared(r);
+        sc.return_to_sender(cap);
+    };
+    sc.end();
+}
