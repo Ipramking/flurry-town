@@ -12,6 +12,8 @@ export const uniforms = {
   uRim: { value: 0.35 },
   uRimColor: { value: new THREE.Color(0x9fdcff) },
   uLightDir: { value: new THREE.Vector3(-0.5, 0.7, 0.5).normalize() }, // key light, for ink line weight
+  uSparkle: { value: 0.9 }, // glints on snow materials
+  uTime: { value: 0 },
 };
 
 export function makeRamp({ t1, t2, shadow, mid, lit } = RAMP) {
@@ -30,9 +32,12 @@ export function makeRamp({ t1, t2, shadow, mid, lit } = RAMP) {
 
 const GRADIENT_CHUNK = /* glsl */ `
 varying vec3 vBindPos;
+varying vec3 vWPos;
 uniform float uBreakup;
 uniform float uRim;
 uniform vec3 uRimColor;
+uniform float uSparkle;
+uniform float uTime;
 #ifdef USE_GRADIENTMAP
 	uniform sampler2D gradientMap;
 #endif
@@ -66,24 +71,57 @@ const RIM_CHUNK = /* glsl */ `
 	}
 `;
 
+// tiny twinkling glints on snow: a few random cells light up as the view and time change
+const SPARKLE_CHUNK = /* glsl */ `
+	if ( uSparkle > 0.0 ) {
+		vec2 ftCell = floor( vWPos.xz * 24.0 + vWPos.y * 7.0 );
+		float ftH = fract( sin( dot( ftCell, vec2( 12.9898, 78.233 ) ) ) * 43758.5453 );
+		float ftTw = 0.5 + 0.5 * sin( uTime * 2.6 + ftH * 60.0 + dot( normalize( vViewPosition ), vec3( 5.0, 3.0, 4.0 ) ) );
+		outgoingLight += vec3( step( 0.9965, ftH ) * smoothstep( 0.7, 1.0, ftTw ) ) * uSparkle;
+	}
+	#include <opaque_fragment>
+`;
+
 function toonMaterial(src, ramp, isFur) {
-  const m = new THREE.MeshToonMaterial({ color: src.color.clone(), gradientMap: ramp, name: src.name });
+  const m = new THREE.MeshToonMaterial({
+    color: src.color.clone(),
+    gradientMap: ramp,
+    name: src.name,
+    map: src.map ?? null,
+    transparent: !!src.transparent,
+    opacity: src.opacity ?? 1,
+    side: src.side ?? THREE.FrontSide,
+    depthWrite: src.depthWrite ?? true,
+  });
   if (src.name.startsWith('Emit')) {
     m.emissive.copy(src.emissive);
     m.emissiveIntensity = src.emissiveIntensity ?? 1;
   }
   const breakup = isFur ? uniforms.uBreakup : { value: 0 };
   const rim = isFur ? uniforms.uRim : { value: 0 };
+  const sparkle = src.name === 'Snow' || src.name === 'SnowShade' ? uniforms.uSparkle : { value: 0 };
   m.onBeforeCompile = (sh) => {
     sh.uniforms.uBreakup = breakup;
     sh.uniforms.uRim = rim;
     sh.uniforms.uRimColor = uniforms.uRimColor;
+    sh.uniforms.uSparkle = sparkle;
+    sh.uniforms.uTime = uniforms.uTime;
     sh.vertexShader = sh.vertexShader
-      .replace('#include <common>', '#include <common>\nvarying vec3 vBindPos;')
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\n\tvBindPos = position;');
+      .replace('#include <common>', '#include <common>\nvarying vec3 vBindPos;\nvarying vec3 vWPos;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\n\tvBindPos = position;')
+      .replace(
+        '#include <project_vertex>',
+        `#include <project_vertex>
+	vec4 ftWorld = vec4( transformed, 1.0 );
+	#ifdef USE_INSTANCING
+		ftWorld = instanceMatrix * ftWorld;
+	#endif
+	vWPos = ( modelMatrix * ftWorld ).xyz;`,
+      );
     sh.fragmentShader = sh.fragmentShader
       .replace('#include <gradientmap_pars_fragment>', GRADIENT_CHUNK)
-      .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\n' + RIM_CHUNK);
+      .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\n' + RIM_CHUNK)
+      .replace('#include <opaque_fragment>', SPARKLE_CHUNK);
   };
   m.customProgramCacheKey = () => (isFur ? 'ft-toon-fur' : 'ft-toon');
   return m;
@@ -106,7 +144,13 @@ function hullMaterial(thickness) {
         `#include <skinning_vertex>
 	vec3 ftWN = normalize( mat3( modelMatrix ) * objectNormal );
 	float ftW = mix( 1.45, 0.65, smoothstep( -0.3, 0.7, dot( ftWN, uLightDir ) ) );
-	transformed += normalize( objectNormal ) * uThickness * ftW;`,
+	vec4 ftWP = modelMatrix * vec4( transformed, 1.0 );
+	#ifdef USE_INSTANCING
+		ftWP = modelMatrix * instanceMatrix * vec4( transformed, 1.0 );
+	#endif
+	// keep lines readable far away: grow with distance beyond 7 m (roughly constant on screen)
+	float ftS = clamp( distance( ftWP.xyz, cameraPosition ) / 7.0, 1.0, 5.0 );
+	transformed += normalize( objectNormal ) * uThickness * ftW * ftS;`,
       );
   };
   m.customProgramCacheKey = () => 'ft-hull';
@@ -138,6 +182,7 @@ export function applyToon(root, { outline = true, thicknessScale = 1 } = {}) {
   root.traverse((o) => o.isMesh && meshes.push(o));
   for (const mesh of meshes) {
     const src = mesh.material;
+    if (src?.isMeshToonMaterial || src?.isShaderMaterial || src?.isPointsMaterial || mesh.userData.keepMaterial) continue;
     mesh.material = toonMaterial(src, ramp, src.name === 'Fur');
     mesh.frustumCulled = false;
     if (!outline || /^(Ink|Emit)/.test(src.name)) continue;
@@ -145,9 +190,19 @@ export function applyToon(root, { outline = true, thicknessScale = 1 } = {}) {
     if (!(th > 0)) continue;
     const geo = hullGeometry(mesh.geometry);
     const mat = hullMaterial(th);
-    const hull = mesh.isSkinnedMesh ? new THREE.SkinnedMesh(geo, mat) : new THREE.Mesh(geo, mat);
-    if (mesh.isSkinnedMesh) hull.bind(mesh.skeleton, mesh.bindMatrix);
+    let hull;
+    if (mesh.isInstancedMesh) {
+      hull = new THREE.InstancedMesh(geo, mat, mesh.count);
+      hull.instanceMatrix = mesh.instanceMatrix; // shares the instances, so moving them moves the ink too
+    } else if (mesh.isSkinnedMesh) {
+      hull = new THREE.SkinnedMesh(geo, mat);
+      hull.bind(mesh.skeleton, mesh.bindMatrix);
+    } else {
+      hull = new THREE.Mesh(geo, mat);
+    }
     hull.frustumCulled = false;
+    hull.castShadow = false;
+    hull.receiveShadow = false;
     hull.name = `${mesh.name}_ink`;
     mesh.add(hull); // child with identity transform: same world matrix, and hides with its mesh
   }

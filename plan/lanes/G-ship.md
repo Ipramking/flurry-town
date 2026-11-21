@@ -1,7 +1,7 @@
 # Lane G: Ship
 
 ## G1 Repo (start of M1)
-- [ ] `git init` with a `.gitignore` covering node_modules, art/out/*.blend, client/shots, client/public/models, art/refs (brand art) and any keys/.env
+- [x] `git init` with a `.gitignore` covering node_modules, art/out/*.blend, client/shots, client/public/models, art/refs (brand art) and any keys/.env
 - [ ] GitHub repo on the owner's account: private while building, public before submitting. Every push needs the owner's OK
 
 ## G2 Deploy (M7, staging from M2)

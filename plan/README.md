@@ -40,7 +40,7 @@ Lanes are separable so several AIs or people can work at once. Read the contract
 | # | Milestone | Dates (2026) | Done means |
 |---|---|---|---|
 | M0 | Art pipeline + hero yeti | Nov 20–21 | **done**: yeti v3, toon viewer, screenshot tool |
-| M1 | Core feels right | Nov 22–28 | You walk your yeti around a greybox town in Chrome on PC and phone, with day/night, ≥30 fps on the owner's laptop, after a wallet sign-in |
+| M1 | Core feels right | Nov 22–28 | You walk your yeti around the town in Chrome on PC, with day/night, shadows and glow, ≥30 fps on the owner's laptop, after a wallet sign-in or as a guest |
 | M2 | Town alive | Nov 29–Dec 5 | Other players and bots visible, emotes, chat bubbles, collectible currency saved on the server, leaderboard board, gates with prompts |
 | M3 | Game 1: Avalanche Dash | Dec 6–12 | Gate → run → score → reward → leaderboard → back to town, with a ghost of your best run |
 | M4 | Game 2: Snow Race | Dec 13–18 | Snowboard time trial vs ghosts, rewards, leaderboard |
@@ -109,16 +109,17 @@ The server checks the time window and the maximum plausible score rate, and appl
 an `AdminCap` holder to weekly winners. It goes on testnet first. Mainnet is decided in M5.
 
 ## Defaults and decisions
-- **Client:** Vite 8 + three 0.187, Chrome, PC-first. Phone must work with touch controls and the Low tier.
+- **Client:** Vite 8 + three 0.187, Chrome on PC **only**. The owner dropped the mobile version on 2026-11-21, so there are
+  no touch controls, no phone layouts and no phone-driven quality cuts.
 - **Server:** Cloudflare Workers + Durable Objects. One Durable Object per town room (WebSockets with hibernation)
   plus SQLite storage for the ledger and leaderboards. Free tier, no sleeping, no budget needed.
 - **Wallets:** Sui Wallet Standard via dapp-kit, so Slush and other Sui wallets work through one button.
 - **Art:** characters and accessories in Blender (owner's rule). Environment and town in code, which the owner allowed.
 - **Performance:** ≥30 fps at 1280×720 on the owner's laptop (Intel UHD 620, 8 GB). Under 300 draw calls and
   under 300k triangles on screen. Distant yetis use `yeti_lod1.glb`.
-- **Quality tiers:**
-  - High: full model, outlines, snow particles.
-  - Low: LOD model, outlines on the player only, pixel ratio 1.
+- **Graphics (PC, upgraded after mobile was dropped):** real-time cel shadows, bloom on glowing things, night aurora,
+  glinting snow, chimney smoke, dense forest, full-detail yetis up close. **Auto quality:** if a PC holds under 40 fps,
+  bloom turns off first, then shadow resolution drops. No manual "low" mode is needed.
 
 ## Changes from earlier ideas
 - The first proposal built Snow Race first. The owner's brief puts the endless runner first, and it needs no netcode, so **Avalanche Dash is game 1**.

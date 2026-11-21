@@ -3,36 +3,42 @@
 This lane lives in `client/`. Read the Look and Day/night contracts in `../README.md` first.
 The viewer (`viewer.html`) stays as an art tool. The game gets its own entry.
 
+**PC only** (owner, 2026-11-21): no touch controls, no phone layouts, no phone-driven quality cuts.
+
 ## B1 App shell (M1)
-- [ ] `index.html` + `src/main.js` game entry
-- [ ] loading screen with progress, model cache
-- [ ] quality tier auto-detect (High / Low) with an override in settings
-- [ ] resize handling, pixel ratio cap, pause when the tab is hidden
+- [x] `index.html` + `src/main.js` game entry
+- [x] loading screen (simple; progress bar later)
+- [x] auto quality: shadow maps drop to 1024 only if a PC stays under 40 fps (bloom is opt-in, see B2)
+- [x] resize handling, pixel ratio cap
 
 ## B2 Rendering (M1)
-- [ ] move the toon setup into `src/render/`, shared by the viewer and the game
-- [ ] outline width scales with camera distance (no hairlines far away)
-- [ ] sky gradient dome + fog with day/night colours
-- [ ] snowfall particles (fewer on the Low tier)
+- [x] toon pipeline shared by the viewer and the game (`src/toon.js`)
+- [x] outline width scales with camera distance (no hairlines far away)
+- [x] sky gradient dome + fog with day/night colours, stars, sun and moon
+- [x] snowfall particles
+- [x] real-time cel shadows following the player (cheap: still 60 fps)
+- [x] glow halos on lamps, windows, portals, ornaments (one draw call). Full-screen bloom halved fps on the laptop, so it's opt-in via `?bloom=1`
+- [x] night aurora, glinting snow, chimney smoke, snow drifts
 
 ## B3 Player (M1)
-- [ ] third-person camera: mouse/drag orbit, stays out of walls
-- [ ] keys: WASD/arrows move, Shift run, Space jump, 1–6 emotes
-- [ ] touch: left virtual stick, right-side drag for the camera, jump and emote buttons
-- [ ] animation state machine with crossfades (idle/walk/run/jump + emotes)
-- [ ] simple collision against town shapes (circles and boxes)
+- [x] third-person camera: mouse drag orbit, wheel zoom
+- [x] camera avoids walls, lamp posts and tree crowns
+- [x] keys: WASD/arrows move, Shift run, Space jump, 1–6 emotes
+- [x] animation state machine with crossfades (idle/walk/run/jump + emotes)
+- [x] simple collision against town shapes (circles and boxes)
 
 ## B4 Town, built in code (M1 greybox, M2 real)
-- [ ] greybox layout: plaza, paths, four gate spots, board spot, cabin, edges
-- [ ] snow ground, mountain backdrop, instanced pine forest
-- [ ] gates: Avalanche Dash, Snow Race, Snowball Showdown, Mystery (random)
-- [ ] leaderboard board (canvas texture), wardrobe stall, Coding HQ cabin with a sit-and-type spot
-- [ ] lamps and windows using `Emit*` materials for night
-- [ ] collectible flake spawn points
+- [x] layout: plaza with a festive pine, paths, four gates, eight cabins, edges marked by snowbanks
+- [x] snow ground, mountain backdrop, instanced pine forest (~300 trees), rocks, snowmen, benches
+- [x] gates: Avalanche Dash, Snow Race, Snowball Showdown, Mystery (glowing portals, name boards, "opening soon" prompt)
+- [x] leaderboard board (placeholder rows), wardrobe stall, Coding HQ cabin
+- [ ] sit-and-type spot in the Coding HQ (needs an interior)
+- [x] lamps and windows using `Emit*` materials for night
+- [ ] collectible flake spawn points (M2, with the server ledger)
 
 ## B5 Day/night (M1)
-- [ ] phase from UTC per the contract, driving sun/moon, sky, ambient, key and rim
-- [ ] night: lamps on, stars; aurora is a stretch
+- [x] phase from UTC per the contract, driving sun/moon, sky, ambient, key and rim
+- [x] night: lamps on, stars, moon, aurora
 
 ## B6 Audio (M3+)
 - [ ] wind ambience (day/night), footsteps on snow, UI clicks, collect chime
@@ -41,4 +47,4 @@ The viewer (`viewer.html`) stays as an art tool. The game gets its own entry.
 ## B7 Performance (every milestone)
 - [ ] debug overlay: fps, draw calls, triangles (toggle key)
 - [ ] LOD swap for other players, culling for town props
-- [ ] test on the owner's laptop and one phone at every milestone
+- [ ] test on the owner's laptop at every milestone (`node tools/play.mjs --fps`)

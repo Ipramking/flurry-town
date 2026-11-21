@@ -1,11 +1,12 @@
 # Lane F: UI/UX
 
 This lane lives in `client/src/ui/`. Brand look: Gluten font (as on lofitheyeti.com), Lofi blues, ink outlines.
-Everything must work on PC and phone.
+PC only (owner, 2026-11-21).
 
 ## F1 Title and wallet gate (M1)
-- [ ] title screen with the yeti rendered by the viewer tech, Connect Wallet button, sign-in states, errors
-- [ ] guest mode (owner said yes): walk the town and play one run per session, nothing saved, gentle "connect to keep your Flakes" nudge
+- [x] title screen over the live town (pick fur colour and accessory, live preview), Connect Wallet, sign-in states, errors, "no wallet found" help
+- [x] guest mode: walk the town, nothing saved, "connect to keep your Flakes" note
+- [ ] guest one-run limit (needs the games, M3)
 
 ## F2 HUD (M2)
 - [ ] Flakes counter, day/night clock, gate prompts, emote wheel, chat box
@@ -17,7 +18,7 @@ Everything must work on PC and phone.
 - [ ] in-world board, full overlay, tabs per game, your own rank
 
 ## F5 Settings and help
-- [ ] quality, volume, controls help, mobile layout check
+- [ ] quality, volume, controls help
 
 ## F6 Results screens (M3)
 - [ ] score, best, reward, rank, retry / back to town

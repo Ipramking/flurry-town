@@ -1,0 +1,73 @@
+/* Flurry Town UI: Lofi blues, ink-outlined "sticker" controls that match the cel-shaded game. */
+:root {
+  --ink: #0b1226;
+  --navy: #0b1530;
+  --navy-2: #16244a;
+  --blue: #2f6bd1;
+  --ice: #7cd8ff;
+  --snow: #eef3fa;
+  --warm: #ffd27a;
+  --glass: rgba(11, 21, 48, 0.78);
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; overflow: hidden; background: var(--navy); color: var(--snow); font-family: Nunito, system-ui, sans-serif; -webkit-tap-highlight-color: transparent; }
+#game, #game canvas { position: fixed; inset: 0; display: block; touch-action: none; }
+#ui { position: fixed; inset: 0; pointer-events: none; }
+#ui button, #ui a, .title-card { pointer-events: auto; }
+button { font: inherit; cursor: pointer; }
+
+/* sticker buttons */
+.btn { border: 3px solid var(--ink); border-radius: 999px; padding: 12px 22px; font-weight: 900; font-size: 16px; box-shadow: 0 4px 0 var(--ink); transition: transform 0.08s, box-shadow 0.08s; }
+.btn:active { transform: translateY(3px); box-shadow: 0 1px 0 var(--ink); }
+.btn.primary { background: var(--blue); color: #fff; }
+.btn.ghost { background: var(--snow); color: var(--ink); }
+.btn:focus-visible, .sw:focus-visible, .chip:focus-visible, .wallet:focus-visible { outline: 3px solid var(--ice); outline-offset: 2px; }
+
+/* title */
+.title { position: fixed; inset: 0; display: flex; align-items: center; padding: 4vh 5vw; transition: opacity 0.4s; }
+.title.gone { opacity: 0; }
+.title-card { width: min(440px, 100%); background: var(--glass); backdrop-filter: blur(6px); border: 3px solid var(--ink); border-radius: 26px; padding: 26px 26px 20px; box-shadow: 0 8px 0 var(--ink); }
+.logo { font-family: Gluten, Nunito, sans-serif; font-weight: 800; font-size: 58px; line-height: 0.95; margin: 0 0 8px; color: #fff; letter-spacing: 0.5px; text-shadow: 3px 3px 0 var(--ink), -2px -2px 0 var(--ink), 2px -2px 0 var(--ink), -2px 2px 0 var(--ink); }
+.logo span { color: var(--ice); }
+.tag { margin: 0 0 18px; font-size: 16px; line-height: 1.4; color: #cfdcf3; }
+.pick-label { font-weight: 900; font-size: 13px; letter-spacing: 1px; text-transform: uppercase; color: var(--ice); margin-bottom: 8px; }
+.swatches { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; }
+.sw { width: 34px; height: 34px; border-radius: 50%; border: 3px solid var(--ink); background: var(--c); box-shadow: 0 3px 0 var(--ink); }
+.sw.on { outline: 3px solid #fff; outline-offset: 2px; }
+.accs { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 18px; }
+.chip { border: 2px solid var(--ink); background: var(--navy-2); color: var(--snow); border-radius: 999px; padding: 6px 12px; font-weight: 800; font-size: 13px; }
+.chip.on { background: var(--ice); color: var(--ink); }
+.actions { display: flex; flex-wrap: wrap; gap: 10px; }
+.wallets { display: none; flex-direction: column; gap: 8px; margin-top: 12px; }
+.wallets.open { display: flex; }
+.wallet { display: flex; align-items: center; gap: 10px; border: 2px solid var(--ink); background: var(--snow); color: var(--ink); border-radius: 14px; padding: 10px 12px; font-weight: 900; }
+.wallet img { border-radius: 6px; }
+.status { min-height: 1.3em; margin: 12px 0 0; font-size: 14px; color: var(--warm); }
+.status a { color: var(--ice); }
+.note { margin: 10px 0 0; font-size: 12.5px; line-height: 1.45; color: #9fb0d0; }
+
+.loading { position: fixed; inset: 0; display: grid; place-items: center; font-family: Gluten, Nunito, sans-serif; font-size: 28px; color: var(--ice); background: radial-gradient(circle at 50% 40%, var(--navy-2), var(--navy)); transition: opacity 0.5s; }
+.loading.gone { opacity: 0; }
+
+/* hud */
+.hud { position: fixed; inset: 0; }
+.hud-top { position: absolute; top: max(12px, env(safe-area-inset-top)); left: 12px; right: 12px; display: flex; justify-content: space-between; gap: 8px; }
+.hud-right { display: flex; gap: 8px; }
+.pill { display: flex; align-items: center; gap: 7px; background: var(--glass); border: 3px solid var(--ink); border-radius: 999px; padding: 6px 12px; box-shadow: 0 3px 0 var(--ink); font-size: 14px; }
+.pill .clock { color: #9fb0d0; font-variant-numeric: tabular-nums; }
+.avatar { width: 14px; height: 14px; border-radius: 50%; background: var(--ice); border: 2px solid var(--ink); }
+.badge { font-size: 11px; font-weight: 900; letter-spacing: 0.8px; background: var(--blue); color: #fff; border-radius: 999px; padding: 2px 7px; }
+.badge.guest { background: var(--warm); color: var(--ink); }
+.hint { position: absolute; left: 50%; bottom: max(18px, env(safe-area-inset-bottom)); transform: translateX(-50%); background: var(--glass); border: 3px solid var(--ink); border-radius: 999px; padding: 8px 16px; font-size: 13.5px; font-weight: 800; white-space: nowrap; transition: opacity 1s; }
+.hint.fade { opacity: 0; }
+.prompt { position: absolute; left: 50%; bottom: 22%; transform: translate(-50%, 10px); opacity: 0; transition: opacity 0.2s, transform 0.2s; background: var(--snow); color: var(--ink); border: 3px solid var(--ink); border-radius: 16px; padding: 10px 18px; font-family: Gluten, Nunito, sans-serif; font-size: 22px; box-shadow: 0 4px 0 var(--ink); }
+.prompt.on { opacity: 1; transform: translate(-50%, 0); }
+.stats { position: absolute; left: 12px; bottom: 12px; font: 700 12px/1.3 ui-monospace, monospace; color: #cfe; text-shadow: 0 1px 2px #000; }
+.fatal { position: fixed; inset: auto 16px 16px; background: #fff; color: var(--ink); border: 3px solid var(--ink); border-radius: 14px; padding: 12px; pointer-events: auto; }
+
+/* PC only (owner 2026-11-21): small desktop windows just get a tighter card */
+@media (max-height: 640px) {
+  .title-card { padding: 18px 20px 14px; }
+  .logo { font-size: 46px; }
+  .note { display: none; }
+}

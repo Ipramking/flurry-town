@@ -1,0 +1,118 @@
+// Third-person follow camera: drag (mouse or the right side of a touch screen) to orbit, wheel to zoom.
+// Also has a slow "showcase" orbit for the title screen.
+import * as THREE from 'three';
+
+export class FollowCam {
+  constructor(camera, dom) {
+    this.cam = camera;
+    this.yaw = 0; // 0 = camera behind the player, looking north (-Z)
+    this.pitch = 0.24;
+    this.dist = 7.5;
+    this.focus = new THREE.Vector3();
+    this.mode = 'showcase';
+    this.drag = null;
+    dom.addEventListener('pointerdown', (e) => {
+      if (this.mode !== 'follow') return;
+      this.drag = { id: e.pointerId, x: e.clientX, y: e.clientY };
+      dom.setPointerCapture(e.pointerId);
+    });
+    dom.addEventListener('pointermove', (e) => {
+      if (!this.drag || e.pointerId !== this.drag.id) return;
+      this.yaw -= (e.clientX - this.drag.x) * 0.006;
+      this.pitch = Math.min(1.15, Math.max(0.06, this.pitch + (e.clientY - this.drag.y) * 0.004));
+      this.drag.x = e.clientX;
+      this.drag.y = e.clientY;
+    });
+    const end = () => (this.drag = null);
+    dom.addEventListener('pointerup', end);
+    dom.addEventListener('pointercancel', end);
+    dom.addEventListener(
+      'wheel',
+      (e) => {
+        if (this.mode !== 'follow') return;
+        e.preventDefault();
+        this.dist = Math.min(13, Math.max(3.5, this.dist * (1 + Math.sign(e.deltaY) * 0.1)));
+      },
+      { passive: false },
+    );
+  }
+
+  follow(target) {
+    this.mode = 'follow';
+    this.focus.copy(target);
+  }
+
+  // pull the camera in front of anything standing between it and the player (2D test against town colliders)
+  unblock(desired, colliders) {
+    const fx = this.focus.x;
+    const fz = this.focus.z;
+    const dx = desired.x - fx;
+    const dz = desired.z - fz;
+    const a = dx * dx + dz * dz;
+    if (a < 1e-6) return;
+    let tMin = 1;
+    for (const c of colliders) {
+      if (c.type === 'c') {
+        const tall = c.r < 0.5 ? 3.3 : 6.0; // lamps vs trees/pillars
+        if (desired.y > tall + 0.5) continue;
+        const r = c.r < 0.5 ? c.r + 0.35 : c.r * 2.1 + 0.3; // tree crowns are much wider than their trunks
+        const ox = fx - c.x;
+        const oz = fz - c.z;
+        const b = 2 * (ox * dx + oz * dz);
+        const cc = ox * ox + oz * oz - r * r;
+        const disc = b * b - 4 * a * cc;
+        if (disc < 0) continue;
+        const t = (-b - Math.sqrt(disc)) / (2 * a);
+        if (t > 0.05 && t < tMin) tMin = t;
+      } else {
+        if (desired.y > 6.5) continue; // above the roofs
+        const cr = Math.cos(c.ry);
+        const sr = Math.sin(c.ry);
+        const ox = (fx - c.x) * cr - (fz - c.z) * sr;
+        const oz = (fx - c.x) * sr + (fz - c.z) * cr;
+        const lx = dx * cr - dz * sr;
+        const lz = dx * sr + dz * cr;
+        let t0 = -Infinity;
+        let t1 = Infinity;
+        for (const [o, d, h] of [[ox, lx, c.hw + 0.3], [oz, lz, c.hd + 0.3]]) {
+          if (Math.abs(d) < 1e-6) {
+            if (Math.abs(o) > h) t0 = Infinity;
+            continue;
+          }
+          const ta = (-h - o) / d;
+          const tb = (h - o) / d;
+          t0 = Math.max(t0, Math.min(ta, tb));
+          t1 = Math.min(t1, Math.max(ta, tb));
+        }
+        if (t0 <= t1 && t0 > 0.05 && t0 < tMin) tMin = t0;
+      }
+    }
+    if (tMin < 1) {
+      const k = Math.max(0.2, tMin - 0.05);
+      desired.x = fx + dx * k;
+      desired.z = fz + dz * k;
+    }
+  }
+
+  update(dt, target, time, colliders = null) {
+    if (this.mode === 'showcase') {
+      // gentle sway in front of the title yeti, with the festive tree behind it
+      const s = this.showcase ?? new THREE.Vector3();
+      const a = 0.45 * Math.sin(time * 0.16);
+      this.cam.position.set(s.x + Math.sin(a) * 6.4, s.y + 2.1, s.z + Math.cos(a) * 6.4);
+      this.cam.lookAt(s.x, s.y + 1.25, s.z);
+      return;
+    }
+    const k = 1 - Math.exp(-dt * 10);
+    this.focus.lerp(target, k);
+    const cp = Math.cos(this.pitch);
+    const desired = new THREE.Vector3(
+      this.focus.x + Math.sin(this.yaw) * cp * this.dist,
+      this.focus.y + 1.4 + Math.sin(this.pitch) * this.dist,
+      this.focus.z + Math.cos(this.yaw) * cp * this.dist,
+    );
+    if (colliders) this.unblock(desired, colliders);
+    this.cam.position.lerp(desired, 1 - Math.exp(-dt * 14));
+    this.cam.lookAt(this.focus.x, this.focus.y + 1.35, this.focus.z);
+  }
+}

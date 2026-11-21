@@ -14,11 +14,11 @@ Tick parts in the lane files. This page tracks gates.
 
 ## M1: Core feels right (Nov 22–28)
 - [x] Start: plan agreed by owner (2026-11-21, "go")
-- [ ] Start: git repo created (G1)
-- [ ] B1 app shell · B2 shared toon module · B3 controller + camera (keys, mouse, touch) · B4 greybox town · B5 day/night
-- [ ] E1 wallet connect · E2 sign-in (server stub OK) · F1 title / wallet gate
-- [ ] Done: sign in, then walk the yeti round the greybox town on PC **and** phone, watch day turn to night
-- [ ] Audit: ≥30 fps on the owner's laptop, no console errors, controls feel right (owner tries it)
+- [x] Start: git repo created (G1, local only)
+- [x] B1 app shell · B2 toon + shadows + glow halos (bloom opt-in) + aurora · B3 controller + camera · B4 town · B5 day/night
+- [x] E1 wallet connect · E2 sign-in (client side; the server verifies from M2) · F1 title / wallet gate + guest
+- [ ] Done: sign in (or play as guest), then walk the yeti round the town on PC and watch day turn to night. Guest path verified headless. **Real wallet sign-in needs the owner's browser (Slush on testnet)**
+- [ ] Audit: ≥30 fps on the owner's laptop. **Measured 56–60 fps** in headless Edge on the UHD 620, no console errors. Still needs the owner to try the controls
 
 ## M2: Town alive (Nov 29–Dec 5)
 - [ ] Start: M1 audit passed

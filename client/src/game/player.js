@@ -1,0 +1,145 @@
+// The local player's yeti: camera-relative movement, run, jump, emotes, collisions, animation blending.
+import * as THREE from 'three';
+import { EMOTE_KEYS } from './input.js';
+import { WALK_RADIUS } from './world.js';
+
+const WALK = 2.1;
+const RUN = 4.6;
+const RADIUS = 0.45;
+const GRAVITY = 13;
+const JUMP_V = 4.8;
+const ONE_SHOTS = new Set(['jump', 'throw']);
+
+function lerpAngle(a, b, t) {
+  let d = ((b - a + Math.PI) % (Math.PI * 2)) - Math.PI;
+  if (d < -Math.PI) d += Math.PI * 2;
+  return a + d * t;
+}
+
+export function collide(p, colliders, radius = RADIUS) {
+  for (const c of colliders) {
+    if (c.type === 'c') {
+      const dx = p.x - c.x;
+      const dz = p.z - c.z;
+      const min = c.r + radius;
+      const d2 = dx * dx + dz * dz;
+      if (d2 < min * min && d2 > 1e-10) {
+        const d = Math.sqrt(d2);
+        p.x = c.x + (dx / d) * min;
+        p.z = c.z + (dz / d) * min;
+      }
+    } else {
+      const cr = Math.cos(c.ry);
+      const sr = Math.sin(c.ry);
+      const dx = p.x - c.x;
+      const dz = p.z - c.z;
+      let lx = dx * cr - dz * sr;
+      let lz = dx * sr + dz * cr;
+      if (Math.abs(lx) > c.hw + radius || Math.abs(lz) > c.hd + radius) continue;
+      const qx = Math.max(-c.hw, Math.min(c.hw, lx));
+      const qz = Math.max(-c.hd, Math.min(c.hd, lz));
+      const ex = lx - qx;
+      const ez = lz - qz;
+      const d = Math.hypot(ex, ez);
+      if (d >= radius) continue;
+      if (d > 1e-5) {
+        lx = qx + (ex / d) * radius;
+        lz = qz + (ez / d) * radius;
+      } else if (c.hw - Math.abs(lx) < c.hd - Math.abs(lz)) {
+        lx = Math.sign(lx || 1) * (c.hw + radius);
+      } else {
+        lz = Math.sign(lz || 1) * (c.hd + radius);
+      }
+      p.x = c.x + lx * cr + lz * sr;
+      p.z = c.z - lx * sr + lz * cr;
+    }
+  }
+}
+
+export class Player {
+  constructor(yeti) {
+    this.yeti = yeti;
+    this.root = yeti.root;
+    this.vel = new THREE.Vector3();
+    this.vy = 0;
+    this.onGround = true;
+    this.emote = null;
+    this.active = null;
+    this.activeName = null;
+    this.to('idle', { fade: 0 });
+  }
+
+  to(name, { fade = 0.2, once = false, timeScale = 1 } = {}) {
+    const a = this.yeti.actions[name];
+    if (!a) return;
+    a.timeScale = timeScale;
+    if (this.active === a) return;
+    a.reset();
+    a.setLoop(once ? THREE.LoopOnce : THREE.LoopRepeat, Infinity);
+    a.clampWhenFinished = once;
+    a.setEffectiveWeight(1);
+    a.play();
+    if (this.active && fade > 0) this.active.crossFadeTo(a, fade, false);
+    else if (this.active) this.active.stop();
+    this.active = a;
+    this.activeName = name;
+  }
+
+  update(dt, input, camYaw, colliders) {
+    const { x, y } = input.axis();
+    const mag = Math.min(1, Math.hypot(x, y));
+    for (const [code, clip] of EMOTE_KEYS) {
+      if (input.consume(code)) {
+        this.emote = clip;
+        if (ONE_SHOTS.has(clip)) this.yeti.actions[clip]?.reset();
+      }
+    }
+    if (input.consume('Space') && this.onGround) {
+      this.vy = JUMP_V;
+      this.onGround = false;
+      this.emote = null;
+      this.to('jump', { once: true, fade: 0.08, timeScale: 1.25 });
+    }
+
+    const speed = mag > 0.08 ? (input.running() ? RUN : WALK) * mag : 0;
+    const dir = new THREE.Vector3(Math.cos(camYaw), 0, -Math.sin(camYaw)).multiplyScalar(x);
+    dir.addScaledVector(new THREE.Vector3(-Math.sin(camYaw), 0, -Math.cos(camYaw)), y);
+    if (dir.lengthSq() > 1e-6) dir.normalize();
+    this.vel.lerp(dir.multiplyScalar(speed), 1 - Math.exp(-dt * (speed > 0 ? 9 : 12)));
+
+    const p = this.root.position;
+    p.x += this.vel.x * dt;
+    p.z += this.vel.z * dt;
+    collide(p, colliders);
+    const r = Math.hypot(p.x, p.z);
+    if (r > WALK_RADIUS) {
+      p.x *= WALK_RADIUS / r;
+      p.z *= WALK_RADIUS / r;
+    }
+    if (!this.onGround) {
+      this.vy -= GRAVITY * dt;
+      p.y += this.vy * dt;
+      if (p.y <= 0) {
+        p.y = 0;
+        this.vy = 0;
+        this.onGround = true;
+      }
+    }
+
+    const hv = Math.hypot(this.vel.x, this.vel.z);
+    if (hv > 0.25) this.root.rotation.y = lerpAngle(this.root.rotation.y, Math.atan2(this.vel.x, this.vel.z), 1 - Math.exp(-dt * 12));
+
+    if (this.onGround) {
+      if (hv > 0.2) {
+        this.emote = null;
+        if (hv > 3.3) this.to('run', { timeScale: hv / 3.4 });
+        else this.to('walk', { timeScale: Math.max(0.6, hv / 1.5) });
+      } else if (this.emote) {
+        const once = ONE_SHOTS.has(this.emote);
+        this.to(this.emote, { once });
+        if (once && this.active && !this.active.isRunning()) this.emote = null;
+      } else this.to('idle');
+    }
+    this.yeti.mixer.update(dt);
+  }
+}

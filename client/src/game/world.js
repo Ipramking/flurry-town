@@ -1,0 +1,374 @@
+// The starter town, built in code (owner allowed code-built environments; characters stay in Blender).
+// Static scenery is merged per material (few draw calls) and inked by the toon pipeline.
+import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { mat } from './palette.js';
+
+export const GATES = [
+  { id: 'dash', name: 'Avalanche Dash', x: 0, z: -24, ry: 0, theme: 'Ice', glow: 0x7cd8ff, opens: 'M3' },
+  { id: 'race', name: 'Snow Race', x: 24, z: 0, ry: -Math.PI / 2, theme: 'Orange', glow: 0xffa24a, opens: 'M4' },
+  { id: 'snowball', name: 'Snowball Showdown', x: -24, z: 0, ry: Math.PI / 2, theme: 'Red', glow: 0xff6a5c, opens: 'M6' },
+  { id: 'mystery', name: 'Mystery Gate', x: 0, z: 24, ry: Math.PI, theme: 'Purple', glow: 0xb48cff, opens: 'M3' },
+];
+export const WALK_RADIUS = 44;
+
+function mulberry32(a) {
+  return () => {
+    a |= 0;
+    a = (a + 0x6d2b79f5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+const V = (x, y, z) => new THREE.Vector3(x, y, z);
+function M(x = 0, y = 0, z = 0, ry = 0, sx = 1, sy = sx, sz = sx, rx = 0, rz = 0) {
+  return new THREE.Matrix4().compose(V(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(rx, ry, rz, 'YXZ')), V(sx, sy, sz));
+}
+
+class Batcher {
+  constructor(outline) {
+    this.outline = outline;
+    this.parts = new Map();
+  }
+  add(geo, name, matrix) {
+    let g = geo.clone();
+    for (const k of Object.keys(g.attributes)) if (!['position', 'normal', 'uv'].includes(k)) g.deleteAttribute(k);
+    if (!g.attributes.uv) g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(g.attributes.position.count * 2), 2));
+    if (g.index) g = g.toNonIndexed();
+    if (matrix) g.applyMatrix4(matrix);
+    if (!this.parts.has(name)) this.parts.set(name, []);
+    this.parts.get(name).push(g);
+  }
+  build() {
+    const group = new THREE.Group();
+    for (const [name, list] of this.parts) {
+      const mesh = new THREE.Mesh(mergeGeometries(list, false), mat(name));
+      mesh.name = `town_${name}`;
+      mesh.userData.outline = this.outline;
+      group.add(mesh);
+    }
+    return group;
+  }
+}
+
+export function textTexture(lines, { w = 1024, h = 256, bg = '#7b5339', fg = '#fdf6e3', size = 120, align = 'center' } = {}) {
+  const c = document.createElement('canvas');
+  c.width = w;
+  c.height = h;
+  const g = c.getContext('2d');
+  g.fillStyle = bg;
+  g.fillRect(0, 0, w, h);
+  const rows = Array.isArray(lines) ? lines : [lines];
+  rows.forEach((row, i) => {
+    const s = row.size ?? size;
+    const text = row.text ?? row;
+    g.font = `800 ${s}px Gluten, "Nunito", sans-serif`;
+    g.textAlign = row.align ?? align;
+    g.textBaseline = 'middle';
+    const x = (row.align ?? align) === 'left' ? 40 : w / 2;
+    const y = row.y ?? ((i + 0.5) * h) / rows.length + 6;
+    g.lineJoin = 'round';
+    g.lineWidth = Math.max(6, s * 0.12);
+    g.strokeStyle = '#0b1226';
+    g.strokeText(text, x, y);
+    g.fillStyle = row.color ?? fg;
+    g.fillText(text, x, y);
+  });
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.anisotropy = 4;
+  return t;
+}
+
+export function buildTown({ quality = 'high' } = {}) {
+  const rnd = mulberry32(7);
+  const root = new THREE.Group();
+  root.name = 'Town';
+  const colliders = [];
+  const T = new Batcher(0.025); // buildings and props
+  const F = new Batcher(0.02); // flat ground marks
+  const FAR = new Batcher(0.08); // mountains
+
+  const circle = (x, z, r) => colliders.push({ type: 'c', x, z, r });
+  const box = (x, z, hw, hd, ry) => colliders.push({ type: 'b', x, z, hw, hd, ry });
+  const at = (base, x, y, z, ry = 0, sx = 1, sy = sx, sz = sx, rx = 0, rz = 0) => base.clone().multiply(M(x, y, z, ry, sx, sy, sz, rx, rz));
+
+  // ground, plaza and paths
+  const ground = new THREE.Mesh(new THREE.CircleGeometry(170, 72).rotateX(-Math.PI / 2), mat('Snow'));
+  ground.userData.outline = 0;
+  ground.receiveShadow = true;
+  root.add(ground);
+  const chimneys = [];
+  const glows = []; // [x, y, z, colour, size in metres] for the halo sprites
+  const glowAt = (v, hex, s) => glows.push([v.x, v.y, v.z, hex, s]);
+  F.add(new THREE.CylinderGeometry(10, 10, 0.06, 56), 'SnowShade', M(0, 0.03, 0));
+  for (const g of GATES) {
+    const d = V(g.x, 0, g.z).normalize();
+    F.add(new THREE.BoxGeometry(3.4, 0.05, 12.6), 'SnowShade', M(d.x * 16, 0.03, d.z * 16, g.ry));
+  }
+
+  // festive pine in the plaza: star, ornaments, snow tips
+  T.add(new THREE.CylinderGeometry(0.35, 0.45, 1.6, 8), 'WoodDark', M(0, 0.8, 0));
+  [[3.0, 2.8, 2.2], [2.4, 2.5, 3.8], [1.8, 2.2, 5.2], [1.15, 1.8, 6.4]].forEach(([r, h, y]) => {
+    T.add(new THREE.ConeGeometry(r, h, 10), 'Pine', M(0, y, 0));
+    T.add(new THREE.ConeGeometry(r * 0.42, h * 0.32, 10), 'Snow', M(0, y + h * 0.36, 0));
+  });
+  T.add(new THREE.OctahedronGeometry(0.42), 'EmitWarm', M(0, 7.65, 0, 0, 1, 1.25, 1));
+  glowAt(V(0, 7.65, 0), 0xffd27a, 3.2);
+  const LAYERS = [[3.0, 2.8, 2.2], [2.4, 2.5, 3.8], [1.8, 2.2, 5.2]];
+  for (let i = 0; i < 24; i++) {
+    const [r, h, y] = LAYERS[i % 3];
+    const yy = y - h * 0.5 + h * (0.18 + 0.22 * ((i * 7) % 3)); // low on each cone layer
+    const rr = r * (1 - (yy - (y - h / 2)) / h) * 0.97; // sit on the cone surface
+    const a = (i / 24) * Math.PI * 2 * 3 + (i % 3);
+    T.add(new THREE.SphereGeometry(0.17, 8, 6), ['EmitCyan', 'EmitWarm', 'Red'][i % 3], M(Math.cos(a) * rr, yy, Math.sin(a) * rr));
+    if (i % 3 !== 2) glowAt(V(Math.cos(a) * rr, yy, Math.sin(a) * rr), i % 3 ? 0xffb347 : 0x38bdf8, 0.85);
+  }
+  circle(0, 0, 3.0);
+
+  // snowmen and benches round the plaza
+  for (const [x, z, ry] of [[6.5, 5.5, -0.8], [-7.2, -4.8, 2.4]]) {
+    T.add(new THREE.SphereGeometry(0.62, 14, 10), 'Snow', M(x, 0.55, z));
+    T.add(new THREE.SphereGeometry(0.46, 14, 10), 'Snow', M(x, 1.42, z));
+    T.add(new THREE.SphereGeometry(0.33, 12, 9), 'Snow', M(x, 2.08, z));
+    const fx = Math.sin(ry);
+    const fz = Math.cos(ry);
+    T.add(new THREE.ConeGeometry(0.06, 0.34, 8), 'Orange', M(x + fx * 0.42, 2.06, z + fz * 0.42, ry, 1, 1, 1, Math.PI / 2));
+    for (const s of [-1, 1]) T.add(new THREE.SphereGeometry(0.045, 6, 5), 'Ink', M(x + fx * 0.29 + Math.cos(ry) * 0.1 * s, 2.16, z + fz * 0.29 - Math.sin(ry) * 0.1 * s));
+    T.add(new THREE.TorusGeometry(0.34, 0.07, 6, 16), 'Red', M(x, 1.78, z, 0, 1, 1, 1, Math.PI / 2));
+    circle(x, z, 0.7);
+  }
+  for (const a of [0.55, 2.1, 3.7, 5.3]) {
+    const x = Math.cos(a) * 8.2;
+    const z = Math.sin(a) * 8.2;
+    const ry = Math.atan2(-x, -z);
+    const base = M(x, 0, z, ry);
+    T.add(new THREE.BoxGeometry(2.2, 0.16, 0.6), 'Wood', at(base, 0, 0.55, 0));
+    T.add(new THREE.BoxGeometry(2.2, 0.5, 0.12), 'Wood', at(base, 0, 0.9, -0.3));
+    for (const s of [-0.9, 0.9]) T.add(new THREE.BoxGeometry(0.14, 0.5, 0.5), 'WoodDark', at(base, s, 0.25, 0));
+    box(x, z, 1.15, 0.4, ry);
+  }
+
+  // gates to the games, each with a glowing arched portal and a name board
+  const portals = [];
+  for (const g of GATES) {
+    const base = M(g.x, 0, g.z, g.ry);
+    for (const sx of [-1, 1]) {
+      T.add(new THREE.BoxGeometry(0.9, 4.4, 0.9), 'WoodDark', at(base, sx * 2.6, 2.2, 0));
+      T.add(new THREE.BoxGeometry(1.2, 0.35, 1.2), 'Snow', at(base, sx * 2.6, 4.55, 0));
+      T.add(new THREE.BoxGeometry(1.2, 0.5, 1.2), 'RockDark', at(base, sx * 2.6, 0.25, 0));
+      const p = V(sx * 2.6, 0, 0).applyMatrix4(base);
+      circle(p.x, p.z, 0.8);
+    }
+    T.add(new THREE.TorusGeometry(2.6, 0.34, 10, 28, Math.PI), g.theme, at(base, 0, 4.4, 0));
+    T.add(new THREE.BoxGeometry(4.2, 1.0, 0.25), 'Wood', at(base, 0, 7.45, 0));
+    const shape = new THREE.Shape();
+    shape.moveTo(-2.15, 0);
+    shape.lineTo(2.15, 0);
+    shape.lineTo(2.15, 4.4);
+    shape.absarc(0, 4.4, 2.15, 0, Math.PI, false);
+    shape.lineTo(-2.15, 0);
+    const portal = new THREE.Mesh(
+      new THREE.ShapeGeometry(shape, 16),
+      new THREE.MeshStandardMaterial({ name: 'EmitPortal', color: g.glow, emissive: g.glow, emissiveIntensity: 0.8, transparent: true, opacity: 0.55, depthWrite: false, side: THREE.DoubleSide }),
+    );
+    portal.applyMatrix4(base);
+    portal.userData.outline = 0;
+    root.add(portal);
+    portals.push(portal);
+    glowAt(V(0, 3.4, 0.3).applyMatrix4(base), g.glow, 7.5);
+    for (const face of [0, Math.PI]) {
+      const sign = new THREE.Mesh(new THREE.PlaneGeometry(4.0, 0.85), new THREE.MeshStandardMaterial({ name: 'Sign', map: textTexture(g.name, { size: g.name.length > 14 ? 96 : 118 }) }));
+      sign.applyMatrix4(at(base, 0, 7.45, face ? -0.135 : 0.135, face));
+      sign.userData.outline = 0;
+      root.add(sign);
+    }
+  }
+
+  // cabins round the edge, facing the plaza (one is the Coding HQ)
+  for (const deg of [30, 60, 120, 150, 210, 240, 300, 330]) {
+    const a = (deg * Math.PI) / 180;
+    const x = Math.cos(a) * 33;
+    const z = Math.sin(a) * 33;
+    const ry = Math.atan2(-x, -z);
+    const hq = deg === 240;
+    const base = M(x, 0, z, ry);
+    T.add(new THREE.BoxGeometry(5.4, 0.4, 4.4), 'RockDark', at(base, 0, 0.2, 0));
+    T.add(new THREE.BoxGeometry(5, 3, 4), hq ? 'IceDeep' : 'Wood', at(base, 0, 1.9, 0));
+    const gable = new THREE.CylinderGeometry(1.55, 1.55, 4.9, 3).applyMatrix4(new THREE.Matrix4().makeRotationY(Math.PI / 2).multiply(new THREE.Matrix4().makeRotationX(-Math.PI / 2)));
+    T.add(gable, hq ? 'IceDeep' : 'Wood', at(base, 0, 4.17, 0, 0, 1, 1, 1.49));
+    for (const s of [-1, 1]) T.add(new THREE.BoxGeometry(5.6, 0.3, 3.5), 'Snow', at(base, 0, 4.35, s * 1.05, 0, 1, 1, 1, s * 0.86));
+    T.add(new THREE.BoxGeometry(1.1, 1.9, 0.14), 'WoodDark', at(base, 0, 1.35, 2.02));
+    for (const s of [-1.55, 1.55]) {
+      T.add(new THREE.BoxGeometry(0.95, 0.85, 0.12), hq ? 'EmitCyan' : 'EmitWindow', at(base, s, 2.2, 2.02));
+      glowAt(V(s, 2.2, 2.15).applyMatrix4(base), hq ? 0x38bdf8 : 0xffc56b, 2.0);
+    }
+    T.add(new THREE.BoxGeometry(0.6, 1.7, 0.6), 'RockDark', at(base, 1.5, 4.9, -0.8));
+    T.add(new THREE.BoxGeometry(0.75, 0.22, 0.75), 'Snow', at(base, 1.5, 5.8, -0.8));
+    chimneys.push(V(1.5, 6.0, -0.8).applyMatrix4(base));
+    box(x, z, 2.7, 2.2, ry);
+    if (hq) {
+      const sign = new THREE.Mesh(new THREE.PlaneGeometry(3.4, 0.8), new THREE.MeshStandardMaterial({ name: 'Sign', map: textTexture('Coding HQ', { bg: '#0b1530', fg: '#7cd8ff', size: 110 }) }));
+      sign.applyMatrix4(at(base, 0, 3.15, 2.09));
+      sign.userData.outline = 0;
+      root.add(sign);
+    }
+  }
+
+  // leaderboard board (fills with real scores in M2/M3)
+  const lbBase = M(9.5, 0, -13.5, Math.atan2(-9.5, 13.5));
+  for (const s of [-1.9, 1.9]) T.add(new THREE.BoxGeometry(0.25, 3.6, 0.25), 'WoodDark', at(lbBase, s, 1.8, 0));
+  T.add(new THREE.BoxGeometry(4.2, 2.8, 0.22), 'Wood', at(lbBase, 0, 2.3, 0));
+  T.add(new THREE.BoxGeometry(4.5, 0.25, 0.5), 'Snow', at(lbBase, 0, 3.8, 0));
+  const boardTex = textTexture(
+    [
+      { text: 'TOP YETIS', size: 92, y: 90, color: '#7cd8ff' },
+      { text: 'Avalanche Dash', size: 54, y: 170 },
+      { text: '1.  ???', size: 50, y: 260, align: 'left' },
+      { text: '2.  ???', size: 50, y: 330, align: 'left' },
+      { text: '3.  ???', size: 50, y: 400, align: 'left' },
+      { text: 'opens soon', size: 44, y: 480, color: '#ffd27a' },
+    ],
+    { w: 768, h: 540, bg: '#24324f' },
+  );
+  const board = new THREE.Mesh(new THREE.PlaneGeometry(3.9, 2.55), new THREE.MeshStandardMaterial({ name: 'Sign', map: boardTex }));
+  board.applyMatrix4(at(lbBase, 0, 2.3, 0.12));
+  board.userData.outline = 0;
+  root.add(board);
+  circle(9.5, -13.5, 2.3);
+
+  // wardrobe stall
+  const wbBase = M(-10.5, 0, 12.5, Math.atan2(10.5, -12.5));
+  T.add(new THREE.BoxGeometry(3.4, 1.1, 1.2), 'Wood', at(wbBase, 0, 0.55, 0));
+  for (const [sx, sz] of [[-1.6, -0.5], [1.6, -0.5], [-1.6, 0.6], [1.6, 0.6]]) T.add(new THREE.BoxGeometry(0.14, 2.8, 0.14), 'WoodDark', at(wbBase, sx, 1.4, sz));
+  for (let i = 0; i < 6; i++) T.add(new THREE.BoxGeometry(0.62, 0.12, 1.9), i % 2 ? 'Snow' : 'Red', at(wbBase, -1.55 + i * 0.62, 2.85, 0.15, 0, 1, 1, 1, -0.25));
+  const wsign = new THREE.Mesh(new THREE.PlaneGeometry(2.6, 0.62), new THREE.MeshStandardMaterial({ name: 'Sign', map: textTexture('Wardrobe', { size: 120 }) }));
+  wsign.applyMatrix4(at(wbBase, 0, 1.35, 0.62));
+  wsign.userData.outline = 0;
+  root.add(wsign);
+  box(-10.5, 12.5, 1.8, 0.9, Math.atan2(10.5, -12.5));
+
+  // lamps along the paths (glow at night)
+  for (const g of GATES) {
+    const d = V(g.x, 0, g.z).normalize();
+    const side = V(-d.z, 0, d.x);
+    for (const t of [12.5, 19]) {
+      for (const s of [-1, 1]) {
+        const p = d.clone().multiplyScalar(t).addScaledVector(side, s * 2.5);
+        T.add(new THREE.CylinderGeometry(0.07, 0.1, 2.8, 8), 'RockDark', M(p.x, 1.4, p.z));
+        T.add(new THREE.SphereGeometry(0.24, 10, 8), 'EmitWarm', M(p.x, 2.95, p.z));
+        glowAt(V(p.x, 2.95, p.z), 0xffbf66, 1.9);
+        T.add(new THREE.ConeGeometry(0.3, 0.25, 8), 'RockDark', M(p.x, 3.25, p.z));
+        circle(p.x, p.z, 0.25);
+      }
+    }
+  }
+
+  // snowbank ring marks the edge of town
+  for (let i = 0; i < 70; i++) {
+    const a = (i / 70) * Math.PI * 2;
+    const r = WALK_RADIUS + 1.6 + rnd() * 0.8;
+    T.add(new THREE.SphereGeometry(1, 10, 7), 'Snow', M(Math.cos(a) * r, 0.1, Math.sin(a) * r, rnd() * 6, 1.6 + rnd() * 0.8, 0.55 + rnd() * 0.35, 1.3 + rnd() * 0.6));
+  }
+
+  // soft snow drifts so open ground isn't flat (walk-through, no colliders)
+  for (let i = 0; i < 34; i++) {
+    const a = rnd() * Math.PI * 2;
+    const r = 12 + rnd() * 31;
+    const x = Math.cos(a) * r;
+    const z = Math.sin(a) * r;
+    const onPath = GATES.some((g) => {
+      const d = V(g.x, 0, g.z).normalize();
+      return x * d.x + z * d.z > 8 && Math.abs(-x * d.z + z * d.x) < 3.2;
+    });
+    if (onPath || colliders.some((c) => Math.hypot(c.x - x, c.z - z) < (c.type === 'b' ? 4.5 : c.r + 1.2))) continue;
+    F.add(new THREE.SphereGeometry(1, 12, 6, 0, Math.PI * 2, 0, Math.PI / 2), 'Snow', M(x, -0.02, z, rnd() * 6, 1.6 + rnd() * 2.4, 0.22 + rnd() * 0.3, 1.2 + rnd() * 1.6));
+  }
+
+  // rocks
+  for (let i = 0; i < 10; i++) {
+    const a = rnd() * Math.PI * 2;
+    const r = 15 + rnd() * 27;
+    const x = Math.cos(a) * r;
+    const z = Math.sin(a) * r;
+    if (GATES.some((g) => Math.abs(Math.atan2(g.z, g.x) - Math.atan2(z, x)) < 0.22)) continue;
+    const s = 0.5 + rnd() * 0.7;
+    T.add(new THREE.DodecahedronGeometry(1), 'Rock', M(x, s * 0.5, z, rnd() * 6, s, s * 0.8, s));
+    T.add(new THREE.DodecahedronGeometry(0.75), 'Snow', M(x, s * 1.05, z, rnd() * 6, s, s * 0.35, s));
+    circle(x, z, s + 0.2);
+  }
+
+  // mountains far away
+  for (let i = 0; i < 16; i++) {
+    const a = (i / 16) * Math.PI * 2 + rnd() * 0.2;
+    const r = 120 + rnd() * 30;
+    const rad = 30 + rnd() * 18;
+    const h = 30 + rnd() * 26; // low enough that the night aurora shows above the ridges
+    const x = Math.cos(a) * r;
+    const z = Math.sin(a) * r;
+    FAR.add(new THREE.ConeGeometry(rad, h, 7), 'Rock', M(x, h / 2, z, rnd() * 3));
+    FAR.add(new THREE.ConeGeometry(rad * 0.42, h * 0.42, 7), 'Snow', M(x, h * 0.79 + 0.5, z, rnd() * 3));
+  }
+
+  const town = T.build();
+  town.traverse((o) => o.isMesh && (o.castShadow = o.receiveShadow = true));
+  const flat = F.build();
+  flat.traverse((o) => o.isMesh && (o.receiveShadow = true));
+  root.add(town, flat, FAR.build());
+
+  // pine forest (instanced: three draw calls for every tree)
+  const trees = [];
+  const nForest = quality === 'low' ? 120 : 280;
+  for (let i = 0; i < nForest; i++) {
+    const a = rnd() * Math.PI * 2;
+    const r = WALK_RADIUS + 4 + rnd() * 32;
+    trees.push([Math.cos(a) * r, Math.sin(a) * r, 0.9 + rnd() * 0.8]);
+  }
+  for (let i = 0; i < 40 && trees.length < nForest + 18; i++) {
+    const a = rnd() * Math.PI * 2;
+    const r = 13 + rnd() * 28;
+    const x = Math.cos(a) * r;
+    const z = Math.sin(a) * r;
+    const nearGateAxis = GATES.some((g) => {
+      const d = V(g.x, 0, g.z).normalize();
+      const along = x * d.x + z * d.z;
+      const across = Math.abs(-x * d.z + z * d.x);
+      return along > 8 && across < 5.5;
+    });
+    const nearSomething = colliders.some((c) => Math.hypot(c.x - x, c.z - z) < (c.type === 'b' ? 5.5 : c.r + 2.5));
+    if (nearGateAxis || nearSomething) continue;
+    trees.push([x, z, 0.8 + rnd() * 0.5]);
+    circle(x, z, 0.9);
+  }
+  const trunk = new THREE.CylinderGeometry(0.25, 0.35, 1.2, 7).translate(0, 0.6, 0);
+  const crown = mergeGeometries([
+    new THREE.ConeGeometry(1.9, 2.6, 9).translate(0, 2.4, 0).toNonIndexed(),
+    new THREE.ConeGeometry(1.5, 2.2, 9).translate(0, 3.5, 0).toNonIndexed(),
+    new THREE.ConeGeometry(1.05, 1.8, 9).translate(0, 4.5, 0).toNonIndexed(),
+  ]);
+  const caps = mergeGeometries([
+    new THREE.ConeGeometry(0.72, 1.05, 9).translate(0, 5.0, 0).toNonIndexed(),
+    new THREE.ConeGeometry(0.75, 0.5, 9).translate(0, 3.95, 0).toNonIndexed(),
+  ]);
+  const parts = [
+    [trunk, 'WoodDark'],
+    [crown, 'Pine'],
+    [caps, 'Snow'],
+  ].map(([geo, name]) => {
+    const im = new THREE.InstancedMesh(geo, mat(name), trees.length);
+    im.userData.outline = 0.03;
+    im.name = `trees_${name}`;
+    im.castShadow = true;
+    im.receiveShadow = true;
+    return im;
+  });
+  trees.forEach(([x, z, s], i) => {
+    const m = M(x, 0, z, rnd() * 6, s, s * (0.9 + rnd() * 0.25), s);
+    for (const p of parts) p.setMatrixAt(i, m);
+  });
+  root.add(...parts);
+
+  return { root, colliders, gates: GATES, portals, chimneys, glows, spawn: V(0, 0, 7), boardTex };
+}

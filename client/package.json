@@ -12,6 +12,10 @@
     "shot": "node tools/shot.mjs"
   },
   "dependencies": {
+    "@fontsource/gluten": "^5.3.0",
+    "@fontsource/nunito": "^5.3.0",
+    "@mysten/sui": "^3.0.1",
+    "@mysten/wallet-standard": "^0.22.1",
     "three": "^0.187.0"
   },
   "devDependencies": {

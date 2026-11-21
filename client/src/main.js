@@ -1,0 +1,240 @@
+// Flurry Town game entry (M1): title + wallet/guest sign-in, the town, your yeti, day/night, snow. PC only.
+// Graphics: cel shading + ink, real-time shadows, bloom, aurora, sparkle, chimney smoke. Quality drops itself
+// (bloom first, then shadow resolution) only if a PC can't hold 40 fps.
+// URL params for testing: guest=1, phase=0..1, stats=1, at=x,z, bloom=0, shadows=0
+import '@fontsource/gluten/latin-600.css'; // self-hosted fonts (OFL): no third-party request at runtime
+import '@fontsource/gluten/latin-800.css';
+import '@fontsource/nunito/latin-600.css';
+import '@fontsource/nunito/latin-800.css';
+import '@fontsource/nunito/latin-900.css';
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+import { applyToon, uniforms } from './toon.js';
+import { buildTown } from './game/world.js';
+import { DayNight, phaseNow } from './game/daynight.js';
+import { Snowfall } from './game/snow.js';
+import { ChimneySmoke, Glows } from './game/fx.js';
+import { Input } from './game/input.js';
+import { FollowCam } from './game/camera.js';
+import { Player } from './game/player.js';
+import { makeYeti } from './game/yeti.js';
+import { Hud } from './ui/hud.js';
+import { Title } from './ui/title.js';
+
+const P = new URLSearchParams(location.search);
+const forcedPhase = P.has('phase') ? Number(P.get('phase')) : null;
+const SHOWCASE_AT = new THREE.Vector3(0, 0, 6.5);
+
+function loadPrefs() {
+  try {
+    const p = JSON.parse(localStorage.getItem('ft.prefs') ?? 'null');
+    if (p?.fur) return p;
+  } catch {
+    /* private mode or blocked storage: use defaults */
+  }
+  return { fur: 'eef3fa', acc: ['headset'] };
+}
+function savePrefs(p) {
+  try {
+    localStorage.setItem('ft.prefs', JSON.stringify(p));
+  } catch {
+    /* not critical */
+  }
+}
+
+async function boot() {
+  const ui = document.getElementById('ui');
+  const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+  renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5));
+  renderer.setSize(innerWidth, innerHeight);
+  renderer.shadowMap.enabled = P.get('shadows') !== '0';
+  renderer.shadowMap.type = THREE.PCFShadowMap;
+  document.getElementById('game').appendChild(renderer.domElement);
+  const scene = new THREE.Scene();
+  const camera = new THREE.PerspectiveCamera(55, innerWidth / innerHeight, 0.1, 1000);
+
+  // Real bloom is opt-in (?bloom=1) for strong PCs: on the owner's laptop it halved the frame rate.
+  // By default, glow halos (fx.js Glows) give the night its light for almost nothing.
+  let useBloom = P.get('bloom') === '1';
+  let composer = null;
+  let bloom = null;
+  if (useBloom) {
+    const target = new THREE.WebGLRenderTarget(innerWidth, innerHeight, { type: THREE.HalfFloatType, samples: 4 });
+    composer = new EffectComposer(renderer, target);
+    composer.addPass(new RenderPass(scene, camera));
+    bloom = new UnrealBloomPass(new THREE.Vector2(innerWidth / 2, innerHeight / 2), 0.6, 0.45, 0.8);
+    composer.addPass(bloom);
+    composer.addPass(new OutputPass());
+  }
+
+  try {
+    await document.fonts.load('800 100px Gluten');
+  } catch {
+    /* fall back to the system font on the signs */
+  }
+  const dayNight = new DayNight(scene);
+  const town = buildTown();
+  applyToon(town.root);
+  scene.add(town.root);
+  dayNight.collectEmissives(town.root);
+  const snow = new Snowfall(scene, 1500);
+  const smoke = new ChimneySmoke(scene, town.chimneys);
+  const glows = new Glows(scene, town.glows);
+  const input = new Input();
+  const follow = new FollowCam(camera, renderer.domElement);
+  follow.showcase = SHOWCASE_AT;
+  const hud = new Hud(ui);
+
+  const gltf = await new GLTFLoader().loadAsync('/models/yeti.glb');
+  let prefs = loadPrefs();
+  let yeti = null;
+  let player = null;
+  const spawnYeti = () => {
+    const prev = yeti?.root;
+    yeti = makeYeti(gltf, prefs);
+    yeti.root.position.copy(prev ? prev.position : SHOWCASE_AT);
+    yeti.root.rotation.y = prev ? prev.rotation.y : 0;
+    if (prev) scene.remove(prev);
+    scene.add(yeti.root);
+    yeti.actions.wave?.play();
+  };
+  spawnYeti();
+
+  // during the title, shift the view so the yeti sits beside the title card
+  const layout = () => {
+    const w = innerWidth;
+    const h = innerHeight;
+    renderer.setSize(w, h);
+    composer?.setSize(w, h);
+    bloom?.resolution.set(w / 2, h / 2);
+    smoke.resize();
+    glows.resize();
+    camera.aspect = w / h;
+    if (player) camera.clearViewOffset();
+    else camera.setViewOffset(w, h, -w * 0.2, 0, w, h);
+    camera.updateProjectionMatrix();
+  };
+  addEventListener('resize', layout);
+  layout();
+
+  let title = null;
+  const start = (who) => {
+    title?.hide();
+    yeti.actions.wave?.stop();
+    player = new Player(yeti);
+    player.root.position.copy(town.spawn);
+    if (P.has('at')) {
+      const [x, z] = P.get('at').split(',').map(Number);
+      player.root.position.set(x, 0, z);
+    }
+    player.root.rotation.y = Math.PI;
+    follow.yaw = 0;
+    follow.follow(player.root.position);
+    camera.position.set(player.root.position.x, 4, player.root.position.z + 8);
+    input.enabled = true;
+    hud.show(who);
+    layout();
+  };
+  if (P.get('guest') === '1') start({ name: 'Guest', guest: true });
+  else
+    title = new Title(ui, {
+      prefs,
+      onChange: (p) => {
+        prefs = p;
+        savePrefs(p);
+        spawnYeti();
+      },
+      onEnter: start,
+    });
+
+  // auto quality: only steps down if this PC can't keep up
+  let slow = 0;
+  const degrade = () => {
+    if (useBloom) {
+      useBloom = false;
+      return 'bloom off';
+    }
+    for (const l of [dayNight.sun, dayNight.moon]) {
+      if (l.shadow.mapSize.x > 1024) {
+        l.shadow.mapSize.set(1024, 1024);
+        l.shadow.map?.dispose();
+        l.shadow.map = null;
+      }
+    }
+    return 'shadows 1024';
+  };
+
+  let showStats = P.get('stats') === '1';
+  addEventListener('keydown', (e) => {
+    if (e.code === 'F3') {
+      showStats = !showStats;
+      e.preventDefault();
+    }
+  });
+  const clock = new THREE.Clock();
+  let time = 0;
+  let frames = 0;
+  let fpsT = 0;
+  let fpsN = 0;
+  window.__fps = 0;
+
+  renderer.setAnimationLoop(() => {
+    const dt = Math.min(clock.getDelta(), 0.05);
+    time += dt;
+    uniforms.uTime.value = time;
+    if (player) player.update(dt, input, follow.yaw, town.colliders);
+    else yeti.mixer.update(dt);
+    follow.update(dt, player?.root.position, time, town.colliders);
+    const focus = player ? player.root.position : SHOWCASE_AT;
+    const st = dayNight.update(forcedPhase ?? phaseNow(), camera, focus, time);
+    snow.update(dt, camera);
+    smoke.update(dt, st.day, time);
+    glows.update(st.day);
+    if (bloom) {
+      bloom.strength = 0.22 + 0.55 * (1 - st.day);
+      bloom.threshold = 0.9 - 0.25 * (1 - st.day);
+    }
+    if (player) {
+      hud.update(st);
+      const p = player.root.position;
+      const near = town.gates.find((g) => Math.hypot(p.x - g.x * 0.86, p.z - g.z * 0.86) < 4.2);
+      hud.prompt(near ? `${near.name} · opening soon` : null);
+      hud.stats(showStats ? `${window.__fps} fps · ${renderer.info.render.calls} draws · ${Math.round(renderer.info.render.triangles / 1000)}k tris · ${useBloom ? 'bloom' : 'no bloom'}` : '');
+    }
+    if (useBloom && composer) composer.render(dt);
+    else renderer.render(scene, camera);
+    input.endFrame();
+    fpsT += dt;
+    fpsN++;
+    if (fpsT > 2) {
+      window.__fps = Math.round(fpsN / fpsT);
+      fpsT = 0;
+      fpsN = 0;
+      if (P.get('auto') !== '0' && time > 6 && window.__fps < 40) {
+        if (++slow >= 2) {
+          window.__quality = degrade();
+          slow = 0;
+        }
+      } else slow = 0;
+    }
+    if (++frames === 5) {
+      window.__ready = true;
+      const ld = document.getElementById('loading');
+      ld?.classList.add('gone');
+      setTimeout(() => ld?.remove(), 600);
+    }
+  });
+}
+
+boot().catch((e) => {
+  window.__error = String(e);
+  console.error(e);
+  const box = document.createElement('div');
+  box.className = 'fatal';
+  box.textContent = `Something broke while loading: ${e.message}`;
+  document.getElementById('ui').appendChild(box);
+});
