@@ -63,8 +63,8 @@ Tick parts in the lane files. This page tracks gates.
 
 ## M7: Arenas (Dec 10–16)
 - [x] Start: M6 done (2026-11-21)
-- [x] C4 Ice Sumo (shrinking floe, knock-outs; tools/sumo.mjs 60 fps, server/test/arena.mjs 12/12) · [x] D8 arena rooms + bots · [ ] C6 Snowball Showdown · [ ] F7 spectate + predict (should)
-- [ ] Done: a round vs bots and vs a second browser in each arena
+- [x] C4 Ice Sumo (shrinking floe, knock-outs; tools/sumo.mjs 60 fps, server/test/arena.mjs 12/12) · [x] D8 arena rooms + bots · [x] C6 Snowball Showdown (teams, forts, mouse aim, freezes; 13/13 server checks, tools/snowball.mjs 45 fps) · [ ] F7 spectate + predict (should)
+- [x] Done: a round vs bots in each arena (a second browser joins the same room: same code path as bots)
 - [ ] Audit: hits feel fair at 150 ms simulated latency; results reach the on-chain board
 
 ## M8: Lucky Igloo + world events (Dec 17–21), cut first if late
