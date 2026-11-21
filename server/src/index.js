@@ -1,7 +1,9 @@
 // Flurry Town Worker: HTTP routes (health, sign-in, room join) and WebSocket hand-off to TownRoom.
 import { TownRoom } from './town.js';
 import { Ledger } from './ledger.js';
-import { issueNonce, checkNonce, signToken, verifySignIn, isAddress } from './auth.js';
+import { issueNonce, checkNonce, signToken, verifySignIn, isAddress, readToken } from './auth.js';
+
+const shortName = (addr) => `${addr.slice(0, 6)}…${addr.slice(-4)}`;
 
 export { TownRoom, Ledger };
 
@@ -15,7 +17,7 @@ function corsFor(req, env) {
   const local = ['127.0.0.1', 'localhost'].includes(new URL(req.url).hostname);
   const devLocal = local && /^http:\/\/(localhost|127\.0\.0\.1):\d+$/.test(origin);
   if (!allowed.includes(origin) && !devLocal) return {};
-  return { 'Access-Control-Allow-Origin': origin, 'Access-Control-Allow-Headers': 'content-type', 'Access-Control-Allow-Methods': 'GET,POST,OPTIONS', Vary: 'Origin' };
+  return { 'Access-Control-Allow-Origin': origin, 'Access-Control-Allow-Headers': 'content-type, authorization', 'Access-Control-Allow-Methods': 'GET,POST,OPTIONS', Vary: 'Origin' };
 }
 
 const json = (data, status, cors) => new Response(JSON.stringify(data), { status, headers: { 'content-type': 'application/json', ...cors } });
@@ -45,6 +47,24 @@ export default {
           return json({ error: 'signature check failed' }, 401, cors);
         }
         return json({ token: await signToken(env.TOKEN_SECRET, { addr: addr.toLowerCase() }) }, 200, cors);
+      }
+
+      // games: the server hands out a seeded run, then checks the result (guests may play, but earn nothing)
+      if (url.pathname.startsWith('/runs/') && req.method === 'POST') {
+        const who = await readToken(env.TOKEN_SECRET, (req.headers.get('Authorization') ?? '').replace(/^Bearer\s+/i, ''));
+        const ledger = env.LEDGER.get(env.LEDGER.idFromName('main'));
+        const body = await req.json();
+        if (url.pathname === '/runs/start') return json(await ledger.startRun(who?.addr ?? null, String(body.game), body.mode === 'random' ? 'random' : 'daily'), 200, cors);
+        if (url.pathname === '/runs/finish') {
+          const r = await ledger.finishRun(body.runId, who?.addr ?? null, who ? shortName(who.addr) : 'guest', body);
+          return json(r, 200, cors);
+        }
+      }
+
+      if (url.pathname === '/boards') {
+        const ledger = env.LEDGER.get(env.LEDGER.idFromName('main'));
+        const [flakes, dash] = await Promise.all([ledger.top(5), ledger.topRuns('dash', 5)]);
+        return json({ flakes, dash }, 200, cors);
       }
 
       if (url.pathname === '/join') {

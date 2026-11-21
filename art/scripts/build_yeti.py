@@ -738,10 +738,49 @@ def clip_talk(t):
     P.apply()
 
 
+def clip_slide(t):
+    """Runner slide under low arches: low crouch, leaning back, legs forward, arms swept back."""
+    P = Pose()
+    w = math.sin(t * TAU * 2)
+    P.move("hips", z=-0.42)
+    P.rot("hips", rx=-8)
+    P.rot("chest", rx=-22 + 2 * w)
+    P.rot("head", rx=14)
+    for side in ("L", "R"):
+        P.rot(f"thigh_{side}", rx=-72, ry=-sgn(side) * 8)
+        P.rot(f"shin_{side}", rx=30)
+        P.rot(f"foot_{side}", rx=-10)
+        P.rot(f"upper_arm_{side}", rx=48, ry=-sgn(side) * 22)
+        P.rot(f"forearm_{side}", rx=-15)
+    look(P, 0, -8)
+    P.rot("jaw", rx=10)
+    P.apply()
+
+
+def clip_hit(t):
+    """Stumble after clipping an obstacle: fold forward, arms flail, then recover."""
+    P = Pose()
+    base(P, 0.8)
+    k = keys(t, [(0, 0), (0.18, 1), (0.55, 0.6), (1.0, 0)])
+    f = math.sin(t * TAU * 3) * k
+    P.rot("chest", rx=26 * k, rz=8 * f)
+    P.rot("head", rx=10 * k)
+    P.move("hips", z=-0.08 * k)
+    for side in ("L", "R"):
+        P.rot(f"upper_arm_{side}", rx=-70 * k + 25 * f * sgn(side), ry=-sgn(side) * 35 * k)
+        P.rot(f"forearm_{side}", rx=-30 * k)
+        P.rot(f"thigh_{side}", rx=-20 * k)
+        P.rot(f"shin_{side}", rx=30 * k)
+    lids(P, 0.0)
+    P.rot("jaw", rx=18 * k)
+    P.apply()
+
+
 for name, frames, fn in (("idle", 90, clip_idle), ("walk", 32, clip_walk), ("run", 20, clip_run),
                          ("jump", 30, clip_jump), ("wave", 40, clip_wave), ("cheer", 30, clip_cheer),
                          ("dance", 48, clip_dance), ("sit", 90, clip_sit), ("throw", 24, clip_throw),
-                         ("board", 48, clip_board), ("talk", 24, clip_talk)):
+                         ("board", 48, clip_board), ("talk", 24, clip_talk), ("slide", 24, clip_slide),
+                         ("hit", 20, clip_hit)):
     rig.clip(name, frames, fn)
 rig.obj.animation_data.action = bpy.data.actions["idle"]
 bpy.context.scene.frame_set(1)

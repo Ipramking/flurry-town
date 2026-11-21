@@ -92,6 +92,7 @@ function toonMaterial(src, ramp, isFur) {
     opacity: src.opacity ?? 1,
     side: src.side ?? THREE.FrontSide,
     depthWrite: src.depthWrite ?? true,
+    alphaTest: src.alphaTest ?? 0,
   });
   if (src.name.startsWith('Emit')) {
     m.emissive.copy(src.emissive);

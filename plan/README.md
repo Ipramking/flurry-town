@@ -94,10 +94,12 @@ No private keys or seed phrases ever leave the wallet.
 - Up to 30 players per room. Extra rooms open automatically.
 
 **Runs and rewards (C ↔ D).**
-1. `POST /runs/start {game}` returns `{runId, seed}`.
-2. `POST /runs/finish {runId, score, durationMs, ghost}` returns `{reward, rank}`.
+1. `POST /runs/start {game, mode}` returns `{runId, seed}`. `mode` is `daily` (today's shared track) or `random`.
+2. `POST /runs/finish {runId, durationMs, ...claim}` returns `{score, reward, capped, best, rank, balance}`.
+   Dash claims `{distance, flakes}`.
 
-The server checks the time window and the maximum plausible score rate, and applies daily earn caps.
+The server rebuilds the track from the run's seed (code shared with the client in `shared/`), checks the time
+window, the speed curve and what the track actually holds, recomputes the score, and applies daily earn caps.
 
 **Economy (D, F).**
 - Currency is "Flakes" (working name). It's off-chain, server-authoritative and keyed by wallet address.

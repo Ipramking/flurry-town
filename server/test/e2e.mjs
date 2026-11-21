@@ -2,6 +2,7 @@
 // 1) sign-in with a throwaway Ed25519 key (good signature -> token, bad one -> 401)
 // 2) WebSocket: hello with the token, walk to the nearest Flake in legal steps, collect it, see the balance rise.
 import { Ed25519Keypair } from '@mysten/sui/keypairs/ed25519';
+import { maxDistance, flakesWithin } from '../../shared/dash-track.js';
 
 const API = process.env.API ?? 'http://127.0.0.1:8787';
 const ORIGIN = 'http://localhost:5173';
@@ -76,5 +77,33 @@ const s2 = inbox.filter((m) => m.t === 's').at(-1);
 const me = s2.p.find((e) => e[0] === welcome.id);
 ok(me && Math.hypot(me[1] - pos.x, me[2] - pos.z) < 1, 'teleport move ignored by the server');
 ws.close();
+
+// game runs: today's seeded track, honest finish pays, impossible claims rejected, guests earn nothing
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const post = (path, body, tok) =>
+  fetch(`${API}${path}`, { method: 'POST', headers: { 'content-type': 'application/json', Origin: ORIGIN, ...(tok ? { Authorization: `Bearer ${tok}` } : {}) }, body: JSON.stringify(body) });
+const start = await (await post('/runs/start', { game: 'dash' }, token)).json();
+ok(!!start.runId && Number.isInteger(start.seed), 'run started with a seed');
+const g = await (await post('/runs/start', { game: 'dash' })).json();
+ok(g.seed === start.seed, "daily mode: everyone gets today's track");
+const rnd = await (await post('/runs/start', { game: 'dash', mode: 'random' })).json();
+ok(rnd.seed !== start.seed, 'mystery mode: a different track');
+await sleep(4700);
+const dist = Math.floor(maxDistance(4.5));
+const fin = await (await post('/runs/finish', { runId: start.runId, durationMs: 4500, distance: dist, flakes: 3 }, token)).json();
+ok(fin.score === dist + 30 && fin.reward === 1 && fin.best === true, `honest run -> score ${fin.score}, reward ${fin.reward}, best ${fin.best}`);
+const again = await post('/runs/finish', { runId: start.runId, durationMs: 4500, distance: dist, flakes: 3 }, token);
+ok(again.status === 400, 'finishing the same run twice -> rejected');
+const s2r = await (await post('/runs/start', { game: 'dash' }, token)).json();
+const cheat = await post('/runs/finish', { runId: s2r.runId, durationMs: 1000, distance: 500, flakes: 0 }, token);
+ok(cheat.status === 400, 'impossible distance -> rejected');
+const s3 = await (await post('/runs/start', { game: 'dash' }, token)).json();
+const greedy = await post('/runs/finish', { runId: s3.runId, durationMs: 1000, distance: 9, flakes: flakesWithin(s3.seed, 9) + 1 }, token);
+ok(greedy.status === 400, 'more Flakes than that stretch of track holds -> rejected');
+const gf = await (await post('/runs/finish', { runId: g.runId, durationMs: 1000, distance: 9, flakes: 0 })).json();
+ok(gf.reward === 0 && gf.score === 9, 'guest run scores but earns nothing');
+const s4 = await (await post('/runs/start', { game: 'dash' }, token)).json();
+const stolen = await post('/runs/finish', { runId: s4.runId, durationMs: 1000, distance: 5, flakes: 0 });
+ok(stolen.status === 400, "finishing someone else's run as a guest -> rejected");
 console.log(process.exitCode ? 'SOME CHECKS FAILED' : 'ALL CHECKS PASSED');
 process.exit(process.exitCode ?? 0);

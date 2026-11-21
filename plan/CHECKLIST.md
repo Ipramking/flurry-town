@@ -28,10 +28,13 @@ Tick parts in the lane files. This page tracks gates.
 - [x] Audit: 20 simulated players + 6 bots = **31 fps** on the owner's laptop (frustum culling, draw cap of 16 yetis, 3 full-detail). Server tests pass: forged signature, fake nonce, double collect, teleport (server/test/e2e.mjs)
 
 ## M3: Game 1, Avalanche Dash (Dec 6–12)
-- [ ] Start: M2 audit passed
-- [ ] C1 gate flow · C2 runner · C5 results/rewards · A4 runner props · F6 results screen
-- [ ] Done: gate → run → score → reward → leaderboard → back to town, with a ghost of your best run
-- [ ] Audit: a scripted fake score is rejected. A 5-minute run doesn't leak memory or drop frames
+- [x] Start: M2 audit passed
+- [x] C1 gate flow · C2 runner · C5 results/rewards · A4 runner props (procedural, instanced) · F6 results screen
+- [x] Done: gate → run → score → reward → leaderboard → back to town, with a ghost of your best run
+  (tools/dash.mjs: full flow, both finales, Mystery gate, ghost on a second visit, 60 fps headless; rewards in e2e)
+- [x] Audit: scripted fake scores are rejected (e2e: impossible distance, more Flakes than the track holds, a run finished
+  twice, someone else's run). 5-minute soak (`tools/dash.mjs --god --sample 30`): 60 fps throughout, JS heap flat at
+  39–57 MB, GPU geometry/texture counts constant, 120–125 draw calls; the 5.6 km run was accepted by the server
 
 ## M4: Game 2, Snow Race (Dec 13–18)
 - [ ] Start: M3 audit passed

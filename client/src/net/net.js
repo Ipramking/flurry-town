@@ -71,3 +71,12 @@ export async function fetchJSON(path, init) {
   if (!res.ok) throw new Error(body.error ?? `HTTP ${res.status}`);
   return body;
 }
+
+// POST JSON, with the signed-in session token when there is one (guests send none)
+export function postJSON(path, body, token) {
+  return fetchJSON(path, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+    body: JSON.stringify(body),
+  });
+}

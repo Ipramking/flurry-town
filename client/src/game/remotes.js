@@ -34,7 +34,7 @@ export class Tags {
 
   make(name, { bot = false, me = false } = {}) {
     const el = document.createElement('div');
-    el.className = `tag${bot ? ' bot' : ''}${me ? ' me' : ''}`;
+    el.className = `ntag${bot ? ' bot' : ''}${me ? ' me' : ''}`;
     el.innerHTML = '<div class="bubble"></div><div class="nm"></div>';
     el.querySelector('.nm').textContent = name;
     this.layer.appendChild(el);

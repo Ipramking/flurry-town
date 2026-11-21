@@ -66,12 +66,12 @@ export function textTexture(lines, opts = {}) {
 }
 
 // live leaderboard: today's top Flake collectors from the server
-export function drawBoard(tex, rows) {
+export function drawBoard(tex, rows, { title = 'TOP YETIS', sub = 'Flakes collected today' } = {}) {
   const lines = [
-    { text: 'TOP YETIS', size: 92, y: 80, color: '#7cd8ff' },
-    { text: 'Flakes collected today', size: 46, y: 150 },
+    { text: title, size: title.length > 12 ? 74 : 92, y: 80, color: '#7cd8ff' },
+    { text: sub, size: 46, y: 150 },
   ];
-  const list = rows.length ? rows : [{ name: 'be the first!', n: '' }];
+  const list = rows?.length ? rows : [{ name: 'be the first!', n: '' }];
   list.slice(0, 5).forEach((r, i) => lines.push({ text: `${i + 1}. ${String(r.name).slice(0, 14)}  ${r.n}`, size: 48, y: 225 + i * 62, align: 'left', color: i === 0 ? '#ffd27a' : undefined }));
   paint(tex.image, lines, tex.userData.opts);
   tex.needsUpdate = true;

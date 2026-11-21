@@ -2,6 +2,8 @@
 node_modules/
 client/dist/
 .wrangler/
+server/.dev.pid
+server/.dev.log*
 
 # generated (rebuild with the scripts / tools)
 client/shots/

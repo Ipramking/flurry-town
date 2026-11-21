@@ -31,7 +31,10 @@ This lane lives in `server/`. Read the Auth, Town room, Runs and Economy contrac
 
 ## D6 Leaderboards
 - [x] "Flakes collected today" top 5 on the town board
-- [ ] per game: daily, weekly, all-time, with run validation (M3)
+- [x] Avalanche Dash: `/runs/start` (daily seed or random) and `/runs/finish`; the server rebuilds the track from the seed
+  (`shared/dash-track.js`) and rejects claims faster than the speed curve or with more Flakes than that stretch holds;
+  all-time best per wallet, rank, rewards (score/60, max 40) under the daily cap; guests score but earn nothing
+- [ ] daily and weekly boards per game
 
 ## D7 Persistence and hosting
 - [x] Durable Object SQLite tables (balances, earn_log)

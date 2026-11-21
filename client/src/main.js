@@ -1,4 +1,5 @@
-// Flurry Town game entry (M1): title + wallet/guest sign-in, the town, your yeti, day/night, snow. PC only.
+// Flurry Town game entry: title + wallet/guest sign-in, the town, your yeti, day/night, snow, and the gates to
+// the mini-games (Avalanche Dash from M3). PC only.
 // Graphics: cel shading + ink, real-time shadows, bloom, aurora, sparkle, chimney smoke. Quality drops itself
 // (bloom first, then shadow resolution) only if a PC can't hold 40 fps.
 // URL params for testing: guest=1, phase=0..1, stats=1, at=x,z, bloom=0, shadows=0
@@ -25,7 +26,8 @@ import { makeYeti } from './game/yeti.js';
 import { Remotes, Tags } from './game/remotes.js';
 import { FlakeField } from './game/flakes.js';
 import { drawBoard } from './game/world.js';
-import { Net, WS, fetchJSON } from './net/net.js';
+import { Net, WS, fetchJSON, postJSON } from './net/net.js';
+import { AvalancheDash } from './games/dash.js';
 import { Hud } from './ui/hud.js';
 import { Title } from './ui/title.js';
 
@@ -108,6 +110,7 @@ async function boot() {
   };
   spawnYeti();
 
+  let dash = null; // Avalanche Dash scene, built on the first visit to its gate
   // during the title, shift the view so the yeti sits beside the title card
   const layout = () => {
     const w = innerWidth;
@@ -117,6 +120,7 @@ async function boot() {
     bloom?.resolution.set(w / 2, h / 2);
     smoke.resize();
     glows.resize();
+    dash?.resize();
     camera.aspect = w / h;
     if (player) camera.clearViewOffset();
     else camera.setViewOffset(w, h, -w * 0.2, 0, w, h);
@@ -160,7 +164,20 @@ async function boot() {
     if (typeof m.n === 'number') hud.setFlakes(m.n);
     if (m.capped) hud.toast('Daily Flake limit reached: come back tomorrow');
   });
-  net.on('board', (m) => drawBoard(town.boardTex, m.rows));
+  const board = { flakes: [], dash: [], page: 0 };
+  const paintBoard = () =>
+    board.page === 0
+      ? drawBoard(town.boardTex, board.flakes)
+      : drawBoard(town.boardTex, board.dash, { title: 'AVALANCHE DASH', sub: 'Best runs (score)' });
+  net.on('board', (m) => {
+    board.flakes = m.rows ?? [];
+    board.dash = m.dash ?? [];
+    paintBoard();
+  });
+  setInterval(() => {
+    board.page = 1 - board.page;
+    paintBoard();
+  }, 9000);
   net.on('close', () => {
     hud.setOnline(0, false);
     hud.toast('Lost the town server');
@@ -172,15 +189,83 @@ async function boot() {
     else if (myTag) tags.say(myTag, text, performance.now());
   };
   addEventListener('keydown', (e) => {
-    if (e.code === 'Enter' && player && !hud.chatOpen && e.target?.tagName !== 'INPUT') {
+    if (e.code === 'Enter' && player && mode === 'town' && !hud.chatOpen && e.target?.tagName !== 'INPUT') {
       e.preventDefault();
       input.keys.clear();
       hud.openChat();
     }
   });
 
+  // ---- mini-games: walk up to a gate and press E
+  let mode = 'town';
+  let me = null;
+  let guestRuns = 0;
+  const OPEN = new Set(['dash', 'mystery']); // Snow Race opens in M4, Snowball Showdown in M6
+  const enterGame = async (gateId) => {
+    if (mode !== 'town' || !me) return;
+    if (me.guest && guestRuns >= 1) {
+      hud.toast('Guests get one run per visit: connect a Sui wallet to keep playing', 3800);
+      return;
+    }
+    mode = 'dash';
+    input.keys.clear();
+    hud.prompt(null);
+    hud.el.style.display = 'none';
+    tags.layer.style.display = 'none';
+    try {
+      if (!dash) {
+        dash = new AvalancheDash(renderer, gltf, { ui });
+        dash.resize();
+      }
+      const daily = gateId !== 'mystery';
+      let again = true;
+      while (again) {
+        let ticket = null;
+        try {
+          ticket = await postJSON('/runs/start', { game: 'dash', mode: daily ? 'daily' : 'random' }, me.token);
+        } catch {
+          /* server unreachable: a local run that isn't saved */
+        }
+        const seed = ticket?.seed ?? Math.floor(Math.random() * 2 ** 31);
+        const result = await dash.run(seed, { prefs, daily: daily && !!ticket });
+        if (me.guest) guestRuns++;
+        let verdict = null;
+        let note = '';
+        if (ticket) {
+          try {
+            verdict = await postJSON('/runs/finish', { runId: ticket.runId, ...result }, me.token);
+            if (typeof verdict.balance === 'number') hud.setFlakes(verdict.balance);
+            if (verdict.capped) note = "You've reached today's Flake limit. Your scores still count.";
+          } catch (e) {
+            note = `Score not saved: ${e.message}`;
+          }
+        } else note = 'Town server offline: this run was not saved.';
+        if (me.guest) note = 'Guest run: connect a Sui wallet to save scores, earn Flakes and run again.';
+        again = await dash.showResults(result, verdict, { canAgain: !me.guest, note });
+      }
+    } catch (e) {
+      console.error(e);
+      hud.toast(`Something went wrong in the Dash: ${e.message}`, 4000);
+    }
+    dash?.close();
+    mode = 'town';
+    hud.el.style.display = '';
+    tags.layer.style.display = '';
+    input.keys.clear();
+    clock.getDelta(); // don't count the time spent in the game as one long town frame
+  };
+  window.__game = {
+    get mode() {
+      return mode;
+    },
+    get dash() {
+      return dash;
+    },
+  };
+
   let title = null;
   const start = (who) => {
+    me = who;
     title?.hide();
     yeti.actions.wave?.stop();
     player = new Player(yeti);
@@ -246,6 +331,12 @@ async function boot() {
     const dt = Math.min(clock.getDelta(), 0.05);
     time += dt;
     uniforms.uTime.value = time;
+    if (mode === 'dash' && dash?.active) {
+      dash.update(dt, input, forcedPhase ?? phaseNow(), time);
+      renderer.render(dash.scene, dash.camera);
+      frameEnd(dt);
+      return;
+    }
     if (player) player.update(dt, input, follow.yaw, town.colliders);
     else yeti.mixer.update(dt);
     follow.update(dt, player?.root.position, time, town.colliders);
@@ -274,12 +365,18 @@ async function boot() {
     if (player) {
       hud.update(st);
       const p = player.root.position;
-      const near = town.gates.find((g) => Math.hypot(p.x - g.x * 0.86, p.z - g.z * 0.86) < 4.2);
-      hud.prompt(near ? `${near.name} · opening soon` : null);
+      const near = mode === 'town' ? town.gates.find((g) => Math.hypot(p.x - g.x * 0.86, p.z - g.z * 0.86) < 4.2) : null;
+      const open = near && OPEN.has(near.id);
+      hud.prompt(near ? (open ? `Press E · ${near.name}` : `${near.name} · opening soon`) : null);
+      if (open && input.consume('KeyE') && !hud.chatOpen) enterGame(near.id);
       hud.stats(showStats ? `${window.__fps} fps · ${renderer.info.render.calls} draws · ${Math.round(renderer.info.render.triangles / 1000)}k tris · ${useBloom ? 'bloom' : 'no bloom'}` : '');
     }
     if (useBloom && composer) composer.render(dt);
     else renderer.render(scene, camera);
+    frameEnd(dt);
+  });
+
+  function frameEnd(dt) {
     input.endFrame();
     fpsT += dt;
     fpsN++;
@@ -300,7 +397,7 @@ async function boot() {
       ld?.classList.add('gone');
       setTimeout(() => ld?.remove(), 600);
     }
-  });
+  }
 }
 
 boot().catch((e) => {
