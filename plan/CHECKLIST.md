@@ -47,17 +47,17 @@ Tick parts in the lane files. This page tracks gates.
 
 ## M5: On-chain core (Nov 22–Dec 1)
 - [x] Start: M2 ledger live, owner chose the hybrid chain layer (2026-11-21)
-- [ ] E3 Move package `move/flurry` (Town, Board, Trophy, Cosmetic, GameCap) with `sui move test`
+- [x] E3 Move package `move/flurry` (Town, Board, Trophy, Cosmetic, GameCap, Display V2) with `sui move test` (8/8). **Testnet publish waits for the owner's OK**
 - [ ] D9 chain writer: batched, server-paid results and Flakes mirror · D10 Walrus replay upload (testnet publisher)
 - [ ] E4 sponsored player transactions (buy, spin) · F3 wardrobe/shop minting cosmetics · E5 zkLogin (could)
 - [ ] Done: a verified Dash/Race result shows on the on-chain board with a replay link; a cosmetic bought with Flakes is owned on testnet
 - [ ] Audit: Move tests pass, fresh deployer key never printed or committed, owner OK'd the testnet publish, Package ID in README
 
 ## M6: NPCs, missions, memory (Dec 2–9)
-- [ ] Start: M5 town registry live (reputation has somewhere to land) or stubbed
-- [ ] A7 snowman NPC model (Blender) · H1 NPC agents in the town room · H2 missions (6–8 templates, daily rotation)
-- [ ] H3 reputation (help/hurt) · H4 Engram memory adapter + offline stand-in · H5 dialogue templates + Workers AI flavour
-- [ ] H6 gossip from the boards (top, richest, most determined) · H7 champion statue in the plaza
+- [x] Start: standing lives in the Ledger now; the on-chain mirror (town::record) follows the M5 publish
+- [x] A7 snowman NPC model (Blender) · H1 NPC agents in the town room · H2 jobs (lost items, cocoa runs, Dash challenges, lanterns at dusk; daily per NPC)
+- [x] H3 reputation (help/hurt/gift/jobs) · H4 Engram memory (queued saves, prefetched recalls; verified live) · H5 templates (Workers AI flavour coded, binding added at deploy)
+- [x] H6 gossip from the boards (top, richest, most determined) · [ ] H7 champion statue in the plaza
 - [ ] Done: help an NPC, leave, come back: it remembers you by name and says so; hurt one and it holds a grudge
 - [ ] Audit: Engram saves stay under the daily limit; no NPC line leaks a full address or anything unkind
 
