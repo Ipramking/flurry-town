@@ -14,6 +14,7 @@ import { requestSuiFromFaucetV2 } from '@mysten/sui/faucet';
 import { Ed25519Keypair } from '@mysten/sui/keypairs/ed25519';
 import { decodeSuiPrivateKey } from '@mysten/sui/cryptography';
 import { Transaction } from '@mysten/sui/transactions';
+import { CATALOG } from '../../shared/cosmetics.js';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const argv = process.argv.slice(2);
@@ -85,19 +86,8 @@ for (const [game, lower] of [['dash', false], ['race', true], ['sumo', false]]) 
   ids.boards[game] = (await run(b, `board ${game}`)).created.find((o) => o.type.endsWith('::board::Board'))?.id ?? null;
 }
 const setup = new Transaction();
-const SHOP = [
-  ['fur:e8761c', 'fur', 'e8761c', 'Ember fur', 1, 30],
-  ['fur:8657da', 'fur', '8657da', 'Aurora fur', 1, 30],
-  ['fur:1da78c', 'fur', '1da78c', 'Pine fur', 1, 30],
-  ['fur:e58bd3', 'fur', 'e58bd3', 'Blossom fur', 1, 30],
-  ['fur:38bdf8', 'fur', '38bdf8', 'Glacier fur', 1, 30],
-  ['fur:f4c84a', 'fur', 'f4c84a', 'Golden fur', 2, 80],
-  ['fur:5c6c88', 'fur', '5c6c88', 'Slate fur', 1, 30],
-  ['acc:headset', 'acc', 'headset', 'Lo-fi headset', 1, 20],
-  ['acc:bandana', 'acc', 'bandana', 'Red bandana', 1, 25],
-  ['acc:jersey', 'acc', 'jersey', 'LOFI jersey', 2, 40],
-  ['acc:halo', 'acc', 'halo', 'Halo', 3, 60],
-];
+// the paid looks from the shared catalogue (free looks need no object)
+const SHOP = CATALOG.filter((c) => c.price > 0).map((c) => [c.sku, c.kind, c.item, c.name, c.rarity, c.price]);
 for (const [sku, kind, item, name, rarity, price] of SHOP) {
   setup.moveCall({
     target: `${ids.package}::cosmetic::stock`,

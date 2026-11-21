@@ -14,6 +14,7 @@ import {
 } from './npcs.js';
 import { NpcMemory } from './memory.js';
 import { flavour } from './voice.js';
+import { allowedLook } from '../../shared/cosmetics.js';
 
 const TICK_MS = 100;
 const ACTIVE_FLAKES = 18;
@@ -276,8 +277,9 @@ export class TownRoom extends DurableObject {
         this.broadcast({ t: 'chat', id: p.id, text });
       }
     } else if (m.t === 'look') {
-      p.fur = FURS.includes(m.fur) ? m.fur : p.fur;
-      p.acc = (Array.isArray(m.acc) ? m.acc : []).filter((a) => ACCS.includes(a)).slice(0, 2);
+      const look = allowedLook(m.fur, m.acc, p.owned ?? new Set());
+      p.fur = look.fur;
+      p.acc = look.acc;
       ws.serializeAttachment(this.attachment(p));
       this.broadcast({ t: 'look', id: p.id, fur: p.fur, acc: p.acc });
       if (!p.guest) this.ledger().setLook(p.addr, p.name, p.fur, p.acc).catch(() => {});
@@ -293,6 +295,8 @@ export class TownRoom extends DurableObject {
       await this.throwAt(ws, p, Number(m.ry));
     } else if (m.t === 'fix') {
       await this.fix(ws, p, String(m.npc));
+    } else if (m.t === 'buy') {
+      await this.buy(ws, p, String(m.sku));
     }
   }
 
@@ -310,8 +314,9 @@ export class TownRoom extends DurableObject {
       name: guest ? `Guest-${String(id).padStart(3, '0')}` : cleanText(m.name).slice(0, 18) || `${auth.addr.slice(0, 6)}…${auth.addr.slice(-4)}`,
       guest,
       addr: auth?.addr ?? null,
-      fur: FURS.includes(m.fur) ? m.fur : FURS[0],
-      acc: (Array.isArray(m.acc) ? m.acc : []).filter((a) => ACCS.includes(a)).slice(0, 2),
+      fur: 'eef3fa',
+      acc: [],
+      owned: new Set(),
       x: 0,
       z: 7,
       ry: Math.PI,
@@ -320,6 +325,14 @@ export class TownRoom extends DurableObject {
       ws,
       lastMove: Date.now(),
     };
+    if (!guest) {
+      try {
+        p.owned = new Set(await this.ledger().owned(p.addr));
+      } catch {
+        p.owned = new Set();
+      }
+    }
+    Object.assign(p, allowedLook(m.fur, m.acc, p.owned)); // you can only wear what's free or yours
     this.players.set(id, p);
     ws.serializeAttachment(this.attachment(p));
     this.startWorld();
@@ -335,7 +348,7 @@ export class TownRoom extends DurableObject {
     this.send(ws, {
       t: 'welcome',
       id,
-      you: { name: p.name, guest },
+      you: { name: p.name, guest, fur: p.fur, acc: p.acc, owned: [...p.owned] },
       players: [...this.players.values()].filter((q) => q.id !== id).map((q) => this.look(q)).concat(this.bots.map((b) => this.look(b))),
       npcs: this.snowmen.map((s) => ({ id: s.id, npc: s.npc, name: s.name, role: NPC[s.npc].role, hat: s.hat, scarf: s.scarf, x: s.x, z: s.z, ry: s.ry, a: s.a })),
       flakes: [...this.flakes].map(([fid, f]) => [fid, f.x, f.z]),
@@ -372,6 +385,25 @@ export class TownRoom extends DurableObject {
       this.send(ws, { t: 'bal', error: 'ledger busy' });
       return 0;
     }
+  }
+
+  // the wardrobe stall: buying a look (wallets only)
+  async buy(ws, p, sku) {
+    if (p.guest) return this.send(ws, { t: 'shop', ok: false, error: 'Connect a Sui wallet to buy looks: they go in your wallet.' });
+    const now = Date.now();
+    if (now - (p.lastBuy ?? 0) < 800) return;
+    p.lastBuy = now;
+    let r;
+    try {
+      r = await this.ledger().buy(p.addr, p.name, sku);
+    } catch {
+      r = { ok: false, error: 'The shop is busy. Try again in a moment.' };
+    }
+    if (r.ok) {
+      p.owned = new Set(r.owned);
+      this.send(ws, { t: 'bal', n: r.flakes });
+    }
+    this.send(ws, { t: 'shop', ...r, sku, owned: [...(p.owned ?? [])] });
   }
 
   // ---------------------------------------------------------------- NPCs

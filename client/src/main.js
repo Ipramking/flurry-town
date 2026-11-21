@@ -14,7 +14,7 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
-import { applyToon, uniforms } from './toon.js';
+import { applyToon, uniforms, tintFur } from './toon.js';
 import { buildTown } from './game/world.js';
 import { DayNight, phaseNow } from './game/daynight.js';
 import { Snowfall } from './game/snow.js';
@@ -22,7 +22,7 @@ import { ChimneySmoke, Glows, Puffs } from './game/fx.js';
 import { Input } from './game/input.js';
 import { FollowCam } from './game/camera.js';
 import { Player } from './game/player.js';
-import { makeYeti } from './game/yeti.js';
+import { makeYeti, dress } from './game/yeti.js';
 import { Remotes, Tags } from './game/remotes.js';
 import { FlakeField } from './game/flakes.js';
 import { drawBoard } from './game/world.js';
@@ -36,6 +36,7 @@ import { Dialogue } from './ui/dialogue.js';
 import { Snowmen } from './world/snowmen.js';
 import { Markers } from './world/markers.js';
 import { Statue } from './world/statue.js';
+import { Wardrobe } from './ui/wardrobe.js';
 
 const P = new URLSearchParams(location.search);
 const forcedPhase = P.has('phase') ? Number(P.get('phase')) : null;
@@ -150,6 +151,25 @@ async function boot() {
   const snowmen = new Snowmen(scene, snowGltf, tags, town.colliders);
   const markers = new Markers(scene, puffs);
   const statue = new Statue(scene, gltf); // the Avalanche Dash record holder, in gold
+  // the Wardrobe stall: wear free looks, buy premium ones (minted to your wallet)
+  const WARDROBE_AT = { x: -10.5, z: 12.5 };
+  let owned = new Set();
+  let myFlakes = 0;
+  const wearLook = (look, { tell = true } = {}) => {
+    prefs = { ...prefs, fur: look.fur, acc: look.acc };
+    savePrefs(prefs);
+    tintFur(yeti.root, `#${look.fur}`);
+    dress(yeti.root, look.acc);
+    if (tell && net.ready) net.send({ t: 'look', fur: look.fur, acc: look.acc });
+  };
+  const wardrobe = new Wardrobe(ui, {
+    onEquip: (look) => wearLook(look),
+    onBuy: (sku) => net.send({ t: 'buy', sku }),
+    onClose: () => {
+      input.enabled = true;
+      input.keys.clear();
+    },
+  });
   const dialogue = new Dialogue(ui, {
     onChoose: (npc, c) => net.send({ t: 'choose', npc, c }),
     onClose: () => {
@@ -180,6 +200,10 @@ async function boot() {
     }
     for (const p of welcome.players) remotes.add(p);
     for (const n of welcome.npcs ?? []) snowmen.add(n);
+    owned = new Set(welcome.you.owned ?? []);
+    myFlakes = welcome.balance ?? 0;
+    // the server only lets you wear free looks and ones you own: show what it decided
+    if (welcome.you.fur && (welcome.you.fur !== prefs.fur || JSON.stringify(welcome.you.acc) !== JSON.stringify(prefs.acc))) wearLook({ fur: welcome.you.fur, acc: welcome.you.acc ?? [] }, { tell: false });
     for (const [id, x, z] of welcome.flakes) flakes.set(id, x, z);
     hud.setFlakes(welcome.balance ?? 0);
     if (welcome.you.guest) hud.toast('Exploring as a guest: Flakes reset when you leave');
@@ -217,8 +241,17 @@ async function boot() {
   });
   net.on('fix', (m) => (fixK = m.k));
   net.on('f', (m) => (m.on ? flakes.set(m.id, m.x, m.z) : flakes.remove(m.id, m.by === net.id)));
+  net.on('shop', (m) => {
+    owned = new Set(m.owned ?? [...owned]);
+    if (typeof m.flakes === 'number') myFlakes = m.flakes;
+    wardrobe.result(m);
+  });
   net.on('bal', (m) => {
-    if (typeof m.n === 'number') hud.setFlakes(m.n);
+    if (typeof m.n === 'number') {
+      hud.setFlakes(m.n);
+      myFlakes = m.n;
+      wardrobe.setFlakes(m.n);
+    }
     if (m.capped) hud.toast('Daily Flake limit reached: come back tomorrow');
   });
   const board = { flakes: [], dash: [], race: [], page: 0 };
@@ -523,7 +556,7 @@ async function boot() {
       const near = mode === 'town' && !folk ? town.gates.find((g) => Math.hypot(p.x - g.x * 0.86, p.z - g.z * 0.86) < 4.2) : null;
       const open = near && OPEN.has(near.id);
       let prompt = null;
-      if (dialogue.isOpen || mode !== 'town') prompt = null;
+      if (dialogue.isOpen || wardrobe.isOpen || mode !== 'town') prompt = null;
       else if (folk?.down) {
         prompt = fixK > 0 && fixK < 1 ? `Rebuilding ${folk.name}… ${Math.round(fixK * 100)}%` : `Hold E · Help ${folk.name} up`;
         if (input.keys.has('KeyE') && net.ready && now - lastFix > 400) {
@@ -537,6 +570,13 @@ async function boot() {
       } else if (near) {
         prompt = open ? `Press E · ${near.name}` : `${near.name} · opening soon`;
         if (open && input.consume('KeyE') && !hud.chatOpen) enterGame(near.id);
+      } else if (!wardrobe.isOpen && Math.hypot(p.x - WARDROBE_AT.x, p.z - WARDROBE_AT.z) < 4.3) {
+        prompt = 'Press E · Wardrobe';
+        if (input.consume('KeyE') && !hud.chatOpen) {
+          input.enabled = false;
+          input.keys.clear();
+          wardrobe.open({ look: { fur: prefs.fur, acc: prefs.acc ?? [] }, owned, flakes: myFlakes, guest: !!me?.guest });
+        }
       }
       hud.prompt(prompt);
       hud.stats(showStats ? `${window.__fps} fps · ${renderer.info.render.calls} draws · ${Math.round(renderer.info.render.triangles / 1000)}k tris · ${useBloom ? 'bloom' : 'no bloom'}` : '');

@@ -5,8 +5,8 @@
 // server -> client: welcome join leave phase st(state) ev over
 import { DurableObject } from 'cloudflare:workers';
 import { readToken } from './auth.js';
-import { FURS, ACCS } from './townmap.js';
 import { SUMO, newWorld, makeYeti, step, botInput } from '../../shared/sumo.js';
+import { allowedLook } from '../../shared/cosmetics.js';
 
 const HZ = 20;
 const DT = 1 / HZ;
@@ -202,14 +202,23 @@ export class ArenaRoom extends DurableObject {
   async hello(ws, m) {
     if (ws.deserializeAttachment()?.id) return;
     const auth = await readToken(this.env.TOKEN_SECRET, m.token);
+    let owned = new Set();
+    if (auth) {
+      try {
+        owned = new Set(await this.ledger().owned(auth.addr));
+      } catch {
+        owned = new Set();
+      }
+    }
+    const look = allowedLook(m.fur, m.acc, owned);
     const id = this.nextId++;
     const p = {
       id,
       name: auth ? cleanName(m.name) || `${auth.addr.slice(0, 6)}…${auth.addr.slice(-4)}` : `Guest-${String(id).padStart(3, '0')}`,
       guest: !auth,
       addr: auth?.addr ?? null,
-      fur: FURS.includes(m.fur) ? m.fur : FURS[0],
-      acc: (Array.isArray(m.acc) ? m.acc : []).filter((a) => ACCS.includes(a)).slice(0, 2),
+      fur: look.fur,
+      acc: look.acc,
       ws,
       input: { mx: 0, mz: 0, shove: false, brace: false },
     };

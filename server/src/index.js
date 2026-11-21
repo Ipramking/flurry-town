@@ -80,6 +80,15 @@ export default {
         return json({ room }, 200, cors);
       }
 
+      // test hook for local runs only: give a wallet Flakes. Needs DEV_TOOLS=1 AND the Worker itself on localhost,
+      // so it can never run in production.
+      if (url.pathname === '/dev/grant' && env.DEV_TOOLS === '1' && ['127.0.0.1', 'localhost'].includes(url.hostname)) {
+        const addr = String(url.searchParams.get('addr') ?? '').toLowerCase();
+        if (!isAddress(addr)) return json({ error: 'bad address' }, 400, cors);
+        const r = await env.LEDGER.get(env.LEDGER.idFromName('main')).earn(addr, shortName(addr), Math.min(300, Number(url.searchParams.get('n') ?? 100)), 'dev');
+        return json(r, 200, cors);
+      }
+
       // what's mirrored on Sui (public ids, queue size, recent transaction digests)
       if (url.pathname === '/chain') {
         return json(await env.LEDGER.get(env.LEDGER.idFromName('main')).chainStatus(), 200, cors);

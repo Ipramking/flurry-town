@@ -3,6 +3,11 @@
 import { FUR_SWATCHES, ACCESSORIES } from '../game/palette.js';
 import { suiWallets, onWalletsChanged, connect, signIn, shortAddr } from '../sui/wallet.js';
 import { fetchJSON } from '../net/net.js';
+import { isFree } from '../../../shared/cosmetics.js';
+
+// the title offers the free looks; the rest are sold at the Wardrobe stall in town
+const FREE_FURS = FUR_SWATCHES.filter((c) => isFree('fur', c));
+const FREE_ACCS = ACCESSORIES.filter((a) => isFree('acc', a));
 
 const ACC_LABELS = { none: 'None', headset: 'Headset', bandana: 'Bandana', halo: 'Halo', jersey: 'Jersey' };
 
@@ -19,8 +24,9 @@ export class Title {
         <p class="tag">A cozy yeti town on Sui. Hang out, play mini-games, collect Flakes.</p>
         <div class="pick">
           <div class="pick-label">Your yeti</div>
-          <div class="swatches">${FUR_SWATCHES.map((c) => `<button class="sw" data-c="${c}" style="--c:#${c}" aria-label="Fur #${c}"></button>`).join('')}</div>
-          <div class="accs">${['none', ...ACCESSORIES].map((a) => `<button class="chip" data-a="${a}">${ACC_LABELS[a]}</button>`).join('')}</div>
+          <div class="swatches">${FREE_FURS.map((c) => `<button class="sw" data-c="${c}" style="--c:#${c}" aria-label="Fur #${c}"></button>`).join('')}</div>
+          <div class="accs">${['none', ...FREE_ACCS].map((a) => `<button class="chip" data-a="${a}">${ACC_LABELS[a]}</button>`).join('')}</div>
+          <div class="pick-more">More looks (Golden fur, Halo, the LOFI jersey…) at the Wardrobe in town</div>
         </div>
         <div class="actions">
           <button class="btn primary connect">Connect Sui wallet</button>

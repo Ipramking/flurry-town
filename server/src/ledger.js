@@ -4,6 +4,7 @@ import { DurableObject } from 'cloudflare:workers';
 import { maxDistance, flakesWithin, dailySeed } from '../../shared/dash-track.js';
 import { CHECKPOINTS, FLAKES as RACE_FLAKES, IDEAL, PAR } from '../../shared/race-track.js';
 import { ChainWriter, mergeOps } from './chain.js';
+import { SKU } from '../../shared/cosmetics.js';
 
 export const DAILY_CAP = 300; // Flakes a wallet can earn per UTC day (town + games)
 export const ROOM_CAP = 30;
@@ -95,6 +96,8 @@ export class Ledger extends DurableObject {
     // what goes on-chain next (batched by the alarm), and what went (digests, for "verified on Sui" links)
     this.sql.exec('CREATE TABLE IF NOT EXISTS chain_queue (id INTEGER PRIMARY KEY AUTOINCREMENT, op TEXT NOT NULL, tries INTEGER NOT NULL DEFAULT 0, at INTEGER NOT NULL)');
     this.sql.exec('CREATE TABLE IF NOT EXISTS chain_log (at INTEGER NOT NULL, digest TEXT, ops INTEGER, error TEXT)');
+    // wardrobe: looks each wallet has bought (each is also minted as a Cosmetic object in that wallet)
+    this.sql.exec('CREATE TABLE IF NOT EXISTS owned (addr TEXT NOT NULL, sku TEXT NOT NULL, at INTEGER NOT NULL, PRIMARY KEY (addr, sku))');
     this.chain = new ChainWriter(env);
   }
 
@@ -386,6 +389,22 @@ export class Ledger extends DurableObject {
     );
     const wins = this.sql.exec('SELECT score FROM bests WHERE game = ? AND addr = ?', game, addr).toArray()[0]?.score ?? 1;
     await this.queueChain({ kind: 'post', game, lower: false, addr, name, score: wins, replay: '' });
+  }
+
+  async owned(addr) {
+    return this.sql.exec('SELECT sku FROM owned WHERE addr = ?', addr).toArray().map((r) => r.sku);
+  }
+
+  // buy a look with Flakes: the price leaves the balance, the look is yours, and a Cosmetic is minted to your wallet
+  async buy(addr, name, sku) {
+    const item = SKU[sku];
+    if (!item || item.price <= 0) return { ok: false, error: 'That one is not for sale.' };
+    if (this.sql.exec('SELECT 1 FROM owned WHERE addr = ? AND sku = ?', addr, sku).toArray().length) return { ok: false, error: 'Already yours!' };
+    const paid = await this.spend(addr, item.price, `shop:${sku}`);
+    if (!paid.ok) return { ok: false, error: `You need ${item.price} Flakes for that.`, flakes: paid.flakes };
+    this.sql.exec('INSERT INTO owned (addr, sku, at) VALUES (?, ?, ?)', addr, sku, Date.now());
+    await this.queueChain({ kind: 'grant', addr, sku });
+    return { ok: true, flakes: paid.flakes, owned: await this.owned(addr) };
   }
 
   async pickRoom() {
