@@ -57,7 +57,7 @@ Tick parts in the lane files. This page tracks gates.
 - [x] Start: standing lives in the Ledger now; the on-chain mirror (town::record) follows the M5 publish
 - [x] A7 snowman NPC model (Blender) · H1 NPC agents in the town room · H2 jobs (lost items, cocoa runs, Dash challenges, lanterns at dusk; daily per NPC)
 - [x] H3 reputation (help/hurt/gift/jobs) · H4 Engram memory (queued saves, prefetched recalls; verified live) · H5 templates (Workers AI flavour coded, binding added at deploy)
-- [x] H6 gossip from the boards (top, richest, most determined) · [ ] H7 champion statue in the plaza
+- [x] H6 gossip from the boards (top, richest, most determined) · [x] H7 champion statue in the plaza
 - [ ] Done: help an NPC, leave, come back: it remembers you by name and says so; hurt one and it holds a grudge
 - [ ] Audit: Engram saves stay under the daily limit; no NPC line leaks a full address or anything unkind
 

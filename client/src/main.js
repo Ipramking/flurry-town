@@ -39,6 +39,7 @@ import { Markers } from './world/markers.js';
 import { Statue } from './world/statue.js';
 import { Wardrobe } from './ui/wardrobe.js';
 import { LuckyWheel } from './ui/lucky.js';
+import { Minimap } from './ui/minimap.js';
 import { sound } from './audio/sound.js';
 
 const P = new URLSearchParams(location.search);
@@ -104,6 +105,9 @@ async function boot() {
   const follow = new FollowCam(camera, renderer.domElement);
   follow.showcase = SHOWCASE_AT;
   const hud = new Hud(ui);
+  const minimap = new Minimap(ui);
+  minimap.show(false);
+  let mapT = 0;
 
   const loader = new GLTFLoader();
   const [gltf, snowGltf] = await Promise.all([loader.loadAsync('/models/yeti.glb'), loader.loadAsync('/models/snowman.glb')]);
@@ -514,9 +518,48 @@ async function boot() {
     },
   };
 
+  // first visit: one card with the basics (remembered in this browser)
+  const welcome = () => {
+    const force = P.has('welcome');
+    if (!force && (P.has('guest') || P.has('devtoken'))) return; // test shortcuts skip it
+    try {
+      if (!force && localStorage.getItem('ft.welcomed')) return;
+      localStorage.setItem('ft.welcomed', '1');
+    } catch {
+      if (!force) return;
+    }
+    const el = document.createElement('div');
+    el.className = 'welcome';
+    el.innerHTML = `<h2>Welcome to Flurry Town!</h2>
+      <ul>
+        <li><b>WASD</b> to walk, <b>Shift</b> to run, <b>Space</b> to jump, <b>1–6</b> to emote, <b>Enter</b> to chat</li>
+        <li>Grab the glowing <b>Flakes</b>. Talk to townsfolk with <b>E</b>: they have jobs, and they remember you</li>
+        <li>Gates: north <b>Avalanche Dash</b>, east <b>Snow Race</b>, west <b>Yeti Arena</b>, south <b>Mystery</b></li>
+        <li>South-east of the plaza: the <b>Lucky Igloo</b>. South-west: the <b>Wardrobe</b>. The map is bottom right</li>
+      </ul>
+      <button class="btn primary">Let's go! <kbd>Enter</kbd></button>`;
+    ui.appendChild(el);
+    requestAnimationFrame(() => el.classList.add('on'));
+    const done = () => {
+      removeEventListener('keydown', onKey, true);
+      el.classList.remove('on');
+      setTimeout(() => el.remove(), 300);
+    };
+    const onKey = (e) => {
+      if (e.code === 'Enter' || e.code === 'Escape' || e.code === 'Space') {
+        e.preventDefault();
+        e.stopPropagation();
+        done();
+      }
+    };
+    el.querySelector('button').onclick = done;
+    setTimeout(() => addEventListener('keydown', onKey, true), 400);
+  };
+
   let title = null;
   const start = (who) => {
     me = who;
+    setTimeout(welcome, 1200);
     title?.hide();
     yeti.actions.wave?.stop();
     player = new Player(yeti);
@@ -590,6 +633,7 @@ async function boot() {
     time += dt;
     uniforms.uTime.value = time;
     const game = { dash, race, sumo, snowball }[mode] ?? null;
+    minimap.show(!!player && !game?.active && mode === 'town');
     if (game?.active) {
       game.update(dt, input, forcedPhase ?? phaseNow(), time);
       renderer.render(game.scene, game.camera);
@@ -660,6 +704,22 @@ async function boot() {
         net.send({ t: 'take', id: item });
       }
       tags.place(myTag, pp, camera, now, innerWidth, innerHeight);
+      mapT -= dt;
+      if (mapT <= 0) {
+        mapT = 0.1;
+        const dots = [];
+        for (const f of flakes.items.values()) dots.push({ x: f.x, z: f.z, kind: f.gold ? 'gold' : 'flake' });
+        for (const s of snowmen.map.values()) dots.push({ x: s.pos.x, z: s.pos.z, kind: 'snowman' });
+        for (const r of remotes.map.values()) {
+          if (!r.yeti.root.visible && !r.npc) continue;
+          const q = r.yeti.root.position;
+          dots.push({ x: q.x, z: q.z, kind: r.npc ? 'yeti' : 'player' });
+        }
+        for (const it of markers.items.values()) dots.push({ x: it.x, z: it.z, kind: 'item' });
+        const goal = quest?.goal ? npcPos(quest.goal) : null;
+        if (goal) dots.push({ x: goal.x, z: goal.z, kind: 'goal' });
+        minimap.draw({ x: pp.x, z: pp.z, ry: player.root.rotation.y }, dots, time);
+      }
       hud.setOnline(remotes.players + 1, net.ready, remotes.count - remotes.players + snowmen.map.size);
     }
     if (player) {

@@ -48,7 +48,7 @@ flowchart LR
 
 **On Sui** (`move/flurry`, 10 Move unit tests):
 - `town`: player profiles, a Flakes mirror (credits and in-game spends), and how each NPC feels about each player.
-- `board`: per-game leaderboards (Dash points, Race times, Sumo wins). Each entry has a slot for a Walrus replay id.
+- `board`: per-game leaderboards (Dash points, Race times, Ice Sumo and Snowball Showdown wins). Each entry has a slot for a Walrus replay id.
 - `trophy`: soulbound trophies (`key` only, so they can't be transferred).
 - `cosmetic`: furs and accessories as owned objects, with a shop catalogue; wallets show them through Display V2.
 - `lucky`: the prize wheel. `spin` is a private `entry` function using `sui::random`, so nothing can wrap it and
@@ -99,6 +99,7 @@ cd client && npm install && npm run dev     # http://localhost:5173
 sui start --with-faucet --force-regenesis
 cd server && node chain/keys.mjs && node chain/publish.mjs --network localnet
 # then restart the server: it picks up the deployment from .dev.vars
+# a board added later (e.g. snowball) opens on an existing deployment with: node chain/boards.mjs --network localnet
 ```
 
 Optional: `ENGRAM_API_KEY` in `server/.dev.vars` (a team key that can only save and recall) turns on NPC memories.
