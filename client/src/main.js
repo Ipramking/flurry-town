@@ -41,6 +41,7 @@ import { Wardrobe } from './ui/wardrobe.js';
 import { LuckyWheel } from './ui/lucky.js';
 import { Minimap } from './ui/minimap.js';
 import { TrophyCase } from './ui/trophies.js';
+import { Settings } from './ui/settings.js';
 import { sound } from './audio/sound.js';
 
 const P = new URLSearchParams(location.search);
@@ -109,8 +110,29 @@ async function boot() {
   const minimap = new Minimap(ui);
   minimap.show(false);
   const trophyCase = new TrophyCase(ui);
+  // settings: mouse look, volumes, shadows (applied now, and live as they change)
+  const settings = new Settings(ui, {
+    onChange: (v, k) => {
+      follow.sens = v.sens;
+      follow.invert = v.invert;
+      sound.setVolumes(v.music, v.sfx);
+      if (k === 'shadows') {
+        renderer.shadowMap.enabled = v.shadows && P.get('shadows') !== '0';
+        for (const s of [scene, dash?.scene, race?.scene, sumo?.scene, snowball?.scene]) {
+          s?.traverse((o) => {
+            if (o.material) for (const m of [].concat(o.material)) m.needsUpdate = true;
+          });
+        }
+      }
+    },
+  });
+  follow.sens = settings.values.sens;
+  follow.invert = settings.values.invert;
+  sound.setVolumes(settings.values.music, settings.values.sfx);
+  renderer.shadowMap.enabled = settings.values.shadows && P.get('shadows') !== '0';
+  hud.el.querySelector('.gear')?.addEventListener('click', () => settings.toggle());
   // mouse look: allowed in town while nothing wants the cursor
-  follow.canLock = () => mode === 'town' && !!player && !dialogue.isOpen && !wardrobe.isOpen && !lucky.isOpen && !trophyCase.isOpen && !hud.chatOpen && !document.querySelector('.welcome');
+  follow.canLock = () => mode === 'town' && !!player && !dialogue.isOpen && !wardrobe.isOpen && !lucky.isOpen && !trophyCase.isOpen && !settings.isOpen && !hud.chatOpen && !document.querySelector('.welcome');
   let lookTold = false;
   let cursorHidden = false;
   follow.onLock = (on) => {
@@ -778,8 +800,9 @@ async function boot() {
       let prompt = null;
       const doorD = Math.hypot(p.x - LUCKY_DOOR.x, p.z - LUCKY_DOOR.z);
       const atDoor = doorD < 2.8 && (!folk || doorD < folk.d); // whichever is closer: the igloo door or a townsfolk
-      if (mode === 'town' && !dialogue.isOpen && !wardrobe.isOpen && !lucky.isOpen && !hud.chatOpen && input.consume('KeyT')) trophyCase.toggle();
-      if (dialogue.isOpen || wardrobe.isOpen || lucky.isOpen || trophyCase.isOpen || mode !== 'town') prompt = null;
+      if (mode === 'town' && !dialogue.isOpen && !wardrobe.isOpen && !lucky.isOpen && !hud.chatOpen && !settings.isOpen && input.consume('KeyT')) trophyCase.toggle();
+      if (mode === 'town' && !dialogue.isOpen && !wardrobe.isOpen && !lucky.isOpen && !hud.chatOpen && !trophyCase.isOpen && input.consume('KeyO')) settings.toggle();
+      if (dialogue.isOpen || wardrobe.isOpen || lucky.isOpen || trophyCase.isOpen || settings.isOpen || mode !== 'town') prompt = null;
       else if (atDoor) {
         prompt = 'Press E · Lucky Igloo';
         if (input.consume('KeyE') && !hud.chatOpen) {

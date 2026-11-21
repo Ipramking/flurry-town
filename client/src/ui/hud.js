@@ -16,6 +16,7 @@ export class Hud {
           <div class="pill online" title="Yetis in this town"><span class="dot"></span><b class="count">1</b><span class="lbl">online</span></div>
           <div class="pill time"><span class="ico"></span><b class="label"></b><span class="clock"></span></div>
           <div class="pill flakes" title="Flakes">${ICONS.flake}<b class="count">0</b></div>
+          <button class="pill gear" title="Settings (O)" aria-label="Settings"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M4 7h9M19 7h1M4 17h3M13 17h7"/><circle cx="16" cy="7" r="2.6"/><circle cx="10" cy="17" r="2.6"/></svg></button>
         </div>
       </div>
       <div class="hint">WASD move · Shift run · Space jump · 1–6 emotes · Enter to chat · click to look around (Esc frees the mouse) · wheel to zoom</div>

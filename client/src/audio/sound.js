@@ -294,6 +294,15 @@ export class Sound {
     return !!this.ctx && !this.muted;
   }
 
+  // the settings sliders (0..1 each)
+  setVolumes(music, sfx) {
+    this.musicVol = Math.max(0, Math.min(1, Number(music)));
+    this.sfxVol = Math.max(0, Math.min(1, Number(sfx)));
+    if (!this.ctx) return;
+    this.music?.gain.setTargetAtTime(this.musicVol, this.ctx.currentTime, 0.05);
+    this.sfx?.gain.setTargetAtTime(this.sfxVol, this.ctx.currentTime, 0.05);
+  }
+
   toggleMute() {
     this.muted = !this.muted;
     try {
