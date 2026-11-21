@@ -30,6 +30,7 @@ import { Net, WS, fetchJSON, postJSON } from './net/net.js';
 import { AvalancheDash } from './games/dash.js';
 import { SnowRace } from './games/race.js';
 import { IceSumo } from './games/sumo.js';
+import { SnowballShowdown } from './games/snowball.js';
 import { Hud } from './ui/hud.js';
 import { Title } from './ui/title.js';
 import { Dialogue } from './ui/dialogue.js';
@@ -123,6 +124,7 @@ async function boot() {
   let dash = null; // Avalanche Dash scene, built on the first visit to its gate
   let race = null; // Snow Race course, built on the first visit to its gate
   let sumo = null; // Ice Sumo arena, built on the first visit
+  let snowball = null; // Snowball Showdown field, built on the first visit
   // during the title, shift the view so the yeti sits beside the title card
   const layout = () => {
     const w = innerWidth;
@@ -135,6 +137,7 @@ async function boot() {
     dash?.resize();
     race?.resize();
     sumo?.resize();
+    snowball?.resize();
     camera.aspect = w / h;
     if (player) camera.clearViewOffset();
     else camera.setViewOffset(w, h, -w * 0.2, 0, w, h);
@@ -187,7 +190,14 @@ async function boot() {
     },
   });
   const dialogue = new Dialogue(ui, {
-    onChoose: (npc, c) => net.send({ t: 'choose', npc, c }),
+    onChoose: (npc, c) => {
+      if (npc === 'arena') {
+        dialogue.close();
+        if (c === 'sumo' || c === 'snowball') setTimeout(() => enterGame(c), 0);
+        return;
+      }
+      net.send({ t: 'choose', npc, c });
+    },
     onClose: () => {
       input.enabled = true;
       input.keys.clear();
@@ -350,7 +360,14 @@ async function boot() {
       hud.toast('Guests get one run per visit: connect a Sui wallet to keep playing', 3800);
       return;
     }
-    const game = gateId === 'mystery' ? (Math.random() < 0.5 ? 'dash' : 'race') : gateId === 'snowball' ? 'sumo' : gateId;
+    if (gateId === 'arena') {
+      // the Yeti Arena: pick a fight
+      input.enabled = false;
+      input.keys.clear();
+      dialogue.open({ npc: 'arena', name: 'Yeti Arena', line: 'Two fights tonight. Push them off the ice, or snowball them silly?', choices: [['sumo', 'Ice Sumo (every yeti for themselves)'], ['snowball', 'Snowball Showdown (teams)'], ['bye', 'Not now']], mood: 'wave' });
+      return;
+    }
+    const game = gateId === 'mystery' ? (Math.random() < 0.5 ? 'dash' : 'race') : gateId;
     if (gateId === 'mystery') hud.toast(game === 'race' ? 'The Mystery Gate opens onto... Flurry Peak!' : 'The Mystery Gate opens onto... a mystery canyon!', 2200);
     mode = game;
     input.keys.clear();
@@ -358,7 +375,7 @@ async function boot() {
     hud.el.style.display = 'none';
     tags.layer.style.display = 'none';
     try {
-      if (game === 'sumo') await playSumo();
+      if (game === 'sumo' || game === 'snowball') await playArena(game);
       else if (game === 'race') await playRace();
       else await playDash(gateId !== 'mystery');
     } catch (e) {
@@ -373,12 +390,12 @@ async function boot() {
     input.keys.clear();
     clock.update(); // don't count the time spent in the game as one long town frame
   };
-  const playSumo = async () => {
-    if (!sumo) {
-      sumo = new IceSumo(renderer, gltf, { ui });
-      sumo.resize();
-    }
-    const res = await sumo.play({ prefs, token: me.token, name: me.name, guest: me.guest });
+  const playArena = async (kind) => {
+    if (kind === 'sumo' && !sumo) sumo = new IceSumo(renderer, gltf, { ui });
+    if (kind === 'snowball' && !snowball) snowball = new SnowballShowdown(renderer, gltf, { ui });
+    const game = kind === 'sumo' ? sumo : snowball;
+    game.resize();
+    const res = await game.play({ prefs, token: me.token, name: me.name, guest: me.guest });
     if (typeof res?.balance === 'number') hud.setFlakes(res.balance);
     if (me.guest && res?.rounds) guestRuns++;
   };
@@ -476,6 +493,9 @@ async function boot() {
     get sumo() {
       return sumo;
     },
+    get snowball() {
+      return snowball;
+    },
     get race() {
       return race;
     },
@@ -556,7 +576,7 @@ async function boot() {
     const dt = Math.min(clock.getDelta(), 0.05);
     time += dt;
     uniforms.uTime.value = time;
-    const game = mode === 'dash' ? dash : mode === 'race' ? race : mode === 'sumo' ? sumo : null;
+    const game = { dash, race, sumo, snowball }[mode] ?? null;
     if (game?.active) {
       game.update(dt, input, forcedPhase ?? phaseNow(), time);
       renderer.render(game.scene, game.camera);
@@ -661,7 +681,7 @@ async function boot() {
         if (input.consume('KeyE') && !hud.chatOpen && net.ready) net.send({ t: 'talk', npc: folk.npc });
       } else if (near) {
         prompt = open ? `Press E · ${near.name}` : `${near.name} · opening soon`;
-        if (open && input.consume('KeyE') && !hud.chatOpen) enterGame(near.id);
+        if (open && input.consume('KeyE') && !hud.chatOpen) enterGame(near.id === 'snowball' ? 'arena' : near.id);
       } else if (!wardrobe.isOpen && Math.hypot(p.x - WARDROBE_AT.x, p.z - WARDROBE_AT.z) < 4.3) {
         prompt = 'Press E · Wardrobe';
         if (input.consume('KeyE') && !hud.chatOpen) {

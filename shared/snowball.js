@@ -74,6 +74,48 @@ function collide(y) {
   }
 }
 
+
+// one yeti's movement for a step: walking, scooping (stand still, hold R), walls, facing the aim.
+// The server runs it in step(); the client runs it to predict its own yeti without input lag.
+export function move(y, inp, dt) {
+  const S = SNOW;
+  let mx = Number(inp.mx) || 0;
+  let mz = Number(inp.mz) || 0;
+  const m = Math.hypot(mx, mz);
+  if (m > 1) {
+    mx /= m;
+    mz /= m;
+  }
+  // scooping: stand still and hold R to make snowballs
+  y.scooping = !!inp.scoop && m < 0.1 && y.ammo < S.AMMO;
+  if (y.scooping) {
+    y.scoop += dt;
+    while (y.scoop >= S.SCOOP_EACH && y.ammo < S.AMMO) {
+      y.scoop -= S.SCOOP_EACH;
+      y.ammo++;
+    }
+  } else y.scoop = 0;
+  const slow = y.scooping ? 0 : 1;
+  y.vx += mx * S.ACCEL * slow * dt;
+  y.vz += mz * S.ACCEL * slow * dt;
+  const damp = Math.exp(-S.DAMP * dt);
+  y.vx *= damp;
+  y.vz *= damp;
+  const sp = Math.hypot(y.vx, y.vz);
+  if (sp > S.MAX_SPEED) {
+    y.vx *= S.MAX_SPEED / sp;
+    y.vz *= S.MAX_SPEED / sp;
+  }
+  y.x += y.vx * dt;
+  y.z += y.vz * dt;
+  collide(y);
+  // aim decides where you face; throwing spends a snowball
+  const ax = Number(inp.ax) || 0;
+  const az = Number(inp.az) || 0;
+  if (Math.hypot(ax, az) > 0.01) y.ry = Math.atan2(ax, az);
+  else if (m > 0.1) y.ry = Math.atan2(mx, mz);
+}
+
 const inWall = (x, z) => WALLS.some(([wx, wz, hw, hd]) => Math.abs(x - wx) < hw && Math.abs(z - wz) < hd);
 
 // inputs: Map id -> { mx, mz (move), ax, az (aim direction), throw (pressed), scoop (held) }
@@ -97,41 +139,7 @@ export function step(world, inputs, dt) {
       continue;
     }
     const inp = inputs.get(y.id) ?? {};
-    let mx = Number(inp.mx) || 0;
-    let mz = Number(inp.mz) || 0;
-    const m = Math.hypot(mx, mz);
-    if (m > 1) {
-      mx /= m;
-      mz /= m;
-    }
-    // scooping: stand still and hold R to make snowballs
-    y.scooping = !!inp.scoop && m < 0.1 && y.ammo < S.AMMO;
-    if (y.scooping) {
-      y.scoop += dt;
-      while (y.scoop >= S.SCOOP_EACH && y.ammo < S.AMMO) {
-        y.scoop -= S.SCOOP_EACH;
-        y.ammo++;
-      }
-    } else y.scoop = 0;
-    const slow = y.scooping ? 0 : 1;
-    y.vx += mx * S.ACCEL * slow * dt;
-    y.vz += mz * S.ACCEL * slow * dt;
-    const damp = Math.exp(-S.DAMP * dt);
-    y.vx *= damp;
-    y.vz *= damp;
-    const sp = Math.hypot(y.vx, y.vz);
-    if (sp > S.MAX_SPEED) {
-      y.vx *= S.MAX_SPEED / sp;
-      y.vz *= S.MAX_SPEED / sp;
-    }
-    y.x += y.vx * dt;
-    y.z += y.vz * dt;
-    collide(y);
-    // aim decides where you face; throwing spends a snowball
-    const ax = Number(inp.ax) || 0;
-    const az = Number(inp.az) || 0;
-    if (Math.hypot(ax, az) > 0.01) y.ry = Math.atan2(ax, az);
-    else if (m > 0.1) y.ry = Math.atan2(mx, mz);
+    move(y, inp, dt);
     if (inp.throw && y.cool <= 0 && y.ammo > 0 && !y.scooping) {
       const dx = Math.sin(y.ry);
       const dz = Math.cos(y.ry);

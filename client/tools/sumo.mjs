@@ -36,6 +36,9 @@ await page.goto(`http://127.0.0.1:${port}/index.html?${opt('q', 'guest=1&phase=0
 await page.waitForFunction(() => window.__ready, null, { timeout: 120000 });
 await page.waitForTimeout(1500);
 await page.keyboard.press('KeyE');
+await page.waitForSelector('.dialogue.on', { timeout: 8000 }); // the Yeti Arena asks which fight
+await page.waitForTimeout(400);
+await page.keyboard.press('Digit1');
 await page.waitForFunction(() => window.__game?.mode === 'sumo', null, { timeout: 10000 });
 await page.waitForTimeout(1500);
 await page.screenshot({ path: `${out}-1-lobby.png` });

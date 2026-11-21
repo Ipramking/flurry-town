@@ -227,3 +227,19 @@ button { font: inherit; cursor: pointer; }
 .event-banner { position: absolute; left: 50%; top: 64px; transform: translate(-50%, -6px); opacity: 0; transition: opacity 0.4s, transform 0.4s; background: linear-gradient(90deg, #8657da, #2f6bd1, #1da78c); color: #fff; border: 3px solid var(--ink); border-radius: 999px; padding: 8px 18px; font: 800 16px Gluten, Nunito, sans-serif; box-shadow: 0 4px 0 var(--ink), 0 0 24px rgba(124, 216, 255, 0.45); white-space: nowrap; }
 .event-banner.on { opacity: 1; transform: translate(-50%, 0); animation: ft-glow 2.4s ease-in-out infinite; }
 @keyframes ft-glow { 50% { box-shadow: 0 4px 0 var(--ink), 0 0 36px rgba(180, 140, 255, 0.7); } }
+
+/* ---- Snowball Showdown */
+.snowball .team-blue { background: rgba(47, 107, 209, 0.85); }
+.snowball .team-orange { background: rgba(232, 118, 28, 0.85); }
+.snowball .dash-top .pill.big span { color: #fff; opacity: 0.85; }
+.ntag.team-blue .nm { background: rgba(47, 107, 209, 0.85); }
+.ntag.team-orange .nm { background: rgba(232, 118, 28, 0.85); }
+.sb-me { position: absolute; left: 50%; bottom: 64px; transform: translateX(-50%); display: flex; align-items: center; gap: 14px; background: var(--glass); border: 3px solid var(--ink); border-radius: 999px; padding: 6px 14px; box-shadow: 0 3px 0 var(--ink); z-index: 3; }
+.sb-warm, .sb-ammo { display: flex; gap: 4px; }
+.sb-heart { width: 16px; height: 16px; border-radius: 50%; background: radial-gradient(circle at 35% 35%, #ffd27a, #ff6a3d); border: 2px solid var(--ink); }
+.sb-heart.cold { background: radial-gradient(circle at 35% 35%, #e6f4ff, #7cc3f0); }
+.sb-ball { width: 14px; height: 14px; border-radius: 50%; background: radial-gradient(circle at 35% 35%, #fff, #cfe3f6); border: 2px solid var(--ink); }
+.sb-ball.empty { background: transparent; border-style: dashed; opacity: 0.5; }
+.sb-me.scooping .sb-ammo { animation: ft-bump 0.35s ease-out infinite; }
+.sb-tip { font-weight: 900; font-size: 13px; color: var(--warm); min-width: 0; }
+.sb-tip:empty { display: none; }
