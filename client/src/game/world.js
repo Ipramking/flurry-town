@@ -147,18 +147,7 @@ export function buildTown({ quality = 'high' } = {}) {
   }
   circle(0, 0, 3.0);
 
-  // snowmen and benches round the plaza
-  for (const [x, z, ry] of [[6.5, 5.5, -0.8], [-7.2, -4.8, 2.4]]) {
-    T.add(new THREE.SphereGeometry(0.62, 14, 10), 'Snow', M(x, 0.55, z));
-    T.add(new THREE.SphereGeometry(0.46, 14, 10), 'Snow', M(x, 1.42, z));
-    T.add(new THREE.SphereGeometry(0.33, 12, 9), 'Snow', M(x, 2.08, z));
-    const fx = Math.sin(ry);
-    const fz = Math.cos(ry);
-    T.add(new THREE.ConeGeometry(0.06, 0.34, 8), 'Orange', M(x + fx * 0.42, 2.06, z + fz * 0.42, ry, 1, 1, 1, Math.PI / 2));
-    for (const s of [-1, 1]) T.add(new THREE.SphereGeometry(0.045, 6, 5), 'Ink', M(x + fx * 0.29 + Math.cos(ry) * 0.1 * s, 2.16, z + fz * 0.29 - Math.sin(ry) * 0.1 * s));
-    T.add(new THREE.TorusGeometry(0.34, 0.07, 6, 16), 'Red', M(x, 1.78, z, 0, 1, 1, 1, Math.PI / 2));
-    circle(x, z, 0.7);
-  }
+  // benches round the plaza (the snowmen beside them are townsfolk now: world/snowmen.js)
   for (const a of [0.55, 2.1, 3.7, 5.3]) {
     const x = Math.cos(a) * 8.2;
     const z = Math.sin(a) * 8.2;

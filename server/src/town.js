@@ -52,6 +52,7 @@ export class TownRoom extends DurableObject {
     this.lastBoard = '';
     this.boardAt = 0;
     this.gossipCache = { at: 0, g: null };
+    this.ticks = 0;
     this.memory = new NpcMemory(env, { memoryQuota: (d, i) => this.ledger().memoryQuota(d, i) });
     for (const ws of ctx.getWebSockets()) {
       const p = ws.deserializeAttachment();
@@ -120,6 +121,7 @@ export class TownRoom extends DurableObject {
         this.spawnFlake();
       }
     }
+    if (++this.ticks % 20 === 0) this.prefetchMemories();
     const p = [];
     for (const q of this.players.values()) p.push([q.id, r2(q.x), r2(q.z), r2(q.ry), q.a]);
     for (const b of this.bots) p.push([b.id, r2(b.x), r2(b.z), r2(b.ry), b.a]);
@@ -156,6 +158,23 @@ export class TownRoom extends DurableObject {
     b.z += (dz / d) * step;
     b.ry = Math.atan2(dx, dz);
     b.a = 'walk';
+  }
+
+  // walking up to an NPC fetches what it remembers about you from Engram, so the hello can quote its diary
+  prefetchMemories() {
+    if (!this.memory.live) return;
+    let budget = 2;
+    for (const p of this.players.values()) {
+      if (p.guest) continue;
+      for (const e of [...this.bots, ...this.snowmen]) {
+        if (budget <= 0) return;
+        if (Math.hypot(e.x - p.x, e.z - p.z) > 10) continue;
+        const name = NPC[e.npc].name;
+        if (this.memory.cached(name, p.name) || this.memory.inflight.has(`${name}|${p.name}`)) continue;
+        budget--;
+        this.ctx.waitUntil(this.memory.recall(name, p.name));
+      }
+    }
   }
 
   snowAnim(s, a, ms = 0, then = 'idle') {
@@ -478,8 +497,12 @@ export class TownRoom extends DurableObject {
     }
     const st = await this.standing(key, p); // as it was before this visit (first meeting = stranger)
     if (!st?.met) await this.npcEvent(key, p, 'met');
+    // the diary quote comes from the prefetch cache (never wait on the network while someone is talking)
     let memory = null;
-    if (!p.guest && this.memory.live) memory = (await this.memory.recall(def.name, p.name))[0]?.text ?? null;
+    if (!p.guest && this.memory.live) {
+      memory = this.memory.cached(def.name, p.name)?.[0]?.text ?? null;
+      if (!memory) this.ctx.waitUntil(this.memory.recall(def.name, p.name));
+    }
     const g = greeting(def, p.name, st, { memory, visit: p.visits, day: today() });
     let text = g.line;
     const choices = [];

@@ -143,3 +143,25 @@ button { font: inherit; cursor: pointer; }
 .race-pop.gold { color: var(--warm); }
 .race-pop.cyan { color: var(--ice); }
 .race-pop.warn { color: #ffb3a8; }
+
+/* ---- townsfolk: dialogue and the job card */
+.dialogue { position: absolute; left: 50%; bottom: 26px; width: min(620px, 92vw); transform: translate(-50%, 14px); opacity: 0; visibility: hidden; transition: opacity 0.2s, transform 0.2s, visibility 0s 0.2s; background: var(--snow); color: var(--ink); border: 3px solid var(--ink); border-radius: 22px; padding: 16px 20px 14px; box-shadow: 0 6px 0 var(--ink); pointer-events: auto; }
+.dialogue.on { opacity: 1; visibility: visible; transform: translate(-50%, 0); transition: opacity 0.2s, transform 0.2s; }
+.dialogue .who { position: absolute; top: -18px; left: 18px; display: flex; gap: 8px; align-items: center; background: var(--blue); color: #fff; border: 3px solid var(--ink); border-radius: 999px; padding: 3px 14px; box-shadow: 0 3px 0 var(--ink); }
+.dialogue .who b { font: 800 18px Gluten, Nunito, sans-serif; }
+.dialogue .who .mood { font-size: 11px; font-weight: 900; letter-spacing: 0.8px; text-transform: uppercase; opacity: 0.8; }
+.dialogue[data-mood='grumpy'] .who { background: var(--red, #d9453d); }
+.dialogue[data-mood='happy'] .who { background: #1da78c; }
+.dialogue .line { margin: 8px 0 12px; font-size: 17px; font-weight: 800; line-height: 1.45; min-height: 2.9em; }
+.dialogue .choices { display: flex; flex-wrap: wrap; gap: 8px; }
+.dialogue .choice { display: inline-flex; align-items: center; gap: 8px; border: 2.5px solid var(--ink); border-radius: 999px; background: #fff; color: var(--ink); padding: 7px 14px 7px 8px; font: 800 14px Nunito, sans-serif; box-shadow: 0 3px 0 var(--ink); cursor: pointer; }
+.dialogue .choice:hover { background: #e9f4ff; }
+.dialogue .choice.good { background: var(--warm); }
+.dialogue .choice kbd { display: inline-grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; background: var(--ink); color: #fff; font: 900 11px Nunito, sans-serif; }
+.quest { position: absolute; top: 64px; left: 12px; display: none; flex-direction: column; gap: 2px; max-width: 300px; background: var(--glass); border: 3px solid var(--ink); border-left: 8px solid var(--warm); border-radius: 14px; padding: 8px 12px; box-shadow: 0 3px 0 var(--ink); }
+.quest.on { display: flex; }
+.quest .qt { font: 800 15px Gluten, Nunito, sans-serif; color: #fff; }
+.quest .qs { font-size: 13px; font-weight: 800; color: #cfdcf3; }
+.quest.done { border-left-color: #5ee49a; }
+.quest.done .qs { color: #5ee49a; }
+.quest.failed { border-left-color: #8a94ad; }

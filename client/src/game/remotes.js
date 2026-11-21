@@ -72,7 +72,7 @@ export class Remotes {
     this.map = new Map();
   }
 
-  add({ id, name, fur, acc = [], bot = false }) {
+  add({ id, name, fur, acc = [], bot = false, npc = null, role = '' }) {
     if (this.map.has(id)) return;
     const yeti = makeYeti(this.gltf, { fur, acc });
     this.scene.add(yeti.root);
@@ -87,8 +87,8 @@ export class Remotes {
       const keepHull = isHull && part === 'Yeti_Main' && o.parent?.material?.name === 'Fur';
       if (DETAIL_PARTS.has(part) || (isHull && !keepHull)) detail.push(o);
     });
-    const tag = this.tags.make(bot ? `${name} · bot` : name, { bot });
-    this.map.set(id, { id, name, bot, acc, yeti, anim, detail, tag, buf: [], lod: 'near' });
+    const tag = this.tags.make(npc ? `${name} · ${role}` : bot ? `${name} · bot` : name, { bot });
+    this.map.set(id, { id, name, bot, npc, acc, yeti, anim, detail, tag, buf: [], lod: 'near' });
   }
 
   remove(id) {
@@ -124,6 +124,28 @@ export class Remotes {
   chat(id, text, now) {
     const r = this.map.get(id);
     if (r) this.tags.say(r.tag, text, now);
+    return !!r;
+  }
+
+  // the closest yeti townsfolk (NPC) within range of a point
+  nearNpc(pos, range) {
+    let best = null;
+    for (const r of this.map.values()) {
+      if (!r.npc) continue;
+      const p = r.yeti.root.position;
+      const d = Math.hypot(p.x - pos.x, p.z - pos.z);
+      if (d <= range && (!best || d < best.d)) best = { id: r.id, npc: r.npc, name: r.name, pos: p, d };
+    }
+    return best;
+  }
+
+  byNpc(key) {
+    for (const r of this.map.values()) if (r.npc === key) return { id: r.id, npc: r.npc, name: r.name, pos: r.yeti.root.position };
+    return null;
+  }
+
+  pos(id) {
+    return this.map.get(id)?.yeti.root.position ?? null;
   }
 
   setLod(r, lod) {

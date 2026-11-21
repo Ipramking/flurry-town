@@ -18,7 +18,7 @@ import { applyToon, uniforms } from './toon.js';
 import { buildTown } from './game/world.js';
 import { DayNight, phaseNow } from './game/daynight.js';
 import { Snowfall } from './game/snow.js';
-import { ChimneySmoke, Glows } from './game/fx.js';
+import { ChimneySmoke, Glows, Puffs } from './game/fx.js';
 import { Input } from './game/input.js';
 import { FollowCam } from './game/camera.js';
 import { Player } from './game/player.js';
@@ -31,6 +31,9 @@ import { AvalancheDash } from './games/dash.js';
 import { SnowRace } from './games/race.js';
 import { Hud } from './ui/hud.js';
 import { Title } from './ui/title.js';
+import { Dialogue } from './ui/dialogue.js';
+import { Snowmen } from './world/snowmen.js';
+import { Markers } from './world/markers.js';
 
 const P = new URLSearchParams(location.search);
 const forcedPhase = P.has('phase') ? Number(P.get('phase')) : null;
@@ -96,7 +99,8 @@ async function boot() {
   follow.showcase = SHOWCASE_AT;
   const hud = new Hud(ui);
 
-  const gltf = await new GLTFLoader().loadAsync('/models/yeti.glb');
+  const loader = new GLTFLoader();
+  const [gltf, snowGltf] = await Promise.all([loader.loadAsync('/models/yeti.glb'), loader.loadAsync('/models/snowman.glb')]);
   let prefs = loadPrefs();
   let yeti = null;
   let player = null;
@@ -137,6 +141,23 @@ async function boot() {
   const remotes = new Remotes(scene, gltf, tags);
   const flakes = new FlakeField(scene);
   const net = new Net();
+  // townsfolk: snowmen at their posts (yeti NPCs come through remotes), talk, jobs, snowballs
+  const puffs = new Puffs(scene, 260);
+  const snowmen = new Snowmen(scene, snowGltf, tags, town.colliders);
+  const markers = new Markers(scene, puffs);
+  const dialogue = new Dialogue(ui, {
+    onChoose: (npc, c) => net.send({ t: 'choose', npc, c }),
+    onClose: () => {
+      input.enabled = true;
+      input.keys.clear();
+    },
+  });
+  let quest = null;
+  let fixK = 0;
+  let lastFix = 0;
+  let lastTake = 0;
+  const npcPos = (key) => snowmen.byNpc(key)?.pos ?? remotes.byNpc(key)?.pos ?? null;
+  const entPos = (id) => (id === net.id ? player?.root.position : remotes.pos(id) ?? snowmen.map.get(id)?.pos ?? null);
   let myTag = null;
   let lastSend = 0;
   const connect = async (who) => {
@@ -153,6 +174,7 @@ async function boot() {
       return;
     }
     for (const p of welcome.players) remotes.add(p);
+    for (const n of welcome.npcs ?? []) snowmen.add(n);
     for (const [id, x, z] of welcome.flakes) flakes.set(id, x, z);
     hud.setFlakes(welcome.balance ?? 0);
     if (welcome.you.guest) hud.toast('Exploring as a guest: Flakes reset when you leave');
@@ -161,7 +183,34 @@ async function boot() {
   net.on('leave', (m) => remotes.remove(m.id));
   net.on('s', (m) => remotes.snapshot(m.p, performance.now()));
   net.on('look', (m) => remotes.look(m.id, m.fur, m.acc));
-  net.on('chat', (m) => (m.id === net.id ? myTag && tags.say(myTag, m.text, performance.now()) : remotes.chat(m.id, m.text, performance.now())));
+  net.on('chat', (m) => {
+    const now = performance.now();
+    if (m.id === net.id) return myTag && tags.say(myTag, m.text, now);
+    if (!remotes.chat(m.id, m.text, now)) snowmen.chat(m.id, m.text, now);
+  });
+  net.on('na', (m) => snowmen.setAnim(m.id, m.a));
+  net.on('npc', (m) => {
+    if (m.close) return dialogue.close();
+    if (mode !== 'town') return;
+    input.enabled = false;
+    input.keys.clear();
+    dialogue.open(m);
+  });
+  net.on('quest', (m) => {
+    quest = m.done ? null : m;
+    hud.quest(m);
+    if (m.done) {
+      markers.clearItems();
+      if (!m.failed && player) puffs.emit(player.root.position.x, 2.2, player.root.position.z, 24, { vy: 3, spread: 2.5, size: 0.45, life: 0.9, color: 0xffd27a, kind: 1, drag: 2 });
+    }
+  });
+  net.on('item', (m) => markers.item(m));
+  net.on('hit', (m) => {
+    const from = entPos(m.by);
+    const to = entPos(m.id);
+    if (from && to) markers.throw(from.clone().setY(1.5), to.clone().setY(1.3));
+  });
+  net.on('fix', (m) => (fixK = m.k));
   net.on('f', (m) => (m.on ? flakes.set(m.id, m.x, m.z) : flakes.remove(m.id, m.by === net.id)));
   net.on('bal', (m) => {
     if (typeof m.n === 'number') hud.setFlakes(m.n);
@@ -185,6 +234,10 @@ async function boot() {
     paintBoard();
   }, 8000);
   net.on('close', () => {
+    dialogue.close();
+    quest = null;
+    hud.quest(null);
+    markers.clearItems();
     hud.setOnline(0, false);
     hud.toast('Lost the town server');
     remotes.clear();
@@ -195,7 +248,7 @@ async function boot() {
     else if (myTag) tags.say(myTag, text, performance.now());
   };
   addEventListener('keydown', (e) => {
-    if (e.code === 'Enter' && player && mode === 'town' && !hud.chatOpen && e.target?.tagName !== 'INPUT') {
+    if (e.code === 'Enter' && player && mode === 'town' && !hud.chatOpen && !dialogue.isOpen && e.target?.tagName !== 'INPUT') {
       e.preventDefault();
       input.keys.clear();
       hud.openChat();
@@ -303,6 +356,21 @@ async function boot() {
       again = await dash.showResults(result, verdict, { canAgain: !me.guest, note });
     }
   };
+  // test hooks (tools/npc.mjs): the townsfolk layer
+  window.__town = {
+    get player() {
+      return player;
+    },
+    markers,
+    snowmen,
+    remotes,
+    get quest() {
+      return quest;
+    },
+    get dialogueOpen() {
+      return dialogue.isOpen;
+    },
+  };
   window.__game = {
     get mode() {
       return mode;
@@ -390,6 +458,8 @@ async function boot() {
       frameEnd(dt);
       return;
     }
+    // a snowball (emote 6) is aimed at whoever you're facing: the server decides if it hits
+    if (player && net.ready && input.enabled && input.pressed.has('Digit6')) net.send({ t: 'throw', ry: player.root.rotation.y });
     if (player) player.update(dt, input, follow.yaw, town.colliders);
     else yeti.mixer.update(dt);
     follow.update(dt, player?.root.position, time, town.colliders);
@@ -412,16 +482,44 @@ async function boot() {
       const touch = flakes.update(dt, time, pp, now);
       if (touch && net.ready) net.send({ t: 'collect', id: touch });
       remotes.update(dt, camera, now, innerWidth, innerHeight);
+      snowmen.update(dt, camera, now, innerWidth, innerHeight);
+      markers.setGoal(quest?.goal ? npcPos(quest.goal) : null);
+      markers.update(dt, time);
+      puffs.update(dt);
+      const item = markers.touching(pp);
+      if (item && net.ready && now - lastTake > 300) {
+        lastTake = now;
+        net.send({ t: 'take', id: item });
+      }
       tags.place(myTag, pp, camera, now, innerWidth, innerHeight);
-      hud.setOnline(remotes.players + 1, net.ready, remotes.count - remotes.players);
+      hud.setOnline(remotes.players + 1, net.ready, remotes.count - remotes.players + snowmen.map.size);
     }
     if (player) {
       hud.update(st);
       const p = player.root.position;
-      const near = mode === 'town' ? town.gates.find((g) => Math.hypot(p.x - g.x * 0.86, p.z - g.z * 0.86) < 4.2) : null;
+      // townsfolk first (talk, or hold E to rebuild a knocked-over snowman), then the gates
+      const sm = snowmen.near(p, 3.2);
+      const ym = remotes.nearNpc(p, 3.2);
+      const folk = sm && (!ym || sm.d <= ym.d) ? sm : ym;
+      const near = mode === 'town' && !folk ? town.gates.find((g) => Math.hypot(p.x - g.x * 0.86, p.z - g.z * 0.86) < 4.2) : null;
       const open = near && OPEN.has(near.id);
-      hud.prompt(near ? (open ? `Press E · ${near.name}` : `${near.name} · opening soon`) : null);
-      if (open && input.consume('KeyE') && !hud.chatOpen) enterGame(near.id);
+      let prompt = null;
+      if (dialogue.isOpen || mode !== 'town') prompt = null;
+      else if (folk?.down) {
+        prompt = fixK > 0 && fixK < 1 ? `Rebuilding ${folk.name}… ${Math.round(fixK * 100)}%` : `Hold E · Help ${folk.name} up`;
+        if (input.keys.has('KeyE') && net.ready && now - lastFix > 400) {
+          lastFix = now;
+          net.send({ t: 'fix', npc: folk.npc });
+        }
+      } else if (folk) {
+        prompt = `Press E · Talk to ${folk.name}`;
+        fixK = 0;
+        if (input.consume('KeyE') && !hud.chatOpen && net.ready) net.send({ t: 'talk', npc: folk.npc });
+      } else if (near) {
+        prompt = open ? `Press E · ${near.name}` : `${near.name} · opening soon`;
+        if (open && input.consume('KeyE') && !hud.chatOpen) enterGame(near.id);
+      }
+      hud.prompt(prompt);
       hud.stats(showStats ? `${window.__fps} fps · ${renderer.info.render.calls} draws · ${Math.round(renderer.info.render.triangles / 1000)}k tris · ${useBloom ? 'bloom' : 'no bloom'}` : '');
     }
     if (useBloom && composer) composer.render(dt);

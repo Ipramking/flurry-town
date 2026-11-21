@@ -59,7 +59,7 @@ export class Hud {
 
   setOnline(n, connected, bots = 0) {
     this.q('.online .count').textContent = connected ? String(n) : '—';
-    this.q('.online .lbl').textContent = connected ? `online${bots ? ` · ${bots} bots` : ''}` : 'offline';
+    this.q('.online .lbl').textContent = connected ? `online${bots ? ` · ${bots} townsfolk` : ''}` : 'offline';
     this.q('.online').classList.toggle('off', !connected);
   }
 
@@ -91,6 +91,28 @@ export class Hud {
 
   setFlakes(n) {
     this.q('.flakes .count').textContent = String(n);
+  }
+
+  // the job you're on (top left): title, the next step, a flash when it's done
+  quest(m) {
+    let el = this.q('.quest');
+    if (!el) {
+      el = document.createElement('div');
+      el.className = 'quest';
+      el.innerHTML = '<span class="qt"></span><span class="qs"></span>';
+      this.el.appendChild(el);
+    }
+    if (!m) {
+      el.classList.remove('on');
+      return;
+    }
+    el.querySelector('.qt').textContent = m.title ?? '';
+    el.querySelector('.qs').textContent = m.step ?? '';
+    el.classList.toggle('done', !!m.done && !m.failed);
+    el.classList.toggle('failed', !!m.failed);
+    el.classList.add('on');
+    clearTimeout(this.questT);
+    if (m.done) this.questT = setTimeout(() => el.classList.remove('on'), 4000);
   }
 
   prompt(text) {
