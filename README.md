@@ -1,3 +1,5 @@
+<p align="center"><img src="docs/media/logo.png" alt="Flurry Town" width="280"></p>
+
 # Flurry Town
 
 **A cozy, cel-shaded yeti town on Sui.** Hang out with other players, meet townsfolk who remember you, play
@@ -5,6 +7,13 @@ mini-games, collect Flakes, and own what you earn. Built for **CLAY Hackathon II
 
 > Status: playable locally end to end. The Move package runs on a local Sui network; testnet publishing comes next.
 > Nothing here is an official Lofi product: it's an original fan entry. All art, models and music are made from scratch.
+
+| | |
+|---|---|
+| ![The town at night, Aurora Hour](docs/media/town-aurora.jpg) | ![Sir Flake, pleased with you](docs/media/npc.jpg) |
+| ![Avalanche Dash](docs/media/dash.jpg) | ![Snow Race on Flurry Peak](docs/media/race.jpg) |
+| ![Ice Sumo](docs/media/sumo.jpg) | ![Snowball Showdown](docs/media/snowball.jpg) |
+| ![Lucky Igloo, drawn on Sui](docs/media/lucky.jpg) | ![The Wardrobe](docs/media/wardrobe.jpg) |
 
 ## What you can do
 
@@ -14,7 +23,7 @@ mini-games, collect Flakes, and own what you earn. Built for **CLAY Hackathon II
 | **Townsfolk who remember you** | Six yetis and four snowmen, each with a voice and a role. They hand out daily jobs (find a lost scarf, rush hot cocoa across town before it cools, light the lanterns at dusk, beat a Dash score). Help them and they warm to you; hit one with a snowball and they hold a grudge. Their long-term memories live on **Walrus** through Engram. |
 | **Avalanche Dash** | An endless runner down an ice canyon with an avalanche at your heels. Everyone races the same canyon each day, against the ghost of their best run. |
 | **Snow Race** | A 1.2 km snowboard time trial down Flurry Peak: kickers, boost pads, spins and grabs, splits, ghosts of the fastest runs. |
-| **Ice Sumo** | Up to eight yetis on a melting ice floe. Shove, brace, and be the last one dry. Townsfolk fill empty spots. |
+| **Yeti Arena** | *Ice Sumo*: up to eight yetis on a melting ice floe; shove, brace, be the last one dry. *Snowball Showdown*: two teams, snow forts, aim with the mouse, three hits freeze, first to 12 wins. Townsfolk fill empty spots. |
 | **Lucky Igloo** | A prize wheel where **every spin is drawn on Sui with on-chain randomness**. The odds are public on-chain and on the wheel itself. Prizes are Flakes and looks, never money. |
 | **Wardrobe** | Free basic looks, plus premium furs and accessories bought with Flakes and **minted to your wallet** as objects you own. |
 | **World events** | *Aurora Hour* every night (golden Flakes rain down) and the odd *Blizzard* (whiteout, wind, Flakes everywhere). |

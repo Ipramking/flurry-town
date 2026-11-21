@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Flurry Town logo</title>
+    <style>
+      html, body { margin: 0; width: 1024px; height: 1024px; overflow: hidden; background: #0b1530; }
+      .art { position: relative; width: 1024px; height: 1024px; overflow: hidden;
+        background: radial-gradient(120% 90% at 50% 18%, #1d3b74 0%, #10224a 45%, #0b1530 100%); }
+      .aurora { position: absolute; inset: 0; }
+      .stars i { position: absolute; width: 4px; height: 4px; border-radius: 50%; background: #fff; opacity: 0.8; }
+      .hill { position: absolute; left: -12%; right: -12%; bottom: -330px; height: 560px; border-radius: 50%;
+        background: radial-gradient(70% 60% at 50% 30%, #f4f8fd 0%, #dbe7f5 60%, #b8cce6 100%); border-top: 10px solid #0b1226; }
+      canvas { position: absolute; inset: 0; }
+      .title { position: absolute; left: 0; right: 0; top: 56px; text-align: center; font-family: Gluten, Nunito, sans-serif; font-weight: 800;
+        font-size: 150px; line-height: 0.92; letter-spacing: 1px; color: #fff;
+        -webkit-text-stroke: 14px #0b1226; paint-order: stroke fill; text-shadow: 0 10px 0 #0b1226; }
+      .title span { color: #7cd8ff; display: block; font-size: 168px; }
+      .flake { position: absolute; color: #bfe6ff; font-size: 40px; filter: drop-shadow(0 3px 0 #0b1226); }
+    </style>
+  </head>
+  <body>
+    <div class="art">
+      <svg class="aurora" viewBox="0 0 1024 1024" preserveAspectRatio="none">
+        <defs>
+          <linearGradient id="a1" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#5ef2c8" stop-opacity="0" /><stop offset="0.5" stop-color="#5ef2c8" stop-opacity="0.55" /><stop offset="1" stop-color="#7cd8ff" stop-opacity="0" /></linearGradient>
+          <linearGradient id="a2" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#b48cff" stop-opacity="0" /><stop offset="0.5" stop-color="#b48cff" stop-opacity="0.45" /><stop offset="1" stop-color="#7cd8ff" stop-opacity="0" /></linearGradient>
+          <filter id="blur"><feGaussianBlur stdDeviation="14" /></filter>
+        </defs>
+        <path d="M-40 520 C 160 380 300 600 520 470 S 860 330 1080 470 L 1080 300 C 860 160 700 400 520 300 S 160 180 -40 330 Z" fill="url(#a1)" filter="url(#blur)" />
+        <path d="M-40 600 C 200 470 380 660 560 560 S 900 430 1080 560 L 1080 440 C 900 320 720 520 540 430 S 200 330 -40 460 Z" fill="url(#a2)" filter="url(#blur)" />
+      </svg>
+      <div class="stars"></div>
+      <div class="hill"></div>
+      <canvas id="c" width="1024" height="1024"></canvas>
+      <div class="title">Flurry<span>Town</span></div>
+    </div>
+    <script type="module" src="/src/logo.js"></script>
+  </body>
+</html>
