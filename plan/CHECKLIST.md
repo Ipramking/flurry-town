@@ -1,0 +1,58 @@
+# Checklist
+
+Each milestone has three gates:
+- **Start:** what must be true before work begins.
+- **Done:** what you can demonstrate.
+- **Audit:** the review that must pass before the milestone counts.
+
+Tick parts in the lane files. This page tracks gates.
+
+## M0: Art pipeline + hero yeti (Nov 20–21) ✅
+- [x] Start: Blender installed, references collected
+- [x] Done: yeti v3 GLB (26 bones, 11 clips, 4 accessories) + cel-shaded viewer + screenshot tool
+- [x] Audit: face, body, lineup and move-set screenshots reviewed (`client/shots/`)
+
+## M1: Core feels right (Nov 22–28)
+- [x] Start: plan agreed by owner (2026-11-21, "go")
+- [ ] Start: git repo created (G1)
+- [ ] B1 app shell · B2 shared toon module · B3 controller + camera (keys, mouse, touch) · B4 greybox town · B5 day/night
+- [ ] E1 wallet connect · E2 sign-in (server stub OK) · F1 title / wallet gate
+- [ ] Done: sign in, then walk the yeti round the greybox town on PC **and** phone, watch day turn to night
+- [ ] Audit: ≥30 fps on the owner's laptop, no console errors, controls feel right (owner tries it)
+
+## M2: Town alive (Nov 29–Dec 5)
+- [ ] Start: M1 audit passed
+- [ ] D1 server scaffold · D2 auth verify · D3 town room · D4 bots · D5 ledger · D6 leaderboard API
+- [ ] B4 real town layout + gates · F2 HUD · F4 leaderboard board · A2 first extra cosmetics
+- [ ] Done: two browsers see each other move, emote and chat. Collected flakes survive a reload. Bots fill an empty town
+- [ ] Audit: 20 players + bots still ≥30 fps, server rejects fake `collect` spam
+
+## M3: Game 1, Avalanche Dash (Dec 6–12)
+- [ ] Start: M2 audit passed
+- [ ] C1 gate flow · C2 runner · C5 results/rewards · A4 runner props · F6 results screen
+- [ ] Done: gate → run → score → reward → leaderboard → back to town, with a ghost of your best run
+- [ ] Audit: a scripted fake score is rejected. A 5-minute run doesn't leak memory or drop frames
+
+## M4: Game 2, Snow Race (Dec 13–18)
+- [ ] Start: M3 audit passed
+- [ ] C3 track, snowboard physics, checkpoints, ghosts · A4 snowboard prop · A6 board/fall polish
+- [ ] Done: a full time trial against 2–3 ghosts, rewards, leaderboard
+- [ ] Audit: track readable at speed, no fall-through, ≥30 fps
+
+## M5: Economy + Sui (Dec 14–24, parallel)
+- [ ] Start: M2 ledger live
+- [ ] F3 wardrobe/shop · E3 Move package on testnet · E4 gasless trophies · D5 spend
+- [ ] Done: buy a colour or accessory with Flakes and see it on other players. Trophy minted on testnet. Package ID in README
+- [ ] Audit: Move tests pass, no secrets committed, fresh deployer key used
+
+## M6: Game 3, Snowball Showdown (Dec 19–23), cut first if late
+- [ ] Start: M3 audit passed, M4 done or dropped
+- [ ] C4 arena + D8 room + bots
+- [ ] Done: a round vs bots, and vs a second browser
+- [ ] Audit: hits feel fair at 150 ms simulated latency
+
+## M7: Ship (Dec 24–29)
+- [ ] Start: Must column of the cut line complete
+- [ ] G2 deploy · G3 README · G4 demo video · G5 logo + description + submit · G6 organizer comms closed
+- [ ] Done: submitted, links work in a fresh browser with a fresh wallet
+- [ ] Audit: owner watched the video and clicked through the live site

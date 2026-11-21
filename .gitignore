@@ -1,0 +1,22 @@
+# dependencies / builds
+node_modules/
+client/dist/
+.wrangler/
+
+# generated (rebuild with the scripts / tools)
+client/shots/
+client/public/models/
+art/out/*.blend
+art/out/*.blend1
+art/out/*.png
+art/out/_tmp/
+
+# official Lofi brand art: reference only, never publish
+art/refs/
+
+# secrets and keys: never commit
+.env
+.env.*
+.dev.vars
+*.keystore
+**/.sui/

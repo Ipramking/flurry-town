@@ -1,0 +1,21 @@
+{
+  "name": "flurry-town-client",
+  "version": "0.0.1",
+  "private": true,
+  "type": "module",
+  "description": "Cel-shaded character viewer + headless screenshot tool (base of the Flurry Town game client).",
+  "scripts": {
+    "dev": "vite",
+    "viewer": "vite --open /viewer.html?view=orbit",
+    "build": "vite build",
+    "sync-art": "node tools/sync-art.mjs",
+    "shot": "node tools/shot.mjs"
+  },
+  "dependencies": {
+    "three": "^0.187.0"
+  },
+  "devDependencies": {
+    "playwright": "^1.65.1",
+    "vite": "^8.3.8"
+  }
+}
