@@ -1,11 +1,12 @@
 // Flurry Town Worker: HTTP routes (health, sign-in, room join) and WebSocket hand-off to TownRoom.
 import { TownRoom } from './town.js';
 import { Ledger } from './ledger.js';
+import { ArenaRoom } from './arena.js';
 import { issueNonce, checkNonce, signToken, verifySignIn, isAddress, readToken } from './auth.js';
 
 const shortName = (addr) => `${addr.slice(0, 6)}…${addr.slice(-4)}`;
 
-export { TownRoom, Ledger };
+export { TownRoom, Ledger, ArenaRoom };
 
 function corsFor(req, env) {
   const origin = req.headers.get('Origin') ?? '';
@@ -77,6 +78,24 @@ export default {
       if (url.pathname === '/join') {
         const room = await env.LEDGER.get(env.LEDGER.idFromName('main')).pickRoom();
         return json({ room }, 200, cors);
+      }
+
+      if (url.pathname === '/arena/join') {
+        const mode = url.searchParams.get('mode') === 'sumo' ? 'sumo' : 'sumo';
+        const room = await env.LEDGER.get(env.LEDGER.idFromName('main')).pickArena(mode);
+        return json({ room }, 200, cors);
+      }
+
+      if (url.pathname === '/arena-ws') {
+        if (req.headers.get('Upgrade') !== 'websocket') return json({ error: 'expected a websocket' }, 426, cors);
+        const origin = req.headers.get('Origin');
+        if (origin && !Object.keys(cors).length) return json({ error: 'origin not allowed' }, 403, {});
+        const room = url.searchParams.get('room') ?? 'sumo-1';
+        if (!/^sumo-\d{1,3}$/.test(room)) return json({ error: 'bad room' }, 400, cors);
+        const stub = env.ARENA.get(env.ARENA.idFromName(room));
+        const fwd = new Request(req, { headers: new Headers(req.headers) });
+        fwd.headers.set('x-room', room);
+        return stub.fetch(fwd);
       }
 
       if (url.pathname === '/ws') {

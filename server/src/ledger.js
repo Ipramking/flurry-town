@@ -90,6 +90,7 @@ export class Ledger extends DurableObject {
     // how signed-in players look (for the champion statue)
     this.sql.exec('CREATE TABLE IF NOT EXISTS profiles (addr TEXT PRIMARY KEY, name TEXT, fur TEXT, acc TEXT, at INTEGER)');
     this.rooms = new Map();
+    this.arenas = new Map(); // arena room -> { count, open }
   }
 
   // mode 'daily': today's shared track (same seed for everyone, changes at 00:00 UTC); 'random': a one-off track
@@ -307,6 +308,29 @@ export class Ledger extends DurableObject {
       acc = [];
     }
     return { name: r.name, score: r.score, game: 'dash', fur: r.fur ?? 'eef3fa', acc };
+  }
+
+  // arena matchmaking: an open lobby with space, else a new arena
+  async pickArena(mode = 'sumo') {
+    for (const [name, a] of this.arenas) if (name.startsWith(`${mode}-`) && a.open && a.count < 8) return name;
+    let n = 1;
+    while (this.arenas.has(`${mode}-${n}`) && this.arenas.get(`${mode}-${n}`).count > 0) n++;
+    const name = `${mode}-${n}`;
+    this.arenas.set(name, { count: 0, open: true });
+    return name;
+  }
+
+  async arenaStatus(name, count, open) {
+    this.arenas.set(name, { count, open });
+  }
+
+  // arena wins count up on the game's board (higher is better)
+  async addWin(addr, name, game) {
+    this.sql.exec(
+      `INSERT INTO bests (game, addr, name, score, at) VALUES (?, ?, ?, 1, ?)
+       ON CONFLICT(game, addr) DO UPDATE SET name = excluded.name, score = score + 1, at = excluded.at`,
+      game, addr, name, Date.now(),
+    );
   }
 
   async pickRoom() {

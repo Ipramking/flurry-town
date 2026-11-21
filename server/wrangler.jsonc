@@ -9,10 +9,14 @@
   "durable_objects": {
     "bindings": [
       { "name": "TOWN", "class_name": "TownRoom" },
-      { "name": "LEDGER", "class_name": "Ledger" }
+      { "name": "LEDGER", "class_name": "Ledger" },
+      { "name": "ARENA", "class_name": "ArenaRoom" }
     ]
   },
-  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["TownRoom", "Ledger"] }],
+  "migrations": [
+    { "tag": "v1", "new_sqlite_classes": ["TownRoom", "Ledger"] },
+    { "tag": "v2", "new_sqlite_classes": ["ArenaRoom"] }
+  ],
   "vars": {
     "ALLOWED_ORIGINS": "http://localhost:5173,http://127.0.0.1:5173"
   }
