@@ -1,6 +1,7 @@
 // Snowball Showdown: two teams in a walled snow field with forts. Aim with the mouse, click to throw, hold R to scoop.
 // Three hits freeze a yeti for a few seconds; first team to 12 freezes wins. The server referees
-// (server/src/arena.js, rules in shared/snowball.js); your own yeti's movement is predicted locally (no lag).
+// (server/src/arena.js, rules in shared/snowball.js). Your own yeti and your own snowballs are predicted locally (no
+// lag); each throw tells the server the round time on your screen, so hits are judged against what you saw.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { applyToon } from '../toon.js';
@@ -12,7 +13,7 @@ import { Puffs } from '../game/fx.js';
 import { Tags } from '../game/remotes.js';
 import { WS, fetchJSON } from '../net/net.js';
 import { sound } from '../audio/sound.js';
-import { SNOW, WALLS, move } from '../../../shared/snowball.js';
+import { SNOW, WALLS, move, inWall } from '../../../shared/snowball.js';
 
 const DELAY = 100; // ms: others are drawn this far in the past, between two server states
 const TEAM_COLORS = [0x2f6bd1, 0xe8761c];
@@ -52,6 +53,9 @@ export class SnowballShowdown {
     this.ray = new THREE.Raycaster();
     this.ground = new THREE.Plane(V(0, 1, 0), 0);
     this.aimPoint = V();
+    this.mine = []; // my snowballs, flown here the moment I throw: { x,y,z, vx,vy,vz, life, at, id (server's, once confirmed), done, hitSeen }
+    this.hidden = new Map(); // server ball id -> ms: my balls the local ones stand in for
+    this.cool = 0;
     const canvas = renderer.domElement;
     canvas.addEventListener('pointermove', (e) => {
       const r = canvas.getBoundingClientRect();
@@ -270,6 +274,8 @@ export class SnowballShowdown {
     this.yetis.clear();
     this.buf = [];
     this.local = null;
+    this.mine = [];
+    this.hidden.clear();
   }
 
   setRoster(fighters) {
@@ -297,7 +303,7 @@ export class SnowballShowdown {
 
   snapshot(m) {
     const now = performance.now();
-    this.buf.push({ at: now, y: new Map(m.y.map((q) => [q[0], q])), b: m.b });
+    this.buf.push({ at: now, t2: m.t2, y: new Map(m.y.map((q) => [q[0], q])), b: m.b });
     if (this.buf.length > 12) this.buf.shift();
     this.serverT = m.t2;
     this.score = m.score;
@@ -322,18 +328,75 @@ export class SnowballShowdown {
       L.vx += (vx - L.vx) * 0.4;
       L.vz += (vz - L.vz) * 0.4;
     }
-    L.ammo = ammo;
+    L.ammo = Math.max(0, ammo - this.mine.filter((b) => b.id === null).length); // throws it hasn't seen yet
+  }
+
+  // a throw happens here and now: ball, swing and sound without waiting for the server (it gets the same throw)
+  throwLocal(me, ax, az) {
+    const n = Math.hypot(ax, az) || 1;
+    const dx = ax / n;
+    const dz = az / n;
+    this.mine.push({ x: me.x + dx * 0.55, y: 1.25, z: me.z + dz * 0.55, vx: dx * SNOW.BALL_SPEED + me.vx * 0.3, vy: SNOW.BALL_UP, vz: dz * SNOW.BALL_SPEED + me.vz * 0.3, life: SNOW.BALL_LIFE, at: performance.now(), id: null, done: false, hitSeen: false });
+    me.ammo = Math.max(0, me.ammo - 1);
+    this.cool = SNOW.THROW_COOL + 0.04; // a hair longer than the server's, so it never refuses a throw we drew
+    const r = this.yetis.get(this.myId);
+    if (r) r.anim.to('throw', { once: true, fade: 0.05, timeScale: 1.6 });
+    sound.play('throw');
+  }
+
+  // fly my local snowballs: walls and the ground splat them; a rival on screen stops them (the server confirms the hit)
+  flyMine(dt) {
+    const now = performance.now();
+    for (const b of this.mine) {
+      if (b.done) continue;
+      b.life -= dt;
+      b.vy -= SNOW.GRAVITY * dt;
+      b.x += b.vx * dt;
+      b.y += b.vy * dt;
+      b.z += b.vz * dt;
+      let end = b.life <= 0 || b.y <= 0.05 || Math.abs(b.x) > SNOW.HALF_W + 1 || Math.abs(b.z) > SNOW.HALF_D + 1 || (b.y < SNOW.WALL_H && inWall(b.x, b.z));
+      if (!end && b.y >= 0.2 && b.y <= 2.1) {
+        for (const r of this.yetis.values()) {
+          if (r.me || r.team === this.myTeam || r.ice.visible) continue;
+          const p = r.y.root.position;
+          if (Math.hypot(p.x - b.x, p.z - b.z) > SNOW.BODY + SNOW.BALL_R) continue;
+          b.hitSeen = true;
+          end = true;
+          this.puffs.emit(b.x, b.y, b.z, 10, { vy: 1.6, spread: 1.8, size: 0.42, life: 0.45, color: 0xffffff, gravity: 3, drag: 2 });
+          break;
+        }
+      }
+      if (end) {
+        b.done = true;
+        if (!b.hitSeen && b.life > 0) this.puffs.emit(b.x, Math.max(0.2, b.y), b.z, 8, { vy: 1.4, spread: 1.6, size: 0.4, life: 0.5, color: 0xffffff, gravity: 3, drag: 2 });
+      }
+    }
+    // forget balls the server has confirmed and that have landed, and throws it never confirmed
+    this.mine = this.mine.filter((b) => !(b.done && b.id !== null) && !(b.id === null && now - b.at > 1000));
+    for (const [id, at] of this.hidden) if (now - at > 3000) this.hidden.delete(id);
   }
 
   event(e) {
     if (e.k === 'throw') {
+      if (e.id === this.myId) {
+        // the throw we already drew: from now on the local ball stands in for this server ball
+        const mine = this.mine.find((b) => b.id === null);
+        if (mine) {
+          mine.id = e.b;
+          this.hidden.set(e.b, performance.now());
+          return;
+        }
+      }
       const r = this.yetis.get(e.id);
       if (r) r.anim.to('throw', { once: true, fade: 0.05, timeScale: 1.6 });
       if (e.id === this.myId) sound.play('throw');
     } else if (e.k === 'splat') {
+      if (this.hidden.has(e.b)) return; // our local ball already splatted
       this.puffs.emit(e.x, Math.max(0.2, e.y), e.z, 8, { vy: 1.4, spread: 1.6, size: 0.4, life: 0.5, color: 0xffffff, gravity: 3, drag: 2 });
     } else if (e.k === 'hit') {
-      this.puffs.emit(e.x, 1.2, e.z, 16, { vy: 2, spread: 2.4, size: 0.5, life: 0.6, color: 0xffffff, gravity: 4, drag: 2 });
+      const mine = this.hidden.has(e.b) ? this.mine.find((b) => b.id === e.b) : null;
+      if (mine) mine.done = true;
+      if (!mine?.hitSeen) this.puffs.emit(e.x, 1.2, e.z, 16, { vy: 2, spread: 2.4, size: 0.5, life: 0.6, color: 0xffffff, gravity: 4, drag: 2 });
       const r = this.yetis.get(e.id);
       if (r) r.anim.to('hit', { once: true, fade: 0.05, timeScale: 1.4 });
       if (e.id === this.myId || e.by === this.myId) {
@@ -456,13 +519,26 @@ export class SnowballShowdown {
       ax = dx / d;
       az = dz / d;
     }
-    this.sendT = (this.sendT ?? 0) + dt;
-    if (this.sendT >= 0.05 && this.ws?.readyState === 1 && fighting) {
-      this.sendT = 0;
-      this.ws.send(JSON.stringify({ t: 'in', mx, mz, ax, az, s: this.throwLatch && !this.frozen ? 1 : 0, r: scoop ? 1 : 0 }));
-      this.throwLatch = false;
+    this.cool = Math.max(0, this.cool - dt);
+    let threw = false;
+    if (this.throwLatch && me && fighting && !this.frozen && me.ammo > 0 && this.cool <= 0 && !me.scooping) {
+      threw = true;
+      this.throwLocal(me, ax, az);
     }
-    if (me && fighting && !this.frozen) move(me, { mx, mz, ax, az, scoop }, dt);
+    this.throwLatch = false;
+    this.sendT = (this.sendT ?? 0) + dt;
+    if ((threw || this.sendT >= 0.05) && this.ws?.readyState === 1 && fighting) {
+      this.sendT = 0;
+      const m = { t: 'in', mx, mz, ax, az, s: threw ? 1 : 0, r: scoop ? 1 : 0 };
+      if (threw && Number.isFinite(this.viewT)) m.v = Math.round(this.viewT * 1000) / 1000; // the round time on screen
+      this.ws.send(JSON.stringify(m));
+    }
+    if (me && fighting && !this.frozen) {
+      const ammo = me.ammo;
+      move(me, { mx, mz, ax, az, scoop }, dt);
+      me.ammo = ammo; // a scooped snowball only counts once the server has made it (else we could throw one it lacks)
+    }
+    this.flyMine(dt);
     // draw everyone between two server states (you: predicted)
     const rt = now - DELAY;
     const b = this.buf;
@@ -477,6 +553,7 @@ export class SnowballShowdown {
       if (b[i + 1].at < rt) s0 = s1 = b[i + 1];
     }
     const k = s1 && s0 && s1.at > s0.at ? Math.min(1, Math.max(0, (rt - s0.at) / (s1.at - s0.at))) : 1;
+    if (s0) this.viewT = s0.t2 + ((s1?.t2 ?? s0.t2) - s0.t2) * k;
     for (const r of this.yetis.values()) {
       const q0 = s0?.y.get(r.id);
       const q1 = s1?.y.get(r.id) ?? q0;
@@ -515,10 +592,16 @@ export class SnowballShowdown {
     let n = 0;
     const b1 = new Map((s1?.b ?? []).map((q) => [q[0], q]));
     for (const q0 of s0?.b ?? []) {
+      if (this.hidden.has(q0[0])) continue; // ours: drawn from the local copy below
       const q1 = b1.get(q0[0]) ?? q0;
       this.m4.makeTranslation(q0[1] + (q1[1] - q0[1]) * k, q0[2] + (q1[2] - q0[2]) * k, q0[3] + (q1[3] - q0[3]) * k);
       this.balls.setMatrixAt(n++, this.m4);
       if (n >= 80) break;
+    }
+    for (const b of this.mine) {
+      if (b.done || n >= 80) continue;
+      this.m4.makeTranslation(b.x, b.y, b.z);
+      this.balls.setMatrixAt(n++, this.m4);
     }
     this.balls.count = n;
     if (this.ballHull) this.ballHull.count = n;

@@ -110,8 +110,10 @@ export class TownRoom extends DurableObject {
   }
 
   tick() {
-    const dt = TICK_MS / 1000;
     const now = Date.now();
+    // real elapsed time: timers can fire late or coarsely (Windows turns 100 ms into ~109 ms)
+    const dt = Math.min(0.3, (now - (this.lastTick ?? now - TICK_MS)) / 1000);
+    this.lastTick = now;
     for (const b of this.bots) this.stepBot(b, dt, now);
     for (const s of this.snowmen) {
       if (s.until && now > s.until) {

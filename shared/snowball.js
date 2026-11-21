@@ -24,6 +24,7 @@ export const SNOW = {
   WALL_H: 1.35,
   MIN_FIGHTERS: 6,
   MAX_PLAYERS: 8,
+  MAX_REWIND: 0.35, // s: how far back a thrower's view may be honoured (interpolation delay + ping)
 };
 export const TEAMS = ['blue', 'orange'];
 
@@ -46,7 +47,25 @@ export function spawnPoint(team, i) {
 }
 
 export function newWorld() {
-  return { t: 0, yetis: [], balls: [], score: [0, 0], nextBall: 1, over: false };
+  return { t: 0, yetis: [], balls: [], score: [0, 0], nextBall: 1, over: false, hist: [] };
+}
+
+// Where everyone was at round time t, as the clients drew it (between two recorded steps): Map id -> [x, z, frozen].
+// null when t is now or later (use the live positions).
+function pastAt(world, t) {
+  const h = world.hist;
+  if (!h.length || t >= h[h.length - 1].t) return null;
+  let i = h.length - 2;
+  while (i > 0 && h[i].t > t) i--;
+  const a = h[Math.max(0, i)];
+  const b = h[Math.min(h.length - 1, i + 1)];
+  const k = b.t > a.t ? Math.min(1, Math.max(0, (t - a.t) / (b.t - a.t))) : 0;
+  const out = new Map();
+  for (const [id, p] of a.p) {
+    const q = b.p.get(id) ?? p;
+    out.set(id, [p[0] + (q[0] - p[0]) * k, p[1] + (q[1] - p[1]) * k, k < 0.5 ? p[2] : q[2]]);
+  }
+  return out;
 }
 
 export function makeYeti(id, team, i) {
@@ -116,7 +135,7 @@ export function move(y, inp, dt) {
   else if (m > 0.1) y.ry = Math.atan2(mx, mz);
 }
 
-const inWall = (x, z) => WALLS.some(([wx, wz, hw, hd]) => Math.abs(x - wx) < hw && Math.abs(z - wz) < hd);
+export const inWall = (x, z) => WALLS.some(([wx, wz, hw, hd]) => Math.abs(x - wx) < hw && Math.abs(z - wz) < hd);
 
 // inputs: Map id -> { mx, mz (move), ax, az (aim direction), throw (pressed), scoop (held) }
 // returns events: [{ k: 'throw'|'hit'|'freeze'|'splat'|'thaw', id, by?, x?, z? }]
@@ -144,7 +163,11 @@ export function step(world, inputs, dt) {
       const dx = Math.sin(y.ry);
       const dz = Math.cos(y.ry);
       const id = world.nextBall++;
-      world.balls.push({ id, by: y.id, team: y.team, x: y.x + dx * 0.55, y: 1.25, z: y.z + dz * 0.55, vx: dx * S.BALL_SPEED + y.vx * 0.3, vy: S.BALL_UP, vz: dz * S.BALL_SPEED + y.vz * 0.3, life: S.BALL_LIFE });
+      // favour the thrower: their hits are judged against the world they were looking at (inp.view: the round
+      // time their screen showed), up to MAX_REWIND back. Bots see the live world.
+      const view = Number(inp.view);
+      const rewind = Number.isFinite(view) ? Math.min(S.MAX_REWIND, Math.max(0, world.t - view)) : 0;
+      world.balls.push({ id, by: y.id, team: y.team, x: y.x + dx * 0.55, y: 1.25, z: y.z + dz * 0.55, vx: dx * S.BALL_SPEED + y.vx * 0.3, vy: S.BALL_UP, vz: dz * S.BALL_SPEED + y.vz * 0.3, life: S.BALL_LIFE, rewind });
       y.ammo--;
       y.cool = S.THROW_COOL;
       ev.push({ k: 'throw', id: y.id, b: id });
@@ -161,16 +184,21 @@ export function step(world, inputs, dt) {
     let gone = b.life <= 0 || b.y <= 0.05 || Math.abs(b.x) > S.HALF_W + 1 || Math.abs(b.z) > S.HALF_D + 1;
     if (!gone && b.y < S.WALL_H && inWall(b.x, b.z)) gone = true;
     if (!gone) {
+      const past = b.rewind > 0 ? pastAt(world, world.t - b.rewind) : null;
       for (const y of world.yetis) {
         if (y.team === b.team || y.frozen > 0) continue;
-        if (b.y < 0.2 || b.y > 2.1 || Math.hypot(y.x - b.x, y.z - b.z) > S.BODY + S.BALL_R) continue;
+        const seen = past?.get(y.id);
+        if (seen?.[2]) continue; // still frozen on the thrower's screen
+        const tx = seen ? seen[0] : y.x;
+        const tz = seen ? seen[1] : y.z;
+        if (b.y < 0.2 || b.y > 2.1 || Math.hypot(tx - b.x, tz - b.z) > S.BODY + S.BALL_R) continue;
         gone = true;
         y.hp--;
         y.hitT = 0.4;
         const n = Math.hypot(b.vx, b.vz) || 1;
         y.vx += (b.vx / n) * S.KNOCK;
         y.vz += (b.vz / n) * S.KNOCK;
-        ev.push({ k: 'hit', id: y.id, by: b.by, x: b.x, z: b.z });
+        ev.push({ k: 'hit', id: y.id, by: b.by, b: b.id, x: b.x, z: b.z });
         if (y.hp <= 0) {
           y.frozen = S.FROZEN_S;
           world.score[1 - y.team]++;
@@ -180,11 +208,14 @@ export function step(world, inputs, dt) {
       }
     }
     if (gone) {
-      if (b.life > 0) ev.push({ k: 'splat', x: b.x, z: b.z, y: Math.max(0, b.y) });
+      if (b.life > 0) ev.push({ k: 'splat', b: b.id, x: b.x, z: b.z, y: Math.max(0, b.y) });
       world.balls.splice(i, 1);
     }
   }
   if (world.score[0] >= S.TARGET || world.score[1] >= S.TARGET || world.t >= S.ROUND_S) world.over = true;
+  // remember where everyone was (what clients will draw), for judging rewound throws
+  (world.hist ??= []).push({ t: world.t, p: new Map(world.yetis.map((q) => [q.id, [q.x, q.z, q.frozen > 0]])) });
+  if (world.hist.length > Math.ceil(S.MAX_REWIND / dt) + 3) world.hist.shift();
   return ev;
 }
 

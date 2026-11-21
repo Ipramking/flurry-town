@@ -64,7 +64,7 @@ const frozen = await until(() => inbox.find((m) => m.t === 'ev' && m.k === 'free
 ok(!!frozen, 'three hits freeze a yeti');
 const over = await until(() => inbox.find((m) => m.t === 'over'), 130000);
 ok(!!over && over.places.length === roster.fighters.length, `round over: score ${over?.score?.join(':')}, ${over?.winner === null ? 'a draw' : `${over?.winner ? 'orange' : 'blue'} wins`}, MVP ${roster.fighters.find((f) => f.id === over?.mvp)?.name ?? 'none'}`);
-const back = await until(() => inbox.find((m) => m.t === 'phase' && m.phase === 'lobby' && inbox.indexOf(m) > inbox.indexOf(over)), 12000);
+const back = over && (await until(() => inbox.find((m) => m.t === 'phase' && m.phase === 'lobby' && inbox.indexOf(m) > inbox.indexOf(over)), 12000));
 ok(!!back, 'back to the lobby for another round');
 ws.close();
 console.log(process.exitCode ? 'SOME CHECKS FAILED' : 'ALL CHECKS PASSED');

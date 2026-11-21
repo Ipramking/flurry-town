@@ -18,6 +18,7 @@ const DT = 1 / HZ;
 const LOBBY_S = 7;
 const COUNT_S = 3;
 const OVER_S = 7;
+const PRESS_MS = 150;
 const BOTS = [
   ['Frosty', 'e8761c'],
   ['Mochi', '8657da'],
@@ -47,7 +48,10 @@ const MODES = {
       inp.mx = Math.max(-1, Math.min(1, Number(m.mx) || 0));
       inp.mz = Math.max(-1, Math.min(1, Number(m.mz) || 0));
       inp.brace = !!m.b;
-      if (m.s) inp.shove = true;
+      if (m.s) {
+        inp.shove = true;
+        inp.pressAt = Date.now();
+      }
     },
     consume: (inp) => (inp.shove = false),
     alive: (y) => !y.out,
@@ -83,9 +87,16 @@ const MODES = {
       inp.ax = Math.max(-1, Math.min(1, Number(m.ax) || 0));
       inp.az = Math.max(-1, Math.min(1, Number(m.az) || 0));
       inp.scoop = !!m.r;
-      if (m.s) inp.throw = true;
+      if (m.s) {
+        inp.throw = true;
+        inp.pressAt = Date.now();
+        inp.view = Number.isFinite(Number(m.v)) ? Number(m.v) : undefined; // the round time on their screen
+      }
     },
-    consume: (inp) => (inp.throw = false),
+    consume: (inp) => {
+      inp.throw = false;
+      inp.view = undefined;
+    },
     alive: () => true,
     step: (w, inputs) => Snow.step(w, inputs, DT),
     bot: (w, y) => Snow.botInput(w, y),
@@ -181,7 +192,8 @@ export class ArenaRoom extends DurableObject {
     this.world = null;
     this.fighters.clear();
     this.setPhase('lobby', LOBBY_S);
-    if (!this.timer) this.timer = setInterval(() => this.tick(), 1000 / HZ);
+    // wake twice per step: the world itself advances by real time in fixed steps (see tick)
+    if (!this.timer) this.timer = setInterval(() => this.tick(), 500 / HZ);
   }
 
   startCountdown() {
@@ -212,28 +224,54 @@ export class ArenaRoom extends DurableObject {
     if (this.phase === 'lobby' && (now >= this.phaseEnds || this.players.size >= this.mode.max)) return this.startCountdown();
     if (this.phase === 'countdown' && now >= this.phaseEnds) this.setPhase('fight', 0);
     if (this.phase === 'over' && now >= this.phaseEnds) return this.toLobby();
-    if (this.phase !== 'fight') return;
-    const inputs = new Map();
-    for (const y of this.world.yetis) {
-      if (!this.mode.alive(y)) continue;
-      const f = this.fighters.get(y.id);
-      if (f?.bot) inputs.set(y.id, this.mode.bot(this.world, y));
-      else {
-        const p = this.players.get(y.id);
-        inputs.set(y.id, { ...(p?.input ?? this.mode.idle()) });
-        if (p) this.mode.consume(p.input); // a shove or a throw is one press
-      }
+    if (this.phase !== 'fight') {
+      this.lastStep = now;
+      this.acc = 0;
+      return;
     }
-    const events = this.mode.step(this.world, inputs);
-    for (const e of events) {
-      if (e.k === 'freeze' && e.by) {
-        const by = this.world.yetis.find((y) => y.id === e.by);
-        if (by) by.freezes = (by.freezes ?? 0) + 1;
+    // Step the world by real elapsed time, in fixed DT steps. Timers can fire late or coarsely (Windows rounds a
+    // 50 ms interval up to 62.5 ms), and a fixed step per wake-up would run the round slow and pull every
+    // client's predicted yeti backwards.
+    const STEP_MS = 1000 / HZ;
+    this.acc = Math.min(4 * STEP_MS, (this.acc ?? 0) + (now - (this.lastStep ?? now)));
+    this.lastStep = now;
+    if (this.acc < STEP_MS) return;
+    while (this.acc >= STEP_MS) {
+      this.acc -= STEP_MS;
+      const inputs = new Map();
+      for (const y of this.world.yetis) {
+        if (!this.mode.alive(y)) continue;
+        const f = this.fighters.get(y.id);
+        if (f?.bot) inputs.set(y.id, this.mode.bot(this.world, y));
+        else {
+          const p = this.players.get(y.id);
+          inputs.set(y.id, { ...(p?.input ?? this.mode.idle()) });
+        }
       }
-      if (e.k !== 'shove') this.broadcast({ t: 'ev', ...e });
+      const events = this.mode.step(this.world, inputs);
+      // a shove or a throw is one press: used up once it happens, or after PRESS_MS if it can't (cooldown, frozen).
+      // Holding it that long means a press that lands a hair early (timer jitter) still happens, as the player saw.
+      for (const p of this.players.values()) {
+        const at = p.input?.pressAt;
+        if (!at) continue;
+        if (now - at > PRESS_MS || events.some((e) => (e.k === 'throw' || e.k === 'shove') && e.id === p.id)) {
+          this.mode.consume(p.input);
+          p.input.pressAt = 0;
+        }
+      }
+      for (const e of events) {
+        if (e.k === 'freeze' && e.by) {
+          const by = this.world.yetis.find((y) => y.id === e.by);
+          if (by) by.freezes = (by.freezes ?? 0) + 1;
+        }
+        if (e.k !== 'shove') this.broadcast({ t: 'ev', ...e });
+      }
+      if (this.mode.done(this.world)) {
+        this.sendState();
+        return this.finish();
+      }
     }
     this.sendState();
-    if (this.mode.done(this.world)) this.finish();
   }
 
   sendState() {
