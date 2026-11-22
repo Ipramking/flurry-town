@@ -814,3 +814,6 @@ afterwards.
 8. **Town snowmobiles stay free to borrow:** the GTA way. The ones you buy are yours: customised and kept
    in your garage.
 9. **Rogue "cages"** in the voice note is read as **rogue yetis**.
+10. **The clock is real time** (owner, 2026-11-22): one game day is a real day, in one time zone for everyone
+    (set in shared/events.js; UTC until the owner picks one). Aurora Hour is 10 to 11 every night; the
+    mini-games follow the same clock.
