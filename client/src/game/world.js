@@ -16,12 +16,23 @@ export const GATES = [
 export const WALK_RADIUS = BOUND; // the whole open world
 export const LUCKY_AT = { x: 10.5, z: 12.5 }; // the Lucky Igloo (prize wheel)
 
-// Old Town's igloos, round the plaza with their doors facing it
+// Old Town's igloos, round the plaza with their doors facing it: the townsfolk's homes, the Coding HQ, and a
+// visitors' igloo anyone can sit in
+const HOMES = {
+  30: { title: "Mochi's igloo", room: 'bakery' },
+  60: { title: "Biscuit's igloo", room: 'home', rug: 'Pink', blanket: 'Purple' },
+  120: { title: "Juniper's igloo", room: 'home', rug: 'Lime', blanket: 'Teal' },
+  150: { title: "Sleet's igloo", room: 'home', rug: 'Cyan', blanket: 'Ice' },
+  210: { title: "Frosty's igloo", room: 'home', rug: 'Orange', blanket: 'Red' },
+  240: { title: 'Coding HQ', room: 'hq', blocks: 'Glacier', sign: 'Coding HQ' },
+  300: { title: "Pebble's igloo", room: 'home', rug: 'Gold', blanket: 'Teal' },
+  330: { title: "Visitors' igloo", room: 'home', rug: 'Purple', blanket: 'Gold' },
+};
 export const TOWN_IGLOOS = [30, 60, 120, 150, 210, 240, 300, 330].map((deg) => {
   const a = (deg * Math.PI) / 180;
   const x = Math.cos(a) * 34;
   const z = Math.sin(a) * 34;
-  return { x, z, ry: Math.atan2(-x, -z), ...(deg === 240 ? { blocks: 'Glacier', sign: 'Coding HQ' } : {}) };
+  return { x, z, ry: Math.atan2(-x, -z), ...HOMES[deg] };
 });
 
 function mulberry32(a) {

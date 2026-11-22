@@ -114,8 +114,8 @@ export class Igloos {
     const AWNINGS = ['Red', 'Teal', 'Purple', 'Orange', 'Gold', 'Pink', 'Cyan', 'Red'];
     const all = [
       ...extra.map((e) => ({ ...e, kind: 'town' })),
-      ...(none ? [] : PLOTS).map((p) => ({ ...p, kind: 'plot', mailbox: true, blocks: p.id % 3 === 0 ? 'Frost' : 'Snow' })),
-      ...(none ? [] : SHOPS).map((s, i) => ({ ...s, kind: 'shop', awning: AWNINGS[i], sign: s.name })),
+      ...(none ? [] : PLOTS).map((p) => ({ ...p, kind: 'plot', room: 'plot', title: `Plot ${p.id}`, mailbox: true, blocks: p.id % 3 === 0 ? 'Frost' : 'Snow' })),
+      ...(none ? [] : SHOPS).map((s, i) => ({ ...s, kind: 'shop', room: 'shop', title: s.name, awning: AWNINGS[i], sign: s.name })),
     ];
     this.list = all;
     const squares = new Map();
@@ -134,6 +134,7 @@ export class Igloos {
         const y = ig.y ?? heightAt(ig.x, ig.z) - 0.15;
         const base = M(ig.x, y, ig.z, ig.ry);
         near(N, base, { ...ig, chimneys: this.chimneys, glows: this.glows });
+        ig.door = V(0, 0, R * 0.82 + 0.75).applyMatrix4(base); // where you stand to knock
         far(F, base, ig);
         // a dome you can't walk through, and the tunnel's walls (its doorway stays open for interiors later)
         this.colliders.push({ type: 'c', x: ig.x, z: ig.z, r: R * 0.97, top: y + R * SQUASH });
@@ -156,6 +157,12 @@ export class Igloos {
       this.group.add(nearG, farG);
       this.squares.push({ x0: -HALF + cx * SQUARE, z0: -HALF + cz * SQUARE, near: nearG, far: farG, isNear: true });
     }
+  }
+
+  // the igloo whose door you're standing at, if any
+  doorNear(p, reach = 1.8) {
+    for (const ig of this.list) if (ig.door && Math.hypot(p.x - ig.door.x, p.z - ig.door.z) < reach) return ig;
+    return null;
   }
 
   update(camPos) {

@@ -22,6 +22,7 @@ import { Tracks, MARK } from './game/tracks.js';
 import { Terrain } from './game/terrain.js';
 import { Forest } from './game/forest.js';
 import { Igloos } from './game/igloos.js';
+import { Interior } from './game/interior.js';
 import { heightAt, onLake, LAKE } from '../../shared/worldmap.js';
 import { Input } from './game/input.js';
 import { FollowCam } from './game/camera.js';
@@ -195,6 +196,7 @@ async function boot() {
   let race = null; // Snow Race course, built on the first visit to its gate
   let sumo = null; // Ice Sumo arena, built on the first visit
   let snowball = null; // Snowball Showdown field, built on the first visit
+  let inside = null; // inside an igloo, built on the first visit
   // during the title, shift the view so the yeti sits beside the title card
   const layout = () => {
     const w = innerWidth;
@@ -205,6 +207,7 @@ async function boot() {
     smoke.resize();
     glows.resize();
     dash?.resize();
+    inside?.resize();
     race?.resize();
     sumo?.resize();
     snowball?.resize();
@@ -446,6 +449,22 @@ async function boot() {
   // ---- mini-games: walk up to a gate and press E
   let mode = 'town';
   let me = null;
+  // inside an igloo: its own little scene, like a mini-game (game/interior.js)
+  const enterIgloo = async (ig) => {
+    if (mode !== 'town') return;
+    if (!inside) inside = new Interior(renderer, gltf, { ui });
+    mode = 'inside';
+    input.keys.clear();
+    hud.prompt(null);
+    hud.el.style.display = 'none';
+    tags.layer.style.display = 'none';
+    await inside.visit(ig, prefs);
+    mode = 'town';
+    hud.el.style.display = '';
+    tags.layer.style.display = '';
+    input.keys.clear();
+    clock.update();
+  };
   const OPEN = new Set(['dash', 'race', 'mystery', 'snowball']); // the west gate is the Yeti Arena (Ice Sumo)
   const enterGame = async (gateId) => {
     if (mode !== 'town' || !me) return;
@@ -722,7 +741,7 @@ async function boot() {
     const dt = Math.min(clock.getDelta(), 0.05);
     time += dt;
     uniforms.uTime.value = time;
-    const game = { dash, race, sumo, snowball }[mode] ?? null;
+    const game = { dash, race, sumo, snowball, inside }[mode] ?? null;
     minimap.show(!!player && !game?.active && mode === 'town');
     if (follow.locked && !follow.canLock()) follow.unlock(); // a panel, the chat or a game wants the cursor
     // keyboard-only runs (Dash, Race): no cursor in the middle of the screen until a menu shows
@@ -854,6 +873,7 @@ async function boot() {
       let prompt = null;
       const doorD = Math.hypot(p.x - LUCKY_DOOR.x, p.z - LUCKY_DOOR.z);
       const atDoor = doorD < 2.8 && (!folk || doorD < folk.d); // whichever is closer: the igloo door or a townsfolk
+      const home = mode === 'town' && !folk && !atDoor ? igloos.doorNear(p) : null; // an igloo you can walk into
       if (mode === 'town' && !dialogue.isOpen && !wardrobe.isOpen && !lucky.isOpen && !hud.chatOpen && !settings.isOpen && input.consume('KeyT')) trophyCase.toggle();
       if (mode === 'town' && !dialogue.isOpen && !wardrobe.isOpen && !lucky.isOpen && !hud.chatOpen && !trophyCase.isOpen && input.consume('KeyO')) settings.toggle();
       if (dialogue.isOpen || wardrobe.isOpen || lucky.isOpen || trophyCase.isOpen || settings.isOpen || mode !== 'town') prompt = null;
@@ -874,6 +894,9 @@ async function boot() {
         prompt = `Press E · Talk to ${folk.name}`;
         fixK = 0;
         if (input.consume('KeyE') && !hud.chatOpen && net.ready) net.send({ t: 'talk', npc: folk.npc });
+      } else if (home) {
+        prompt = `Press E · Enter ${home.title}`;
+        if (input.consume('KeyE') && !hud.chatOpen) enterIgloo(home);
       } else if (near) {
         prompt = open ? `Press E · ${near.name}` : `${near.name} · opening soon`;
         if (open && input.consume('KeyE') && !hud.chatOpen) enterGame(near.id === 'snowball' ? 'arena' : near.id);
