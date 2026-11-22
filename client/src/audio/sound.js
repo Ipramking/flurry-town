@@ -356,6 +356,32 @@ export class Sound {
     this.windGain.gain.setTargetAtTime(k * 0.22, c.currentTime, 0.8);
   }
 
+  // the avalanche behind you (Avalanche Dash): a deep roar, k 0..1 as it closes in
+  rumble(k) {
+    if (!this.ctx) return;
+    const c = this.ctx;
+    if (!this.rumbleGain) {
+      const n = c.createBufferSource();
+      n.buffer = this.noise;
+      n.loop = true;
+      const f = c.createBiquadFilter();
+      f.type = 'lowpass';
+      f.frequency.value = 160;
+      f.Q.value = 0.9;
+      const lfo = c.createOscillator();
+      lfo.frequency.value = 0.7;
+      const lfoGain = c.createGain();
+      lfoGain.gain.value = 40;
+      lfo.connect(lfoGain).connect(f.frequency);
+      this.rumbleGain = c.createGain();
+      this.rumbleGain.gain.value = 0;
+      n.connect(f).connect(this.rumbleGain).connect(this.sfx);
+      n.start();
+      lfo.start();
+    }
+    this.rumbleGain.gain.setTargetAtTime(Math.max(0, Math.min(1, k)) * 0.7, c.currentTime, 0.25);
+  }
+
   // ---- effects
   tone(freq, dur, { type = 'sine', vol = 0.2, at = 0, glide = 0, attack = 0.005 } = {}) {
     if (!this.on) return;
@@ -433,6 +459,17 @@ export class Sound {
         break;
       case 'go':
         this.tone(990, 0.35, { type: 'square', vol: 0.06 });
+        break;
+      case 'heart': // a heartbeat: it's right behind you
+        this.tone(58, 0.12, { vol: 0.35 * k, glide: 0.2 });
+        this.tone(52, 0.14, { vol: 0.28 * k, glide: 0.2, at: 0.18 });
+        break;
+      case 'whoosh': // diving onto your belly
+        this.hiss(0.35, { freq: 900, sweep: 1.8, q: 0.7, vol: 0.16 });
+        break;
+      case 'away': // breaking away from the avalanche
+        this.tone(523, 0.12, { vol: 0.12 });
+        this.tone(784, 0.18, { vol: 0.12, at: 0.1 });
         break;
       case 'crash':
         this.tone(90, 0.4, { vol: 0.3, glide: 0.5 });

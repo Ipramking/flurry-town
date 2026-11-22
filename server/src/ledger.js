@@ -1,7 +1,7 @@
 // Ledger: one Durable Object (SQLite) for Flakes balances, daily earn caps, today's leaderboard,
 // and a tiny room directory (rooms hold up to 30 players). Server-authoritative: clients never set balances.
 import { DurableObject } from 'cloudflare:workers';
-import { maxDistance, flakesWithin, dailySeed } from '../../shared/dash-track.js';
+import { maxDistance, dailySeed, RUSH_BOUND } from '../../shared/dash-track.js';
 import { CHECKPOINTS, FLAKES as RACE_FLAKES, IDEAL, PAR } from '../../shared/race-track.js';
 import { ChainWriter, mergeOps } from './chain.js';
 import { Walrus } from './walrus.js';
@@ -17,21 +17,20 @@ const today = () => new Date().toISOString().slice(0, 10);
 const BOARD_SIZE = 20; // places on each on-chain board (chain/publish.mjs opens them with 20)
 
 // Per-game result checks: the server recomputes the score from the claim and rejects impossible runs.
-// Avalanche Dash: the track is rebuilt from the run's seed (shared/dash-track.js), so a claim can't exceed the
-// distance the speed curve allows in that time, or the Flakes that actually lie on that stretch of canyon.
+// Avalanche Dash (R6): a run scores its distance (no Flakes lie in the canyon any more). A claim can't go further
+// than running flat out with as much Rush as the meter allows (shared/dash-track.js), in the time it took. It pays
+// by distance, at the end.
 export const GAMES = {
   dash: {
-    check(c, elapsed, seed) {
+    check(c, elapsed) {
       const dur = Number(c.durationMs);
       const dist = Number(c.distance);
-      const flakes = Number(c.flakes);
-      if (!(Number.isFinite(dur) && Number.isFinite(dist) && Number.isInteger(flakes) && dur > 0 && dist >= 0 && flakes >= 0)) throw new Error('bad result');
+      if (!(Number.isFinite(dur) && Number.isFinite(dist) && dur > 0 && dist >= 0)) throw new Error('bad result');
       if (dist > 100000) throw new Error('bad result');
       if (dur > elapsed + 3000) throw new Error('run longer than the clock');
-      if (dist > maxDistance(dur / 1000) * 1.02 + 6) throw new Error('faster than the avalanche allows');
-      if (flakes > flakesWithin(seed, dist)) throw new Error('more Flakes than the track holds');
-      const score = Math.round(dist) + flakes * 10;
-      return { score, reward: Math.min(40, Math.floor(score / 60)) };
+      if (dist > maxDistance(dur / 1000) * RUSH_BOUND + 6) throw new Error('faster than the avalanche allows');
+      const score = Math.round(dist);
+      return { score, reward: Math.min(40, Math.floor(score / 75)) };
     },
   },
   // Snow Race: a fixed course, so every checkpoint split is checked against a perfect run (shared/race-track.js:
@@ -245,12 +244,17 @@ export class Ledger extends DurableObject {
     const game = GAMES[run.game];
     const verdict = game.check(claim, Date.now() - run.started, run.seed);
     const better = (a, b) => (game.lowerIsBetter ? a < b : a > b);
-    const reward = addr ? verdict.reward : 0;
+    // the first finish of the day in each game pays double
+    const dayStart = Date.parse(`${today()}T00:00:00Z`);
+    const first = !!addr && this.sql.exec('SELECT COUNT(*) AS c FROM runs WHERE addr = ? AND game = ? AND finished IS NOT NULL AND started >= ? AND id != ?', addr, run.game, dayStart, run.id).toArray()[0].c === 0;
+    const reward = addr ? verdict.reward * (first ? 2 : 1) : 0;
     this.sql.exec('UPDATE runs SET finished = ?, score = ?, reward = ? WHERE id = ?', Date.now(), verdict.score, reward, run.id);
     let best = false;
     let balance = null;
+    let prevBest = null;
     if (addr) {
       const prev = this.sql.exec('SELECT score FROM bests WHERE game = ? AND addr = ?', run.game, addr).toArray()[0];
+      prevBest = prev?.score ?? null;
       if (!prev || better(verdict.score, prev.score)) {
         best = true;
         this.sql.exec(
@@ -284,7 +288,7 @@ export class Ledger extends DurableObject {
     const cmp = game.lowerIsBetter ? '<' : '>';
     const rank = addr ? this.sql.exec(`SELECT COUNT(*) AS c FROM bests WHERE game = ? AND score ${cmp} ?`, run.game, verdict.score).toArray()[0].c + 1 : null;
     const trophies = best ? await this.boardTrophies(addr, name, run.game, rank) : [];
-    return { score: verdict.score, reward: balance ? balance.added : 0, capped: !!balance?.capped, best, rank, balance: balance?.flakes ?? null, trophies };
+    return { score: verdict.score, reward: balance ? balance.added : 0, capped: !!balance?.capped, best, prevBest, first, rank, balance: balance?.flakes ?? null, trophies };
   }
 
   // ---- trophies (shared/trophies.js): each earned once, minted to the player's wallet as a soulbound object

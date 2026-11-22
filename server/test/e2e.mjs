@@ -3,7 +3,7 @@
 // 2) WebSocket: hello with the token, no Flakes lying about (they're earned by work), legal walking moves you,
 //    a teleport doesn't.
 import { Ed25519Keypair } from '@mysten/sui/keypairs/ed25519';
-import { maxDistance, flakesWithin } from '../../shared/dash-track.js';
+import { maxDistance, RUSH_BOUND } from '../../shared/dash-track.js';
 import { IDEAL, FLAKES as RACE_FLAKES } from '../../shared/race-track.js';
 
 const API = process.env.API ?? 'http://127.0.0.1:8787';
@@ -85,17 +85,18 @@ ok(g.seed === start.seed, "daily mode: everyone gets today's track");
 const rnd = await (await post('/runs/start', { game: 'dash', mode: 'random' })).json();
 ok(rnd.seed !== start.seed, 'mystery mode: a different track');
 await sleep(4700);
-const dist = Math.floor(maxDistance(4.5));
-const fin = await (await post('/runs/finish', { runId: start.runId, durationMs: 4500, distance: dist, flakes: 3 }, token)).json();
-ok(fin.score === dist + 30 && fin.reward === 1 && fin.best === true, `honest run -> score ${fin.score}, reward ${fin.reward}, best ${fin.best}`);
-const again = await post('/runs/finish', { runId: start.runId, durationMs: 4500, distance: dist, flakes: 3 }, token);
+const dist = Math.floor(maxDistance(4.5) * 1.1); // running, with a bit of Rush
+const fin = await (await post('/runs/finish', { runId: start.runId, durationMs: 4500, distance: dist, flakes: 0 }, token)).json();
+ok(fin.score === dist && fin.best === true && fin.first === true, `honest run -> score ${fin.score} (its distance), reward ${fin.reward} (the day's first run pays double), best ${fin.best}`);
+const again = await post('/runs/finish', { runId: start.runId, durationMs: 4500, distance: dist, flakes: 0 }, token);
 ok(again.status === 400, 'finishing the same run twice -> rejected');
 const s2r = await (await post('/runs/start', { game: 'dash' }, token)).json();
 const cheat = await post('/runs/finish', { runId: s2r.runId, durationMs: 1000, distance: 500, flakes: 0 }, token);
 ok(cheat.status === 400, 'impossible distance -> rejected');
 const s3 = await (await post('/runs/start', { game: 'dash' }, token)).json();
-const greedy = await post('/runs/finish', { runId: s3.runId, durationMs: 1000, distance: 9, flakes: flakesWithin(s3.seed, 9) + 1 }, token);
-ok(greedy.status === 400, 'more Flakes than that stretch of track holds -> rejected');
+await sleep(3200);
+const rushed = await post('/runs/finish', { runId: s3.runId, durationMs: 3000, distance: Math.ceil(maxDistance(3) * RUSH_BOUND + 10), flakes: 0 }, token);
+ok(rushed.status === 400, 'further than even non-stop Rush allows -> rejected');
 const gf = await (await post('/runs/finish', { runId: g.runId, durationMs: 1000, distance: 9, flakes: 0 })).json();
 ok(gf.reward === 0 && gf.score === 9, 'guest run scores but earns nothing');
 const s4 = await (await post('/runs/start', { game: 'dash' }, token)).json();

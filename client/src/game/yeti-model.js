@@ -771,6 +771,34 @@ const CLIPS = [
   ['dismount', 0.6, keys([[0, ridePose(0)], [0.5, { ...MOUNT_LIFT, ...sym({}), thigh_L: [-1.55, 0, 0.75], shin_L: [1.3, 0, 0], thigh_R: [0.1, 0, -0.05], shin_R: [0.2, 0, 0] }], [1, {}]]), false],
   // sitting down onto a sled, and getting up off it
   ['sitdown', 0.6, keys([[0, {}], [0.5, SQUAT], [1, sledPose(0)]]), false],
+  // Avalanche Dash: tobogganing on your belly, head first (the game lays the body down), arms out in front, legs
+  // together behind, chin up to see where you're going; and running while looking back over your shoulder
+  [
+    'bellyslide',
+    0.7,
+    (t) => {
+      const s = S(t * TAU);
+      return {
+        hipsPos: [0, HIPS_Y, 0],
+        hips: [0, 0, 0.04 * s],
+        chest: [-0.12, 0, -0.04 * s],
+        neck: [-0.35, 0, 0],
+        head: [-0.55, 0.08 * s, 0],
+        jaw: [0.12, 0, 0],
+        ...sym({ upper_arm: [-2.75, 0, 0.18], forearm: [-0.15, 0, 0], hand: [-0.2, 0, 0], thigh: [0.08, 0, 0.04], shin: [0.12, 0, 0], foot: [0.9, 0, 0] }),
+      };
+    },
+    true,
+  ],
+  [
+    'lookback',
+    0.64,
+    (t) => {
+      const P = run(t);
+      return { ...P, chest: [(P.chest?.[0] ?? 0.2) * 0.6, 0.75, 0], neck: [0, 0.35, 0], head: [-0.15, 0.6, 0] };
+    },
+    true,
+  ],
   // a chair: sitting down onto it, sat (looping), and getting up
   ['chairsit', 0.55, keys([[0, {}], [0.5, { ...SQUAT, hipsPos: [0, 0.68, -0.05] }], [1, chairPose(0)]]), false],
   ['chair', 6.0, chairPose, true],
@@ -915,7 +943,7 @@ const MOODS = {
   sleepy: { brow: -0.004, tilt: 0.1, lid: 1.35, jaw: 0 },
   focus: { brow: -0.008, tilt: -0.22, lid: 0.5, jaw: 0 },
 };
-const CLIP_MOOD = { sleep: 'asleep', warm: 'happy', chair: 'happy', wave: 'happy', cheer: 'joy', dance: 'happy', hit: 'hurt', sit: 'sleepy', jump: 'surprised', throw: 'focus', board: 'focus', slide: 'joy', grab: 'joy', run: 'focus', talk: 'happy' };
+const CLIP_MOOD = { bellyslide: 'joy', lookback: 'surprised', sleep: 'asleep', warm: 'happy', chair: 'happy', wave: 'happy', cheer: 'joy', dance: 'happy', hit: 'hurt', sit: 'sleepy', jump: 'surprised', throw: 'focus', board: 'focus', slide: 'joy', grab: 'joy', run: 'focus', talk: 'happy' };
 const X_AXIS = V(1, 0, 0);
 const Z_AXIS = V(0, 0, 1);
 const _fq = new THREE.Quaternion();

@@ -778,6 +778,10 @@ async function boot() {
     get inside() {
       return inside;
     },
+    play: (g) => enterGame(g), // start a game (tests)
+    get dash() {
+      return dash;
+    },
     get dialogueOpen() {
       return dialogue.isOpen;
     },

@@ -684,7 +684,7 @@ Each step ends in something to play, in my copy first.
   - Igloo Estates (small, medium, large);
   - the Powder Garage;
   - the prices above.
-- [ ] **R6 Avalanche Dash chase:**
+- [x] **R6 Avalanche Dash chase:**
   - the avalanche you can see, the chase bar and the camera;
   - Rush (Shift) with its meter, and the belly-slide animations;
   - the stages, moving snowmen and one-hit-ends;

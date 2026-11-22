@@ -335,3 +335,26 @@ body.nocursor, body.nocursor canvas { cursor: none; }
 .shop .wr-item .sw { width: 22px; height: 22px; border-width: 2.5px; }
 .shop .wr-item .nm { font-size: 12px; text-align: center; }
 .shop .wr-item .st { font-size: 11px; }
+
+/* ---- Avalanche Dash (R6): the chase bar (the wave on the left, you on the bar, the gap in metres), the Rush meter,
+   and the banners for new stages, breaking away and surges */
+.dash .chase { display: flex; align-items: center; gap: 8px; padding: 6px 12px; border: 3px solid var(--ink); border-radius: 999px; background: var(--glass); box-shadow: 0 3px 0 var(--ink); }
+.dash .chase .wave { width: 26px; height: 18px; border-radius: 10px 10px 4px 4px; background: radial-gradient(circle at 30% 40%, #fff 30%, #cfe3f8 31% 60%, #9fbde0 61%); border: 2px solid var(--ink); }
+.dash .chase .lane { position: relative; width: 150px; height: 10px; border-radius: 6px; background: linear-gradient(90deg, #d9453d, #e8761c 25%, #7cd8ff 55%, #5ee49a); border: 2px solid var(--ink); }
+.dash .chase .me { position: absolute; top: 50%; width: 18px; height: 18px; border-radius: 50%; background: #fff; border: 3px solid var(--ink); transform: translate(-50%, -50%); transition: left 0.15s linear; }
+.dash .chase .gap { min-width: 52px; text-align: right; font-weight: 900; font-variant-numeric: tabular-nums; color: #fff; }
+.dash .chase.near .gap { color: var(--warm); }
+.dash .chase.close { animation: ft-shiver 0.12s infinite; }
+.dash .chase.close .gap { color: #ff6a5c; }
+.dash .rush { gap: 8px; }
+.dash .rush span { font-weight: 900; font-size: 13px; letter-spacing: 0.5px; text-transform: uppercase; color: var(--ice); }
+.dash .rush i { position: relative; display: block; width: 90px; height: 10px; border-radius: 6px; background: rgba(255, 255, 255, 0.15); border: 2px solid var(--ink); overflow: hidden; }
+.dash .rush u { position: absolute; inset: 0 auto 0 0; background: linear-gradient(90deg, #38bdf8, #7cd8ff); transition: width 0.1s linear; }
+.dash .rush.on u { background: linear-gradient(90deg, #ffd27a, #fff3c4); }
+.dash .rush.on span { color: var(--warm); }
+.dash .rush.low u { background: #5c6c88; }
+.dash-stage { position: absolute; left: 50%; top: 22%; transform: translate(-50%, -50%); opacity: 0; transition: opacity 0.25s; font-family: Gluten, Nunito, sans-serif; font-weight: 800; font-size: 34px; color: #fff; text-shadow: 3px 3px 0 var(--ink); white-space: nowrap; pointer-events: none; }
+.dash-stage.on { opacity: 1; }
+.dash-stage.pop { animation: ft-pop 0.45s cubic-bezier(0.2, 1.6, 0.4, 1); }
+.dash-stage.hot { color: #ff8a7a; }
+.dash-stage.good { color: #5ee49a; }
