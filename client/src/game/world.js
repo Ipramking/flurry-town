@@ -111,7 +111,8 @@ export function buildTown({ quality = 'high' } = {}) {
   const F = new Batcher(0.02); // flat ground marks
   const FAR = new Batcher(0.08); // mountains
 
-  const circle = (x, z, r) => colliders.push({ type: 'c', x, z, r });
+  // cam: how big it is to the camera ({ crown, tall }); without it the camera assumes a tree (or a lamp, if thin)
+  const circle = (x, z, r, cam = null) => colliders.push({ type: 'c', x, z, r, ...(cam ?? {}) });
   const box = (x, z, hw, hd, ry) => colliders.push({ type: 'b', x, z, hw, hd, ry });
   const at = (base, x, y, z, ry = 0, sx = 1, sy = sx, sz = sx, rx = 0, rz = 0) => base.clone().multiply(M(x, y, z, ry, sx, sy, sz, rx, rz));
 
@@ -146,11 +147,11 @@ export function buildTown({ quality = 'high' } = {}) {
     T.add(new THREE.SphereGeometry(0.17, 8, 6), ['EmitCyan', 'EmitWarm', 'Red'][i % 3], M(Math.cos(a) * rr, yy, Math.sin(a) * rr));
     if (i % 3 !== 2) glowAt(V(Math.cos(a) * rr, yy, Math.sin(a) * rr), i % 3 ? 0xffb347 : 0x38bdf8, 0.85);
   }
-  circle(0, 0, 3.0);
+  circle(0, 0, 3.0, { crown: 3.25, tall: 6.6 });
 
   // the champion's statue stands here (world/statue.js); keep drifts and trees off the spot
-  circle(-6.3, -9.0, 1.3);
-  for (const [x, z] of [[7.6, 6.9], [-9.3, -2.4], [5.4, -16.2], [-5.6, 16.5]]) circle(x, z, 0.9); // snowman townsfolk posts
+  circle(-6.3, -9.0, 1.3, { crown: 1.4, tall: 4.2 });
+  for (const [x, z] of [[7.6, 6.9], [-9.3, -2.4], [5.4, -16.2], [-5.6, 16.5]]) circle(x, z, 0.9, { crown: 0.95, tall: 2.3 }); // snowman townsfolk posts
   // benches round the plaza (the snowmen beside them are townsfolk now: world/snowmen.js)
   for (const a of [0.55, 2.1, 3.7, 5.3]) {
     const x = Math.cos(a) * 8.2;
@@ -172,7 +173,7 @@ export function buildTown({ quality = 'high' } = {}) {
       T.add(new THREE.BoxGeometry(1.2, 0.35, 1.2), 'Snow', at(base, sx * 2.6, 4.55, 0));
       T.add(new THREE.BoxGeometry(1.2, 0.5, 1.2), 'RockDark', at(base, sx * 2.6, 0.25, 0));
       const p = V(sx * 2.6, 0, 0).applyMatrix4(base);
-      circle(p.x, p.z, 0.8);
+      circle(p.x, p.z, 0.8, { crown: 0.85, tall: 4.9 });
     }
     T.add(new THREE.TorusGeometry(2.6, 0.34, 10, 28, Math.PI), g.theme, at(base, 0, 4.4, 0));
     T.add(new THREE.BoxGeometry(4.2, 1.0, 0.25), 'Wood', at(base, 0, 7.45, 0));
@@ -249,7 +250,7 @@ export function buildTown({ quality = 'high' } = {}) {
   board.applyMatrix4(at(lbBase, 0, 2.3, 0.12));
   board.userData.outline = 0;
   root.add(board);
-  circle(9.5, -13.5, 2.3);
+  circle(9.5, -13.5, 2.3, { crown: 2.3, tall: 4 });
 
   // wardrobe stall
   const wbBase = M(-10.5, 0, 12.5, Math.atan2(10.5, -12.5));
@@ -286,7 +287,7 @@ export function buildTown({ quality = 'high' } = {}) {
     T.add(new THREE.SphereGeometry(0.07, 6, 5), k % 2 ? 'EmitWarm' : 'EmitCyan', M(p.x, p.y, p.z));
     if (k % 2 === 0) glowAt(p, k % 4 ? 0x7cd8ff : 0xffbf66, 0.9);
   }
-  circle(LUCKY_AT.x, LUCKY_AT.z, 2.7);
+  circle(LUCKY_AT.x, LUCKY_AT.z, 2.7, { crown: 2.9, tall: 4.6 });
 
   // lamps along the paths (glow at night)
   for (const g of GATES) {
@@ -335,7 +336,7 @@ export function buildTown({ quality = 'high' } = {}) {
     const s = 0.5 + rnd() * 0.7;
     T.add(new THREE.DodecahedronGeometry(1), 'Rock', M(x, s * 0.5, z, rnd() * 6, s, s * 0.8, s));
     T.add(new THREE.DodecahedronGeometry(0.75), 'Snow', M(x, s * 1.05, z, rnd() * 6, s, s * 0.35, s));
-    circle(x, z, s + 0.2);
+    circle(x, z, s + 0.2, { crown: s + 0.25, tall: s * 1.3 + 0.2 });
   }
 
   // mountains far away

@@ -89,9 +89,9 @@ export class FollowCam {
     let tMin = 1;
     for (const c of colliders) {
       if (c.type === 'c') {
-        const tall = c.r < 0.5 ? 3.3 : 6.0; // lamps vs trees/pillars
+        const tall = c.tall ?? (c.r < 0.5 ? 3.3 : 6.0); // its own size if it says, else lamps vs trees
         if (desired.y > tall + 0.5) continue;
-        const r = c.r < 0.5 ? c.r + 0.35 : c.r * 2.1 + 0.3; // tree crowns are much wider than their trunks
+        const r = c.crown ?? (c.r < 0.5 ? c.r + 0.35 : c.r * 2.1 + 0.3); // tree crowns are much wider than their trunks
         const ox = fx - c.x;
         const oz = fz - c.z;
         const b = 2 * (ox * dx + oz * dz);
