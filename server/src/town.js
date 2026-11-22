@@ -16,6 +16,7 @@ import { NpcMemory } from './memory.js';
 import { flavour } from './voice.js';
 import { allowedLook } from '../../shared/cosmetics.js';
 import { eventsAt } from '../../shared/events.js';
+import { SPAWNS, MOUNT_RANGE } from '../../shared/vehicles.js';
 
 const TICK_MS = 100;
 const BOT_SPEED = 1.8;
@@ -32,6 +33,7 @@ function turnTo(a, b, step) {
 // how far each snowman wanders from its post (m): the crier roams the plaza, Coco keeps to her stand
 const ROAM = { sirflake: 4, coco: 1.2, bucket: 2, muffin: 3.5 };
 const MAX_SPEED = 9; // m/s, generous: running is 4.6
+const RIDE_SPEED = 28; // on a snowmobile or a sled (they top out near 24)
 const THROW_RANGE = 9;
 const FIX_NEEDED = 3; // seconds of hands-on work to rebuild a snowman (helpers add up)
 
@@ -54,6 +56,8 @@ export class TownRoom extends DurableObject {
     this.bots = [];
     this.snowmen = [];
     this._bodies = [];
+    // snowmobiles and sleds: where each is parked, and who's riding it (0: nobody)
+    this.vehicles = new Map(SPAWNS.map((v) => [v.id, { ...v, rider: 0 }]));
     this.quests = new Map(); // player id -> active job
     this.guestStanding = new Map(); // `${npc}|${playerId}` -> standing (guests are remembered for the session only)
     this.nextId = 1;
@@ -320,8 +324,9 @@ export class TownRoom extends DurableObject {
         const hit = (pl.vx ?? 0) * nx * s + (pl.vz ?? 0) * nz * s; // how fast the player is coming at them
         if (npc.bot && hit > 3 && !(npc.bumpedAt > now - 1500)) {
           npc.bumpedAt = now;
-          npc.kx = nx * s * hit * 0.8;
-          npc.kz = nz * s * hit * 0.8;
+          const knock = Math.min(hit, 7) * 0.8; // a snowmobile knocks harder, but not across town
+          npc.kx = nx * s * knock;
+          npc.kz = nz * s * knock;
           npc.busyUntil = now + 700;
           npc.busyAnim = 'hit';
           npc.chatWith = null;
@@ -500,7 +505,7 @@ export class TownRoom extends DurableObject {
       const now = Date.now();
       const dist = Math.hypot(x - p.x, z - p.z);
       const dtm = Math.max(0.05, (now - p.lastMove) / 1000);
-      if (dist / dtm > MAX_SPEED && dist > 1.5) return; // teleport/speed hack: ignore
+      if (dist / dtm > (p.v ? RIDE_SPEED : MAX_SPEED) && dist > 1.5) return; // teleport/speed hack: ignore
       const r = Math.hypot(x, z);
       const k = r > WALK_RADIUS + 1 ? (WALK_RADIUS + 1) / r : 1;
       p.vx = (x * k - p.x) / dtm;
@@ -509,7 +514,18 @@ export class TownRoom extends DurableObject {
       p.z = z * k;
       p.ry = Number(m.ry) || 0;
       p.a = ANIMS.has(m.a) ? m.a : 'idle';
+      const ride = p.v && this.vehicles.get(p.v);
+      if (ride) Object.assign(ride, { x: p.x, z: p.z, ry: p.ry }); // the vehicle goes where its rider goes
       p.lastMove = now;
+    } else if (m.t === 'mount') {
+      // hop on a free vehicle you're standing by
+      const v = this.vehicles.get(Number(m.id));
+      if (!v || v.rider || p.v || Math.hypot(v.x - p.x, v.z - p.z) > MOUNT_RANGE + 1.5) return;
+      v.rider = p.id;
+      p.v = v.id;
+      this.broadcast({ t: 'veh', id: v.id, rider: p.id, x: r2(v.x), z: r2(v.z), ry: r2(v.ry) });
+    } else if (m.t === 'dismount') {
+      this.dismount(p);
     } else if (m.t === 'chat') {
       const text = cleanText(m.text);
       if (text && Date.now() - (p.lastChat ?? 0) > 700) {
@@ -612,6 +628,7 @@ export class TownRoom extends DurableObject {
       events: { ...this.events },
       balance,
       trophies,
+      vehicles: [...this.vehicles.values()].map((v) => [v.id, v.kind, r2(v.x), r2(v.z), r2(v.ry), v.rider]),
       room: this.room,
     });
     this.broadcast({ t: 'join', ...this.look(p) }, ws);
@@ -1023,9 +1040,19 @@ export class TownRoom extends DurableObject {
     this.drop(ws);
   }
 
+  // get off: the vehicle stays parked where you left it
+  dismount(p) {
+    const v = p.v && this.vehicles.get(p.v);
+    p.v = null;
+    if (!v) return;
+    Object.assign(v, { rider: 0, x: p.x, z: p.z, ry: p.ry });
+    this.broadcast({ t: 'veh', id: v.id, rider: 0, x: r2(v.x), z: r2(v.z), ry: r2(v.ry) });
+  }
+
   drop(ws) {
     const p = this.byWs(ws);
     if (!p) return;
+    this.dismount(p); // leaving on a vehicle parks it where you were
     this.players.delete(p.id);
     this.quests.delete(p.id);
     for (const s of this.snowmen) s.fixers.delete(p.id);

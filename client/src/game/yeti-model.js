@@ -686,6 +686,42 @@ const CLIPS = [
     true,
   ],
   [
+    // on a snowmobile: sat on the seat (the root is the vehicle's floor), feet on the boards, hands on the bars
+    'ride',
+    1.2,
+    (t) => {
+      const s = S(t * TAU);
+      return {
+        hipsPos: [0, 0.98 + 0.012 * s, -0.25],
+        hips: [-0.1, 0, 0],
+        chest: [0.32, 0, 0.02 * s],
+        neck: [0, 0, 0],
+        head: [-0.28, 0.06 * s, 0],
+        jaw: [0, 0, 0],
+        ...sym({ thigh: [-1.35, 0, 0.18], shin: [1.25, 0, 0], foot: [0.1, 0, -0.1], upper_arm: [-1.05, 0, 0.32], forearm: [-0.5, 0, 0], hand: [0.2, 0, 0] }),
+      };
+    },
+    true,
+  ],
+  [
+    // on a sled: sat low, legs out in front, hands gripping the sides
+    'sled',
+    1.2,
+    (t) => {
+      const s = S(t * TAU);
+      return {
+        hipsPos: [0, 0.42 + 0.01 * s, -0.2],
+        hips: [-0.2, 0, 0],
+        chest: [0.3, 0, 0],
+        neck: [0, 0, 0],
+        head: [-0.25, 0.08 * s, 0],
+        jaw: [0.05, 0, 0],
+        ...sym({ thigh: [-1.45, 0, 0.12], shin: [0.35, 0, 0], foot: [-0.3, 0, 0], upper_arm: [-0.35, 0, 0.42], forearm: [-0.35, 0, 0], hand: [0.1, 0, 0] }),
+      };
+    },
+    true,
+  ],
+  [
     // a grab in the air: knees tucked, the front hand reaching for the board's edge
     'grab',
     0.83,

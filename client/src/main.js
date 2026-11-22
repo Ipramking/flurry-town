@@ -23,6 +23,7 @@ import { Terrain } from './game/terrain.js';
 import { Forest } from './game/forest.js';
 import { Igloos } from './game/igloos.js';
 import { Interior } from './game/interior.js';
+import { Vehicles, Ride } from './game/vehicles.js';
 import { heightAt, onLake, LAKE } from '../../shared/worldmap.js';
 import { weatherAt, weatherOf } from '../../shared/weather.js';
 import { Input } from './game/input.js';
@@ -228,8 +229,11 @@ async function boot() {
   // townsfolk: snowmen at their posts (yeti NPCs come through remotes), talk, jobs, snowballs
   const puffs = new Puffs(scene, 260);
   const tracks = new Tracks(scene); // footprints and slide trails in the snow
+  const vehicles = new Vehicles(scene, groundAt, tracks); // snowmobiles and sleds
+  const ride = new Ride(groundAt); // the one you're on
   tracks.groundAt = groundAt;
   let airborne = false;
+  let rideCam = null; // the camera distance to go back to after a ride
   const snowmen = new Snowmen(scene, snowGltf, tags, town.colliders);
   snowmen.groundAt = groundAt;
   const markers = new Markers(scene, puffs);
@@ -320,6 +324,8 @@ async function boot() {
     }
     for (const p of welcome.players) remotes.add(p);
     for (const n of welcome.npcs ?? []) snowmen.add(n);
+    ride.stop();
+    vehicles.set(welcome.vehicles);
     owned = new Set(welcome.you.owned ?? []);
     myFlakes = welcome.balance ?? 0;
     // the server only lets you wear free looks and ones you own: show what it decided
@@ -371,6 +377,18 @@ async function boot() {
     if (from && to) markers.throw(from.clone().setY(1.5), to.clone().setY(1.3), () => player && to.distanceTo(player.root.position) < 25 && sound.play('hit'));
   });
   net.on('fix', (m) => (fixK = m.k));
+  // someone got on or off a vehicle; if it's you getting on, you're riding now
+  net.on('veh', (m) => {
+    vehicles.apply(m);
+    const v = vehicles.map.get(m.id);
+    if (v && m.rider === net.id && player && ride.v !== v) {
+      ride.start(v);
+      player.to(v.kind === 'sled' ? 'sled' : 'ride', { fade: 0.15 });
+      rideCam = { dist: follow.dist };
+      follow.dist = 10.5;
+      hud.toast(v.kind === 'sled' ? 'On the sled: steer with A D, S to brake, find a slope! F to get off' : 'On the snowmobile: W to go, S to brake, A D to steer. F to get off', 3200);
+    }
+  });
   net.on('spun', (m) => {
     if (typeof m.spinsLeft === 'number') spinsLeft = m.spinsLeft;
     lucky.result(m);
@@ -422,6 +440,7 @@ async function boot() {
     hud.setOnline(0, false);
     hud.toast('Lost the town server: reconnecting…', 3000);
     remotes.clear();
+    ride.stop();
     reconnect(1);
   });
   // a heartbeat (timers keep running in a background tab, unlike frames): the server drops players silent for 45 s
@@ -764,7 +783,19 @@ async function boot() {
     if (player) {
       // bodies you can't walk through: other yetis, and the tree trunks round you
       const pp = player.root.position;
-      player.update(dt, input, follow.yaw, town.colliders, remotes.bodies().concat(forest.colliders(pp.x, pp.z, treeBodies)));
+      if (ride.v) {
+        // riding: the vehicle's physics move you; the yeti sits on it
+        const hit = ride.update(dt, input, town.colliders.concat(forest.colliders(pp.x, pp.z, treeBodies), vehicles.bodies()));
+        player.root.position.set(ride.x, ride.y, ride.z);
+        player.root.rotation.y = ride.heading;
+        player.onGround = !ride.air;
+        player.yeti.mixer.update(dt);
+        if (hit > 5) puffs.emit(ride.x, ride.y + 0.5, ride.z, 14, { vy: 2, spread: 2, size: 0.45, life: 0.7, color: 0xffffff, gravity: 4, drag: 2 });
+        // the camera swings round behind you as you drive
+        let dy = ride.heading + Math.PI - follow.yaw;
+        dy = Math.atan2(Math.sin(dy), Math.cos(dy));
+        follow.yaw += dy * Math.min(1, dt * 2.2);
+      } else player.update(dt, input, follow.yaw, town.colliders, remotes.bodies().concat(forest.colliders(pp.x, pp.z, treeBodies), vehicles.bodies()));
     }
     if (player) {
       // footsteps in the snow, a whoosh on jumps, a thump on landing
@@ -806,6 +837,7 @@ async function boot() {
     snow.update(dt, camera);
     terrain.update(camera.position);
     igloos.update(camera.position);
+    vehicles.update(dt, net.id, ride, remotes);
     forest.update(camera.position);
     smoke.update(dt, st.day, time);
     glows.update(st.day);
@@ -825,7 +857,7 @@ async function boot() {
       // marks in the snow: your prints (and kicked-up snow when you run), everyone else's, the snowmen's trails
       tracks.update(dt);
       const ry = player.root.rotation.y;
-      if (tracks.step('me', pp.x, pp.z, ry, MARK.PAW, player.onGround) && player.activeName === 'run') {
+      if (tracks.step('me', pp.x, pp.z, ry, MARK.PAW, player.onGround && !ride.v) && player.activeName === 'run') {
         puffs.emit(pp.x - Math.sin(ry) * 0.3, 0.05, pp.z - Math.cos(ry) * 0.3, 3, { vy: 1.1, spread: 0.6, size: 0.28, life: 0.55, color: 0xffffff, gravity: 3, drag: 3 });
       }
       if (!player.onGround) airborne = true;
@@ -836,7 +868,7 @@ async function boot() {
       }
       for (const r of remotes.map.values()) {
         const rp = r.yeti.root.position;
-        tracks.step(r.id, rp.x, rp.z, r.yeti.root.rotation.y, MARK.PAW, r.lod !== 'far');
+        tracks.step(r.id, rp.x, rp.z, r.yeti.root.rotation.y, MARK.PAW, r.lod !== 'far' && r.anim.name !== 'ride' && r.anim.name !== 'sled');
       }
       for (const s of snowmen.map.values()) {
         if (s.down) continue;
@@ -882,11 +914,30 @@ async function boot() {
       let prompt = null;
       const doorD = Math.hypot(p.x - LUCKY_DOOR.x, p.z - LUCKY_DOOR.z);
       const atDoor = doorD < 2.8 && (!folk || doorD < folk.d); // whichever is closer: the igloo door or a townsfolk
-      const home = mode === 'town' && !folk && !atDoor ? igloos.doorNear(p) : null; // an igloo you can walk into
+      const home = mode === 'town' && !folk && !atDoor && !ride.v ? igloos.doorNear(p) : null; // an igloo you can walk into
+      const wheels = mode === 'town' && !ride.v && !folk ? vehicles.nearFree(p) : null; // a snowmobile or sled you can hop on
       if (mode === 'town' && !dialogue.isOpen && !wardrobe.isOpen && !lucky.isOpen && !hud.chatOpen && !settings.isOpen && input.consume('KeyT')) trophyCase.toggle();
       if (mode === 'town' && !dialogue.isOpen && !wardrobe.isOpen && !lucky.isOpen && !hud.chatOpen && !trophyCase.isOpen && input.consume('KeyO')) settings.toggle();
       if (dialogue.isOpen || wardrobe.isOpen || lucky.isOpen || trophyCase.isOpen || settings.isOpen || mode !== 'town') prompt = null;
-      else if (atDoor) {
+      else if (ride.v) {
+        prompt = `F · Get off the ${ride.v.kind}`;
+        if (input.consume('KeyF') && !hud.chatOpen) {
+          // step off to the left of it
+          const v = ride.v;
+          ride.stop();
+          const lx = Math.cos(v.ry) * 1.5;
+          const lz = -Math.sin(v.ry) * 1.5;
+          player.root.position.set(v.x + lx, groundAt(v.x + lx, v.z + lz), v.z + lz);
+          player.vel.set(0, 0, 0);
+          player.to('idle', { fade: 0.15 });
+          if (rideCam) follow.dist = rideCam.dist;
+          rideCam = null;
+          if (net.ready) net.send({ t: 'dismount' });
+        }
+      } else if (wheels && !atDoor) {
+        prompt = `Press F · Ride the ${wheels.kind}`;
+        if (input.consume('KeyF') && !hud.chatOpen && net.ready) net.send({ t: 'mount', id: wheels.id });
+      } else if (atDoor) {
         prompt = 'Press E · Lucky Igloo';
         if (input.consume('KeyE') && !hud.chatOpen) {
           input.enabled = false;
