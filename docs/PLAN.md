@@ -690,7 +690,7 @@ Each step ends in something to play, in my copy first.
   - the stages, moving snowmen and one-hit-ends;
   - pay at the end;
   - the server re-runs each run.
-- [ ] **R7 Mountain runs:**
+- [x] **R7 Mountain runs:**
   - the ski lift and the Summit Hut;
   - Frosty Descent and Downhill;
   - the Finish Tower and the results card.

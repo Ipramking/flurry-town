@@ -8,6 +8,7 @@ import { Walrus } from './walrus.js';
 import { SKU } from '../../shared/cosmetics.js';
 import { cleanZone } from '../../shared/events.js';
 import { SHOP_SKU } from '../../shared/shop.js';
+import { COURSES, minSplits, medalFor, PAY } from '../../shared/mountain.js';
 import { PLOTS, PLOT_SIZES } from '../../shared/village.js';
 import { SPIN_COST, SPINS_PER_DAY, PRIZES, TOTAL } from '../../shared/lucky.js';
 import { trophyInfo, HELPER_JOBS, FRIENDS } from '../../shared/trophies.js';
@@ -58,6 +59,33 @@ export const GAMES = {
     },
   },
 };
+
+// Mount Frosty's runs (R7): every gate's split must be in order and no faster than the fastest board could reach it
+// (shared/mountain.js); the time is the last split plus 5 s per missed gate. Paid by medal, at the finish.
+function mountainRun(course) {
+  const mins = minSplits(course);
+  return {
+    lowerIsBetter: true,
+    check(c, elapsed) {
+      const t = Number(c.timeMs);
+      const misses = Number(c.misses ?? 0);
+      const splits = c.splits;
+      if (!Array.isArray(splits) || splits.length !== mins.length || !Number.isInteger(misses) || misses < 0 || misses > mins.length) throw new Error('bad result');
+      let prev = 0;
+      splits.forEach((ms, k) => {
+        if (!(Number.isFinite(ms) && ms > prev)) throw new Error('bad splits');
+        if (ms < mins[k] * 0.98) throw new Error('faster than any board can go');
+        prev = ms;
+      });
+      if (t !== splits[splits.length - 1] + misses * 5000) throw new Error('bad result');
+      if (splits[splits.length - 1] > elapsed + 3000) throw new Error('run longer than the clock');
+      if (t > 20 * 60 * 1000) throw new Error('too slow to count');
+      const medal = medalFor(course, t / 1000);
+      return { score: Math.round(t), reward: PAY[medal ?? 'none'] };
+    },
+  };
+}
+for (const course of Object.keys(COURSES)) GAMES[course] = mountainRun(course);
 
 // a replay to race against: [[t, s, u, height, phi, spin, flags], ...] at 10 Hz. Cosmetic, but kept sane and small.
 function cleanGhost(g, durMs) {

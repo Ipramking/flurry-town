@@ -64,6 +64,8 @@ function turnTo(a, b, step) {
 const ROAM = { sirflake: 4, coco: 1.2, bucket: 2, muffin: 3.5 };
 const MAX_SPEED = 9; // m/s, generous: running is 4.6
 const RIDE_SPEED = 28; // on a snowmobile or a sled (they top out near 24)
+const BOARD_SPEED = 37; // on a board or skis down Mount Frosty (they top out at 34: shared/mountain.js)
+const BOARDING = new Set(['board', 'grab', 'jump', 'hit']); // what a rider's moves say while boarding
 const THROW_RANGE = 9;
 const FIX_NEEDED = 3; // seconds of hands-on work to rebuild a snowman (helpers add up)
 
@@ -903,7 +905,8 @@ export class TownRoom extends DurableObject {
       const now = Date.now();
       const dist = Math.hypot(x - p.x, z - p.z);
       const dtm = Math.max(0.05, (now - p.lastMove) / 1000);
-      if (dist / dtm > (p.v ? RIDE_SPEED : MAX_SPEED) && dist > 1.5) return; // teleport/speed hack: ignore
+      const limit = p.v ? RIDE_SPEED : BOARDING.has(m.a) ? BOARD_SPEED : MAX_SPEED;
+      if (dist / dtm > limit && dist > 1.5) return; // teleport/speed hack: ignore
       const r = Math.hypot(x, z);
       const k = r > WALK_RADIUS + 1 ? (WALK_RADIUS + 1) / r : 1;
       p.vx = (x * k - p.x) / dtm;

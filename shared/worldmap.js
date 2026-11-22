@@ -13,7 +13,10 @@ export const HALF = 320; // the map is x, z in [-HALF, HALF]
 export const BOUND = 300; // how far you can walk
 export const TOWN_R = VILLAGE_R + 2; // the village is flat inside this
 
-export const MOUNTAIN = { x: 0, z: -310, r: 175, h: 140 }; // Mount Frosty: its foot starts just past the north gate
+// Mount Frosty (R7): a broad ridge along the north of the map, its crest at z = -296 with the summit in the middle.
+// Its south face is a long, even slope down to just past the north gate, so ski runs can zig-zag all the way down it
+// (a cone only has room for one short run straight down); its ends fall away to the woods and the Ridge.
+export const MOUNTAIN = { x: 0, z: -296, foot: -112, h: 178, half: 110, edge: 190, r: 190 };
 export const LAKE = { x: 115, z: 150, r: 58, y: -0.35 }; // the Frozen Lake (its ice surface)
 
 // roads and trails: polylines of [x, z], w = width (m). The four main roads run from the plaza out through the
@@ -101,15 +104,18 @@ function roadDist(road, x, z) {
 // the land before roads and the lake press it flat
 function land(x, z) {
   let h = noise(x / 70, z / 70) * 5 + noise(x / 23 + 7, z / 23 - 3) * 1.4;
-  // Mount Frosty: a broad peak to the north with ridges
-  const md = Math.hypot(x - MOUNTAIN.x, (z - MOUNTAIN.z) * 0.85) / MOUNTAIN.r;
-  if (md < 1) {
-    const t = 1 - md;
-    h += MOUNTAIN.h * t * t * (3 - 2 * t) * (0.88 + 0.12 * noise(x / 18, z / 18));
+  // Mount Frosty: steeper near the crest, easing out at the foot; full height across the middle, falling away at the ends
+  const up = Math.min(1, Math.max(0, (MOUNTAIN.foot - z) / (MOUNTAIN.foot - MOUNTAIN.z)));
+  if (up > 0) {
+    const width = 1 - smooth(MOUNTAIN.half, MOUNTAIN.edge, Math.abs(x - MOUNTAIN.x));
+    // a rounded crest with a flat top along it (the Summit Hut and the start sit on it)
+    const over = Math.max(0, Math.min(up, 0.98) - 0.88);
+    const top = Math.min(up, 0.88) + over - (over * over) / 0.2;
+    h += MOUNTAIN.h * (top / 0.93) ** 1.1 * width * (0.975 + 0.025 * noise(x / 18, z / 18));
   }
   // the edge of the world rises into hills
   const edge = Math.max(Math.abs(x), Math.abs(z));
-  h += smooth(BOUND - 20, HALF, edge) * 28;
+  h += smooth(BOUND - 20, HALF, edge) * (z < MOUNTAIN.foot ? 6 : 28); // (gently on the mountain: its summit stays flat)
   // Old Town is flat, easing into the hills
   return h * smooth(TOWN_R, TOWN_R + 35, Math.hypot(x, z));
 }

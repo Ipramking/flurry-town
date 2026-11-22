@@ -6,6 +6,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { BOUND, LAKE, TOWN_R, MOUNTAIN, heightAt, distToRoad, districtAt } from '../../../shared/worldmap.js';
 import { CAMPS, CABINS, FISH_HUTS, RIDGE } from '../../../shared/village.js';
+import { onRuns } from '../../../shared/mountain.js';
 
 // clearings round everything built in the Outskirts: [x, z, radius]
 const CLEAR = [...CAMPS.map(([x, z]) => [x, z, 11]), ...CABINS.map(([x, z]) => [x, z, 8]), ...FISH_HUTS.map(([x, z]) => [x, z, 4]), ...RIDGE.map((p) => [p.x, p.z, 11])];
@@ -36,9 +37,10 @@ function density(x, z, y) {
   if (r0 < TOWN_R + 28) p = 0.42; // a pine belt round the fence
   if (d?.id === 'woods') p = 0.8;
   else if (d?.id === 'hills' || d?.id === 'camps') p = 0.08; // open ground round the Ridge and the camps
-  else if (d?.id === 'mountain' || Math.hypot(x - MOUNTAIN.x, (z - MOUNTAIN.z) * 0.85) < MOUNTAIN.r) {
-    p = y > 85 ? 0.02 : y > 60 ? 0.12 : 0.38; // the tree line
-    if (Math.abs(x) < 26 && z < -112) p *= 0.15; // keep the ski runs open
+  else if (z < MOUNTAIN.foot && Math.abs(x - MOUNTAIN.x) < MOUNTAIN.edge) {
+    p = y > 130 ? 0.02 : y > 90 ? 0.12 : 0.34; // the tree line
+    if (onRuns(x, z)) p = 0; // the ski runs, the lift and the huts are kept clear
+    else if (onRuns(x, z, 10)) p *= 1.6; // trees line the runs
   }
   return p;
 }

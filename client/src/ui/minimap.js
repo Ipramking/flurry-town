@@ -5,6 +5,7 @@
 // other yetis, your job's target (pinned to the rim when it's off the map), and you as an arrow.
 import { LUCKY_AT } from '../game/world.js';
 import { VILLAGE_R, GATE_HALF, GATE_ANGLES, PLAZA_R, SERVICES, CAMPS } from '../../../shared/village.js';
+import { COURSES, LIFT, LODGE, SUMMIT } from '../../../shared/mountain.js';
 import { STATUE_AT } from '../world/statue.js';
 import { HALF, LAKE, ROADS, DISTRICTS, heightAt } from '../../../shared/worldmap.js';
 
@@ -92,6 +93,22 @@ export class Minimap {
       g.strokeStyle = '#f4f8fd';
       g.stroke();
     }
+    // Mount Frosty's runs (dashed: red Frosty Descent, blue Downhill) and the chairlift
+    g.setLineDash([10, 7]);
+    g.lineWidth = 4;
+    for (const [key, c] of Object.entries(COURSES)) {
+      g.strokeStyle = key === 'descent' ? '#d9453d' : '#2f6bd1';
+      g.beginPath();
+      c.gates.forEach(([x, z], i) => (i ? g.lineTo(this.wx(x), this.wx(z)) : g.moveTo(this.wx(x), this.wx(z))));
+      g.stroke();
+    }
+    g.setLineDash([]);
+    g.lineWidth = 3;
+    g.strokeStyle = '#0b1226';
+    g.beginPath();
+    g.moveTo(this.wx(LIFT.base.x), this.wx(LIFT.base.z));
+    g.lineTo(this.wx(LIFT.top.x), this.wx(LIFT.top.z));
+    g.stroke();
     // Flurry Village: the plaza, the tree, and the fence with a gap at each gate
     const o = this.wx(0);
     g.beginPath();
@@ -139,6 +156,9 @@ export class Minimap {
       label(sv.x, sv.z, text, bg);
     }
     for (const [x, z] of CAMPS) label(x, z, '^', '#e8761c');
+    label(LODGE.x, LODGE.z, 'L', '#7b5339');
+    label(SUMMIT.x, SUMMIT.z, 'S', '#d9453d');
+    label(LIFT.base.x, LIFT.base.z, 'C', '#0b1226');
     label(LUCKY_AT.x, LUCKY_AT.z, '★', '#8657da');
     label(STATUE_AT.x, STATUE_AT.z, '♛', '#c99a24');
     // district names

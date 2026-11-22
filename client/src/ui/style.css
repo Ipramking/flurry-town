@@ -358,3 +358,16 @@ body.nocursor, body.nocursor canvas { cursor: none; }
 .dash-stage.pop { animation: ft-pop 0.45s cubic-bezier(0.2, 1.6, 0.4, 1); }
 .dash-stage.hot { color: #ff8a7a; }
 .dash-stage.good { color: #5ee49a; }
+
+/* ---- a run down Mount Frosty (R7): the timer, the gate count, the split against your best, the avalanche gap */
+.runhud { position: fixed; inset: 0; pointer-events: none; }
+.run-top { position: absolute; top: 14px; left: 50%; transform: translateX(-50%); display: flex; gap: 10px; align-items: center; }
+.run-top .pill span { font-weight: 900; }
+.run-top .split:empty, .run-top .gap:empty { display: none; }
+.run-top .split.fast { color: #5ee49a; }
+.run-top .split.slow { color: #ff8a7a; }
+.run-top .gap { font-weight: 900; }
+.run-top .gap.close { color: #ff6a5c; animation: ft-shiver 0.12s infinite; }
+.run-msg { position: absolute; left: 50%; top: 24%; transform: translate(-50%, -50%); opacity: 0; transition: opacity 0.2s; font-family: Gluten, Nunito, sans-serif; font-weight: 800; font-size: 40px; color: #fff; text-shadow: 3px 3px 0 var(--ink); white-space: nowrap; }
+.run-msg.on { opacity: 1; }
+.runhud .dash-panel { pointer-events: auto; }

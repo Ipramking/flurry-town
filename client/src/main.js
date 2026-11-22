@@ -49,6 +49,11 @@ import { Markers } from './world/markers.js';
 import { Statue } from './world/statue.js';
 import { Wardrobe } from './ui/wardrobe.js';
 import { ShopPanel } from './ui/shops.js';
+import { Mountain } from './game/mountain.js';
+import { Runs } from './game/runs.js';
+import { LENT } from './game/board.js';
+import { LIFT, SUMMIT } from '../../shared/mountain.js';
+import { GEAR } from '../../shared/shop.js';
 import { LuckyWheel } from './ui/lucky.js';
 import { Minimap } from './ui/minimap.js';
 import { TrophyCase } from './ui/trophies.js';
@@ -133,9 +138,12 @@ async function boot() {
     const h = heightAt(x, z);
     return onLake(x, z) ? Math.max(h, LAKE.y) : h;
   };
+  // Mount Frosty's runs: the lodge, the Finish Tower, the chairlift, the Summit Hut, the courses (game/mountain.js)
+  const mountain = new Mountain(scene, groundAt);
+  town.colliders.push(...mountain.colliders);
   const snow = new Snowfall(scene, 1500);
-  const smoke = new ChimneySmoke(scene, [...town.chimneys, ...igloos.chimneys]);
-  const glows = new Glows(scene, [...town.glows, ...igloos.glows]);
+  const smoke = new ChimneySmoke(scene, [...town.chimneys, ...igloos.chimneys, ...mountain.chimneys]);
+  const glows = new Glows(scene, [...town.glows, ...igloos.glows, ...mountain.glows]);
   const input = new Input();
   const follow = new FollowCam(camera, renderer.domElement);
   follow.showcase = SHOWCASE_AT;
@@ -248,6 +256,55 @@ async function boot() {
   const tracks = new Tracks(scene); // footprints and slide trails in the snow
   const vehicles = new Vehicles(scene, groundAt, tracks); // snowmobiles and sleds
   const ride = new Ride(groundAt); // the one you're on
+  const runs = new Runs({ ui, scene, groundAt, gltf, tracks }); // a run down Mount Frosty (game/runs.js)
+  runs.trackKind = MARK.CARVE;
+  let liftRide = null; // { u } riding the chairlift up (0 at the bottom, 1 at the top)
+  // your best board (or skis) from the Powder Garage, else a lent one
+  const bestGear = () => ['gear:board-pro', 'gear:board-all', 'gear:board-plank', 'gear:skis'].map((sku) => owned.has(sku) && GEAR.find((g) => g.sku === sku)).find(Boolean) ?? LENT;
+  // start a run at the start gate: descent | avalanche | downhill
+  const startRun = async (choice) => {
+    const course = choice === 'downhill' ? 'downhill' : 'descent';
+    let ticket = null;
+    try {
+      if (me?.token) ticket = await postJSON('/runs/start', { game: course }, me.token);
+    } catch {
+      /* offline: a run that isn't saved */
+    }
+    const gear = bestGear();
+    player.root.position.set(SUMMIT.x, groundAt(SUMMIT.x, SUMMIT.z), SUMMIT.z);
+    runs.start(course, { mode: choice === 'avalanche' ? 'avalanche' : 'normal', gear, player, runId: ticket?.runId ?? null });
+    runs.handling = false;
+    hud.toast(gear === LENT ? 'On a lent board (buy your own at the Powder Garage)' : `On your ${gear.name.toLowerCase()}`, 2600);
+  };
+  // the run's over: the server checks and pays it, then the card
+  const finishRun = async (res) => {
+    let verdict = null;
+    let note = '';
+    if (res.reason === 'done' && runs.runId) {
+      try {
+        verdict = await postJSON('/runs/finish', { runId: runs.runId, timeMs: res.timeMs, splits: res.splits, misses: res.misses }, me.token);
+        if (typeof verdict.balance === 'number') hud.setFlakes(verdict.balance);
+        for (const t of verdict.trophies ?? []) trophyCase.earn(t);
+        if (verdict.capped) note = "You've reached today's Flake limit. Your times still count.";
+      } catch (e) {
+        note = `Time not saved: ${e.message}`;
+      }
+    } else if (res.reason === 'done') note = me?.guest ? 'Guest run: connect a Sui wallet to save your times and earn Flakes.' : 'Town server offline: this run was not saved.';
+    if (res.reason === 'done') {
+      const t = (ms) => `${Math.floor(ms / 60000)}:${((ms % 60000) / 1000).toFixed(1).padStart(4, '0')}`;
+      boardRows[res.course] = `Last: ${t(res.timeMs)}${res.medal ? ` (${res.medal})` : ''}`;
+      mountain.setBoard(Object.entries(boardRows).map(([k, line]) => ({ course: k === 'descent' ? 'Frosty Descent' : 'Downhill', line })));
+    }
+    input.keys.clear();
+    const pick = await runs.showResults(res, verdict, note);
+    runs.stop();
+    if (pick === 'again') {
+      // back up the chairlift (its bottom station is a few steps from the finish)
+      liftRide = { u: 0 };
+      hud.toast('Back up the chairlift for another run', 2400);
+    }
+  };
+  const boardRows = { descent: 'be the first down!', downhill: 'be the first down!' };
   dayNight.collectEmissives(vehicles.model('snowmobile', 0)); // headlights and tail lights glow at night (one material, shared by every paint job)
   const ease01 = (t) => {
     const k = Math.min(1, Math.max(0, t));
@@ -345,6 +402,11 @@ async function boot() {
   let mirror = null; // the camera before the Wardrobe turned it round to face you
   const dialogue = new Dialogue(ui, {
     onChoose: (npc, c) => {
+      if (npc === 'runs') {
+        dialogue.close();
+        if (['descent', 'avalanche', 'downhill'].includes(c)) setTimeout(() => startRun(c), 0);
+        return;
+      }
       if (npc === 'arena' || npc === 'games') {
         dialogue.close();
         if (['dash', 'race', 'sumo', 'snowball', 'mystery'].includes(c)) setTimeout(() => enterGame(c), 0);
@@ -780,6 +842,10 @@ async function boot() {
       return inside;
     },
     play: (g) => enterGame(g), // start a game (tests)
+    mountain,
+    runs,
+    startRun: (c) => startRun(c),
+    lift: (u = 0) => (liftRide = { u }),
     get dash() {
       return dash;
     },
@@ -960,7 +1026,42 @@ async function boot() {
     if (player) {
       // bodies you can't walk through: other yetis, and the tree trunks round you
       const pp = player.root.position;
-      if (ride.v) {
+      if (liftRide) {
+        // up the chairlift, sat on a chair, to the top station by the Summit Hut
+        liftRide.u = Math.min(1, liftRide.u + (LIFT.speed * dt) / mountain.liftLen);
+        const c = mountain.liftAt(liftRide.u);
+        mountain.myChair = c;
+        player.root.position.set(c.x, c.y - 0.44, c.z);
+        player.root.rotation.set(0, c.ry, 0);
+        if (player.activeName !== 'chair') player.to('chair', { fade: 0.3 });
+        player.yeti.mixer.update(dt);
+        let dy = c.ry + Math.PI - follow.yaw;
+        dy = Math.atan2(Math.sin(dy), Math.cos(dy));
+        if (performance.now() - follow.touched > 1200) follow.yaw += dy * Math.min(1, dt * 1.5);
+        if (liftRide.u >= 1) {
+          // off at the top, a few steps toward the Summit Hut
+          liftRide = null;
+          mountain.myChair = null;
+          const tx = LIFT.top.x + 4;
+          const tz = LIFT.top.z;
+          player.root.position.set(tx, groundAt(tx, tz), tz);
+          player.root.rotation.set(0, Math.PI / 2, 0);
+          player.to('idle', { fade: 0.2 });
+          hud.toast('The Summit Hut! Walk to the start gate to ride down.', 3000);
+        }
+      } else if (runs.active) {
+        // a run down the mountain: the board rides, the camera swings round behind you
+        const res = runs.update(dt, input, town.colliders.concat(forest.colliders(pp.x, pp.z, treeBodies), mountain.bodies()));
+        if (runs.state === 'run' || runs.state === 'countdown') {
+          let dy = runs.ride.heading + Math.PI - follow.yaw;
+          dy = Math.atan2(Math.sin(dy), Math.cos(dy));
+          if (performance.now() - follow.touched > 1200) follow.yaw += dy * (1 - Math.exp(-dt * (1.5 + runs.ride.speed * 0.2)));
+        }
+        if (res && !runs.handling) {
+          runs.handling = true;
+          finishRun(res);
+        }
+      } else if (ride.v) {
         const sled = ride.v.kind === 'sled';
         ride.t += dt;
         if (ride.phase === 'on') {
@@ -1116,8 +1217,9 @@ async function boot() {
     snow.update(dt, camera);
     terrain.update(camera.position);
     igloos.update(camera.position);
+    mountain.update(dt, camera.position);
     // signs and name plates too far away to read aren't drawn (each is a draw call of its own)
-    for (const list of [town.details, igloos.details]) {
+    for (const list of [town.details, igloos.details, mountain.details]) {
       for (const d of list) {
         const show = !d.off && Math.hypot(d.x - camera.position.x, d.z - camera.position.z) < d.far;
         if (d.mesh.visible !== show) d.mesh.visible = show;
@@ -1251,6 +1353,18 @@ async function boot() {
       } else if (home?.key === 'games') {
         prompt = 'Press E · Games Hall';
         if (input.consume('KeyE') && !hud.chatOpen) openGames();
+      } else if (liftRide || runs.active) {
+        prompt = null;
+      } else if (!folk && Math.hypot(p.x - LIFT.base.x, p.z - LIFT.base.z) < 4) {
+        prompt = 'Press E · Ride the chairlift up to the Summit Hut';
+        if (input.consume('KeyE') && !hud.chatOpen) liftRide = { u: 0 };
+      } else if (!folk && Math.hypot(p.x - SUMMIT.x, p.z - SUMMIT.z) < 5) {
+        prompt = 'Press E · Ride down Mount Frosty';
+        if (input.consume('KeyE') && !hud.chatOpen) {
+          input.enabled = false;
+          input.keys.clear();
+          dialogue.open({ npc: 'runs', name: 'The start gate', line: 'Which way down?', choices: [['descent', 'Frosty Descent (switchbacks, about a minute and a half)'], ['avalanche', 'Frosty Descent: Avalanche mode'], ['downhill', 'Downhill (short, steep, with jumps)'], ['bye', 'Not now']], mood: 'wave' });
+        }
       } else if (home?.kind === 'home' && !home.mine) {
         prompt = `${home.title} · locked`; // only its owner (and, later, their friends) can go in
       } else if (home) {
