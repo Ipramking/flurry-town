@@ -2,10 +2,10 @@
 // sky with no network sync. phase 0 = midnight, 0.25 = sunrise, 0.5 = noon, 0.75 = sunset.
 import * as THREE from 'three';
 import { uniforms } from '../toon.js';
-import { CYCLE_S, phaseAt } from '../../../shared/events.js';
+import { CYCLE_S, phaseAt, localZone } from '../../../shared/events.js';
 
 export const CYCLE_SECONDS = CYCLE_S;
-export const phaseNow = () => phaseAt(Date.now());
+export const phaseNow = () => phaseAt(Date.now(), localZone()); // your own clock
 
 const smooth = (a, b, x) => {
   const t = Math.min(Math.max((x - a) / (b - a), 0), 1);

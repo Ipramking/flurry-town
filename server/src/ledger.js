@@ -6,6 +6,7 @@ import { CHECKPOINTS, FLAKES as RACE_FLAKES, IDEAL, PAR } from '../../shared/rac
 import { ChainWriter, mergeOps } from './chain.js';
 import { Walrus } from './walrus.js';
 import { SKU } from '../../shared/cosmetics.js';
+import { cleanZone } from '../../shared/events.js';
 import { SHOP_SKU } from '../../shared/shop.js';
 import { PLOTS, PLOT_SIZES } from '../../shared/village.js';
 import { SPIN_COST, SPINS_PER_DAY, PRIZES, TOTAL } from '../../shared/lucky.js';
@@ -609,10 +610,21 @@ export class Ledger extends DurableObject {
     return { ok: true, flakes: paid.flakes, id: plot.id, homes: await this.homes(room) };
   }
 
-  async pickRoom() {
-    for (const [name, count] of this.rooms) if (count < ROOM_CAP) return name;
+  // a town for someone in time zone tz (hours ahead of UTC): one with room in the same zone (to the hour), or an
+  // empty one, or a new one. Everyone in a town shares its day and night, and its townsfolk keep its hours
+  async pickRoom(tz) {
+    const zone = Math.round(cleanZone(tz));
+    this.roomZones ??= new Map();
+    for (const [name, count] of this.rooms) if (count > 0 && count < ROOM_CAP && this.roomZones.get(name) === zone) return name;
+    for (const [name, count] of this.rooms) {
+      if (count === 0) {
+        this.roomZones.set(name, zone);
+        return name;
+      }
+    }
     const name = `town-${this.rooms.size + 1}`;
     this.rooms.set(name, 0);
+    this.roomZones.set(name, zone);
     return name;
   }
 

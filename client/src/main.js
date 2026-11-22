@@ -27,6 +27,7 @@ import { Interior } from './game/interior.js';
 import { Vehicles, Ride, lean, letGo } from './game/vehicles.js';
 import { heightAt, onLake, LAKE } from '../../shared/worldmap.js';
 import { weatherAt, weatherOf } from '../../shared/weather.js';
+import { localZone } from '../../shared/events.js';
 import { Input } from './game/input.js';
 import { FollowCam } from './game/camera.js';
 import { Player, collide } from './game/player.js';
@@ -377,12 +378,12 @@ async function boot() {
   const connect = async (who) => {
     let room = 'town-1';
     try {
-      room = (await fetchJSON('/join')).room;
+      room = (await fetchJSON(`/join?tz=${localZone()}`)).room; // a town in your own time zone
     } catch {
       /* offline: stays town-1 and the connect below fails fast */
     }
     const at = player ? { x: player.root.position.x, z: player.root.position.z } : {};
-    const welcome = await net.connect(`${WS}/ws?room=${room}`, { t: 'hello', token: who.token ?? null, name: who.name, fur: prefs.fur, acc: prefs.acc, paint: stored('ft.paint') ?? 'Red', ...at });
+    const welcome = await net.connect(`${WS}/ws?room=${room}`, { t: 'hello', token: who.token ?? null, name: who.name, fur: prefs.fur, acc: prefs.acc, paint: stored('ft.paint') ?? 'Red', tz: localZone(), ...at });
     if (!welcome) {
       hud.setOnline(0, false);
       hud.toast('Town server offline: exploring solo');
@@ -1092,7 +1093,7 @@ async function boot() {
     follow.update(dt, player?.root.position, time, town.colliders);
     const focus = player ? player.root.position : SHOWCASE_AT;
     // the weather: everyone's sky agrees (shared clock); it eases in, never snaps
-    const wx = P.get('weather') ? weatherOf(P.get('weather')) : weatherAt(Date.now());
+    const wx = P.get('weather') ? weatherOf(P.get('weather')) : weatherAt(Date.now(), localZone());
     const ease = Math.min(1, dt * 0.5);
     storm += ((events.blizzard ? 1 : wx.storm) - storm) * ease;
     snow.storm = storm;

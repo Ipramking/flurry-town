@@ -15,7 +15,7 @@ import {
 import { NpcMemory } from './memory.js';
 import { flavour } from './voice.js';
 import { allowedLook } from '../../shared/cosmetics.js';
-import { eventsAt, phaseAt } from '../../shared/events.js';
+import { eventsAt, phaseAt, cleanZone } from '../../shared/events.js';
 import { weatherAt } from '../../shared/weather.js';
 import { plan as dayPlan } from '../../shared/townsfolk.js';
 import { VILLAGE_R, PLOTS, PLOT_SIZES, SERVICES } from '../../shared/village.js';
@@ -74,8 +74,8 @@ const cleanText = (s) => String(s ?? '').replace(/[\u0000-\u001f\u007f<>]/g, '')
 const today = () => new Date().toISOString().slice(0, 10);
 const yesterday = () => new Date(Date.now() - 86400000).toISOString().slice(0, 10);
 const firstSentence = (s) => (s.match(/^.*?[.!?](\s|$)/)?.[0] ?? s).trim().slice(0, 80);
-// the shared sky (same formula as the client): sun elevation on the world's clock (real time)
-const sunUp = () => Math.sin((phaseAt(Date.now()) - 0.25) * Math.PI * 2);
+// the sun's height in a town's time zone (same formula as the client's sky)
+const sunUp = (zone = 0) => Math.sin((phaseAt(Date.now(), zone) - 0.25) * Math.PI * 2);
 const GHOST_MS = 45000; // no message for this long: they're gone (the client sends a heartbeat every 10 s)
 const YETI_MOOD = { happy: 'cheer', wave: 'wave', grumpy: 'talk', talk: 'talk', sad: 'idle' };
 
@@ -217,7 +217,7 @@ export class TownRoom extends DurableObject {
   clockNow(now) {
     if (!this.clockAt || now - this.clockAt > 1000) {
       this.clockAt = now;
-      this.clock = this.clockHold ?? { hour: phaseAt(now) * 24, storm: weatherAt(now).storm };
+      this.clock = this.clockHold ?? { hour: phaseAt(now, this.zone ?? 0) * 24, storm: weatherAt(now, this.zone ?? 0).storm };
     }
     return this.clock;
   }
@@ -780,7 +780,7 @@ export class TownRoom extends DurableObject {
 
   // ---- world events on the shared clock (shared/events.js): every room agrees without syncing
   checkEvents() {
-    const ev = { ...eventsAt(Date.now()), ...this.forced };
+    const ev = { ...eventsAt(Date.now(), this.zone ?? 0), ...this.forced };
     if (ev.aurora !== this.events.aurora) {
       this.events.aurora = ev.aurora;
       // while the aurora is up, every job in town pays double
@@ -986,6 +986,11 @@ export class TownRoom extends DurableObject {
 
   async hello(ws, m) {
     if (this.byWs(ws)) return;
+    // the first one into an empty town sets its time zone (the join sends everyone to a town in their own zone)
+    if (this.players.size === 0 && m.tz !== undefined) {
+      this.zone = cleanZone(m.tz);
+      this.clockAt = 0;
+    }
     const auth = await readToken(this.env.TOKEN_SECRET, m.token);
     const id = this.nextId++;
     const guest = !auth;
@@ -1280,7 +1285,7 @@ export class TownRoom extends DurableObject {
         return null;
       }
     }
-    const job = jobFor(def, p.guest ? `guest-${p.id}` : p.addr, day, { night: sunUp() < 0.15 });
+    const job = jobFor(def, p.guest ? `guest-${p.id}` : p.addr, day, { night: sunUp(this.zone ?? 0) < 0.15 });
     if (job.kind === 'dash' && p.guest) return jobFor({ ...def, jobs: ['lost'] }, `guest-${p.id}`, day); // guest runs aren't recorded
     return job;
   }

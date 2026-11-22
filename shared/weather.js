@@ -30,7 +30,7 @@ function spell(i) {
 const mix = (a, b, t) => a + (b - a) * t;
 
 // { kind, label, snow 0..1 (how much falls), storm 0..1 (whiteout), cloud 0..1 (overcast), wind (m/s-ish), wx, wz }
-export function weatherAt(ms) {
+export function weatherAt(ms, zone = 0) {
   const s = ms / 1000 / SPELL;
   const i = Math.floor(s);
   const f = s - i;
@@ -48,7 +48,7 @@ export function weatherAt(ms) {
     wx: mix(a.wx, b.wx, t),
     wz: mix(a.wz, b.wz, t),
   };
-  const ev = eventsAt(ms);
+  const ev = eventsAt(ms, zone);
   if (ev.blizzard) w = { ...w, ...BLIZZARD, kind: 'blizzard' };
   if (ev.aurora) w = { ...w, kind: 'clear', label: 'Clear', snow: Math.min(w.snow, 0.12), storm: 0, cloud: 0 };
   const l = Math.hypot(w.wx, w.wz) || 1;

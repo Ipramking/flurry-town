@@ -76,7 +76,7 @@ export default {
       }
 
       if (url.pathname === '/join') {
-        const room = await env.LEDGER.get(env.LEDGER.idFromName('main')).pickRoom();
+        const room = await env.LEDGER.get(env.LEDGER.idFromName('main')).pickRoom(url.searchParams.get('tz'));
         return json({ room }, 200, cors);
       }
 
