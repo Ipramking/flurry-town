@@ -5,6 +5,10 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { BOUND, LAKE, TOWN_R, MOUNTAIN, heightAt, distToRoad, districtAt } from '../../../shared/worldmap.js';
+import { CAMPS, CABINS, FISH_HUTS, RIDGE } from '../../../shared/village.js';
+
+// clearings round everything built in the Outskirts: [x, z, radius]
+const CLEAR = [...CAMPS.map(([x, z]) => [x, z, 11]), ...CABINS.map(([x, z]) => [x, z, 8]), ...FISH_HUTS.map(([x, z]) => [x, z, 4]), ...RIDGE.map((p) => [p.x, p.z, 11])];
 import { mat } from './palette.js';
 
 const NEAR_R = 85; // full trees within this distance
@@ -23,17 +27,18 @@ function rng(seed) {
 // how likely a tree is here (0..1)
 function density(x, z, y) {
   const r0 = Math.hypot(x, z);
-  if (r0 < TOWN_R - 2) return 0; // Old Town keeps its own few trees (world.js)
+  if (r0 < TOWN_R + 3) return 0; // inside the fence the village keeps its own few trees (world.js)
+  if (CLEAR.some(([cx, cz, cr]) => Math.hypot(x - cx, z - cz) < cr)) return 0;
   if (Math.hypot(x - LAKE.x, z - LAKE.z) < LAKE.r + 5) return 0;
   if (distToRoad(x, z) < 3) return 0;
   const d = districtAt(x, z);
   let p = 0.16;
-  if (r0 < TOWN_R + 30) p = 0.5; // a pine belt round Old Town
+  if (r0 < TOWN_R + 28) p = 0.42; // a pine belt round the fence
   if (d?.id === 'woods') p = 0.8;
-  else if (d?.id === 'hills' || d?.id === 'market' || d?.id === 'arena') p = 0.05; // room to build
+  else if (d?.id === 'hills' || d?.id === 'camps') p = 0.08; // open ground round the Ridge and the camps
   else if (d?.id === 'mountain' || Math.hypot(x - MOUNTAIN.x, (z - MOUNTAIN.z) * 0.85) < MOUNTAIN.r) {
     p = y > 85 ? 0.02 : y > 60 ? 0.12 : 0.38; // the tree line
-    if (Math.abs(x) < 26 && z < -60) p *= 0.15; // keep the ski runs open
+    if (Math.abs(x) < 26 && z < -112) p *= 0.15; // keep the ski runs open
   }
   return p;
 }

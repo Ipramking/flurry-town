@@ -1,11 +1,13 @@
 // Igloos, the houses of Flurry Town (owner, 2026-11-22: "we are talking about igloos"). Built in code: a dome of
 // ice blocks (rows and staggered joints), a tall arched entrance tunnel a 2.3 m yeti can walk into, a wooden door,
-// a round glowing window, a chimney, a porch lamp, and a mailbox on the plots people will buy. Shops on Market Row
-// get a striped awning and a sign. GTA-style detail: igloos are grouped in 128 m squares, each with a full version
+// a round glowing window, a chimney, a porch lamp, and a mailbox with the owner's name on the townsfolk's homes.
+// Shops get a striped awning and a sign; some are bigger (the Games Hall, the Town Hall). The plots for players to
+// buy (ring 3 of Flurry Village) are empty lots for now: stakes, a rope and a for-sale board. GTA-style detail: igloos are grouped in 128 m squares, each with a full version
 // (outlined, every block joint) and a plain dome for far away, swapped by distance.
 import * as THREE from 'three';
 import { Batcher, M, textTexture } from './world.js';
-import { heightAt, PLOTS, SHOPS, HALF } from '../../../shared/worldmap.js';
+import { heightAt, HALF } from '../../../shared/worldmap.js';
+import { PLOTS, PLOT_SIZES } from '../../../shared/village.js';
 
 const TAU = Math.PI * 2;
 const SQUARE = 128;
@@ -90,10 +92,58 @@ function near(B, base, o) {
   if (o.mailbox) {
     B.add(new THREE.BoxGeometry(0.1, 1.1, 0.1), 'WoodDark', at(base, -TR - 1.1, 0.55, FRONT + 1.2));
     B.add(new THREE.BoxGeometry(0.42, 0.34, 0.55), 'Red', at(base, -TR - 1.1, 1.25, FRONT + 1.2));
+    if (o.owner && o.plates) {
+      // the owner's name on a little board under the mailbox, facing the road
+      const plate = new THREE.Mesh(new THREE.PlaneGeometry(1.3, 0.32), new THREE.MeshStandardMaterial({ name: 'Sign', map: textTexture(o.owner, { size: 120, w: 512, h: 128 }) }));
+      plate.applyMatrix4(at(base, -TR - 1.1, 0.82, FRONT + 1.26));
+      plate.userData.outline = 0;
+      o.plates.push(plate);
+    }
   }
   if (o.awning) {
     for (let i = 0; i < 6; i++) B.add(new THREE.BoxGeometry(0.62, 0.1, 1.6), i % 2 ? 'Snow' : o.awning, at(base, -1.55 + i * 0.62, 2.95, FRONT + 0.55, 0, 1, 1, 1, -0.32));
   }
+}
+
+// a plot for sale: corner stakes with a rope between them, and a board at the front saying what it is and costs
+function lot(B, base, p, signs, colliders) {
+  const h = R * p.size.scale + 1.2; // half the lot's width
+  const c = [[-h, -h], [h, -h], [h, h], [-h, h]];
+  c.forEach(([x, z], i) => {
+    B.add(new THREE.BoxGeometry(0.14, 0.9, 0.14), 'WoodDark', at(base, x, 0.45, z));
+    const [x2, z2] = c[(i + 1) % 4];
+    if (i === 2) {
+      // the front: a gap in the rope by the board
+      B.add(new THREE.BoxGeometry(h * 0.6, 0.04, 0.04), 'Red', at(base, x + (x2 - x) * 0.2, 0.75, z + (z2 - z) * 0.2));
+      B.add(new THREE.BoxGeometry(h * 0.6, 0.04, 0.04), 'Red', at(base, x + (x2 - x) * 0.8, 0.75, z + (z2 - z) * 0.8));
+    } else {
+      const len = Math.hypot(x2 - x, z2 - z);
+      B.add(new THREE.BoxGeometry(x === x2 ? 0.04 : len, 0.04, z === z2 ? 0.04 : len), 'Red', at(base, (x + x2) / 2, 0.75, (z + z2) / 2));
+    }
+  });
+  // the board on two legs, at the front edge
+  for (const s of [-0.7, 0.7]) B.add(new THREE.BoxGeometry(0.1, 1.6, 0.1), 'WoodDark', at(base, s, 0.8, h + 0.3));
+  B.add(new THREE.BoxGeometry(1.8, 1.0, 0.08), 'Wood', at(base, 0, 1.45, h + 0.3));
+  const board = new THREE.Mesh(
+    new THREE.PlaneGeometry(1.7, 0.9),
+    new THREE.MeshStandardMaterial({
+      name: 'Sign',
+      map: textTexture(
+        [
+          { text: `Plot ${p.id}`, size: 110, y: 75 },
+          { text: `${p.size.name} igloo`, size: 70, y: 165 },
+          { text: `${p.size.price.toLocaleString('en-US')} Flakes`, size: 70, y: 245, color: '#ffd27a' },
+          { text: 'Igloo Estates', size: 48, y: 312, color: '#7cd8ff' },
+        ],
+        { w: 640, h: 340, bg: '#24324f' },
+      ),
+    }),
+  );
+  board.applyMatrix4(at(base, 0, 1.45, h + 0.35));
+  board.userData.outline = 0;
+  signs.push(board);
+  const bp = V(0, 0, h + 0.3).applyMatrix4(base);
+  colliders.push({ type: 'b', x: bp.x, z: bp.z, hw: 0.95, hd: 0.12, ry: p.ry });
 }
 
 // the far version: a plain dome and tunnel, no outline
@@ -113,15 +163,13 @@ export class Igloos {
     this.chimneys = [];
     this.glows = [];
     this.signs = [];
-    const AWNINGS = ['Red', 'Teal', 'Purple', 'Orange', 'Gold', 'Pink', 'Cyan', 'Red'];
-    const all = [
-      ...extra.map((e) => ({ ...e, kind: 'town' })),
-      ...(none ? [] : PLOTS).map((p) => ({ ...p, kind: 'plot', room: 'plot', title: `Plot ${p.id}`, mailbox: true, blocks: p.id % 3 === 0 ? 'Frost' : 'Snow' })),
-      ...(none ? [] : SHOPS).map((s, i) => ({ ...s, kind: 'shop', room: 'shop', title: s.name, awning: AWNINGS[i], sign: s.name })),
-    ];
+    this.details = []; // signs, name plates and for-sale boards: each its own draw, so hidden when too far to read
+    const all = extra.map((e) => ({ ...e, kind: e.kind ?? 'town' }));
     this.list = all;
+    // plots for sale: lots, not igloos (yet)
+    this.lots = none ? [] : PLOTS.map((p) => ({ ...p, kind: 'lot', size: PLOT_SIZES[p.size] }));
     const squares = new Map();
-    for (const ig of all) {
+    for (const ig of [...all, ...this.lots]) {
       const key = `${Math.floor((ig.x + HALF) / SQUARE)},${Math.floor((ig.z + HALF) / SQUARE)}`;
       if (!squares.has(key)) squares.set(key, []);
       squares.get(key).push(ig);
@@ -134,15 +182,20 @@ export class Igloos {
       const signs = [];
       for (const ig of list) {
         const y = ig.y ?? heightAt(ig.x, ig.z) - 0.15;
-        const base = M(ig.x, y, ig.z, ig.ry);
-        near(N, base, { ...ig, chimneys: this.chimneys, glows: this.glows });
+        if (ig.kind === 'lot') {
+          lot(N, M(ig.x, y + 0.15, ig.z, ig.ry), ig, signs, this.colliders);
+          continue;
+        }
+        const k = ig.scale ?? 1;
+        const base = M(ig.x, y, ig.z, ig.ry, k);
+        near(N, base, { ...ig, chimneys: this.chimneys, glows: this.glows, plates: signs });
         ig.door = V(0, 0, R * 0.82 + 0.75).applyMatrix4(base); // where you stand to knock
         far(F, base, ig);
         // a dome you can't walk through, and the tunnel's walls (its doorway stays open for interiors later)
-        this.colliders.push({ type: 'c', x: ig.x, z: ig.z, r: R * 0.97, top: y + R * SQUASH });
+        this.colliders.push({ type: 'c', x: ig.x, z: ig.z, r: R * 0.97 * k, top: y + R * SQUASH * k });
         for (const s of [-1, 1]) {
           const p = V(s * (TR + 0.05), 0, R * 0.82 + TL / 2 - 0.3).applyMatrix4(base);
-          this.colliders.push({ type: 'b', x: p.x, z: p.z, hw: 0.25, hd: TL / 2 + 0.3, ry: ig.ry });
+          this.colliders.push({ type: 'b', x: p.x, z: p.z, hw: 0.25 * k, hd: (TL / 2 + 0.3) * k, ry: ig.ry });
         }
         if (ig.sign) {
           const sign = new THREE.Mesh(new THREE.PlaneGeometry(2.6, 0.62), new THREE.MeshStandardMaterial({ name: 'Sign', map: textTexture(ig.sign, { size: ig.sign.length > 9 ? 96 : 118 }) }));
@@ -153,6 +206,11 @@ export class Igloos {
       }
       const nearG = N.build();
       if (signs.length) nearG.add(...signs);
+      for (const m of signs) {
+        m.updateMatrixWorld(true);
+        const p = new THREE.Vector3().setFromMatrixPosition(m.matrixWorld);
+        this.details.push({ mesh: m, x: p.x, z: p.z, far: m.geometry.parameters.width > 2 ? 70 : 42 });
+      }
       nearG.traverse((o) => o.isMesh && (o.castShadow = o.receiveShadow = true));
       const farG = F.build();
       farG.visible = false;

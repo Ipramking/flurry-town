@@ -1,40 +1,22 @@
-// Old Town, built in code: the plaza, the gates, the cabins, the stalls and the Lucky Igloo, in the middle of the
-// open world (the ground, the mountains and the forest beyond are game/terrain.js and game/forest.js).
-// Static scenery is merged per material (few draw calls) and inked by the toon pipeline.
+// Flurry Village, built in code (R3): the plaza in the middle (the festive tree, the champion's statue, the Lucky
+// Igloo, benches and the board), lamps round the plaza and along the two ring roads, little groves, a white picket
+// fence all the way round with a snow bank and an arched gate at each point of the compass, and out in the Outskirts
+// the campfires with tents, the cabins and the ice-fishing huts. The igloos themselves (shops, homes, plots) are
+// game/igloos.js; where everything goes is shared/village.js. The ground, the mountains and the forest beyond are
+// game/terrain.js and game/forest.js. Static scenery is merged per material (few draw calls) and inked by the toon
+// pipeline.
 import * as THREE from 'three';
 import { flakeGeometry } from './flake-shape.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { mat } from './palette.js';
-import { BOUND } from '../../../shared/worldmap.js';
+import { BOUND, distToRoad, heightAt } from '../../../shared/worldmap.js';
+import { VILLAGE_R, GATE_HALF, GATE_ANGLES, PLAZA_R, RING_A, RING_B, SERVICES, HOMES, PLOTS, PLOT_SIZES, LAMPS, CAMPS, CABINS, FISH_HUTS, RIDGE, inGate } from '../../../shared/village.js';
 
-export const GATES = [
-  { id: 'dash', name: 'Avalanche Dash', x: 0, z: -24, ry: 0, theme: 'Ice', glow: 0x7cd8ff, opens: 'M3' },
-  { id: 'race', name: 'Snow Race', x: 24, z: 0, ry: -Math.PI / 2, theme: 'Orange', glow: 0xffa24a, opens: 'M4' },
-  { id: 'snowball', name: 'Yeti Arena', x: -24, z: 0, ry: Math.PI / 2, theme: 'Red', glow: 0xff6a5c, opens: 'M6' },
-  { id: 'mystery', name: 'Mystery Gate', x: 0, z: 24, ry: Math.PI, theme: 'Purple', glow: 0xb48cff, opens: 'M3' },
-];
 export const WALK_RADIUS = BOUND; // the whole open world
 export const LUCKY_AT = { x: 10.5, z: 12.5 }; // the Lucky Igloo (prize wheel)
 
-// Old Town's igloos, round the plaza with their doors facing it: the townsfolk's homes, the Coding HQ, and a
-// visitors' igloo anyone can sit in
-const HOMES = {
-  30: { title: "Mochi's igloo", room: 'bakery', owner: 'Mochi' },
-  60: { title: "Biscuit's igloo", room: 'home', rug: 'Pink', blanket: 'Purple', owner: 'Biscuit' },
-  120: { title: "Juniper's igloo", room: 'home', rug: 'Lime', blanket: 'Teal', owner: 'Juniper' },
-  150: { title: "Sleet's igloo", room: 'home', rug: 'Cyan', blanket: 'Ice', owner: 'Sleet' },
-  210: { title: "Frosty's igloo", room: 'home', rug: 'Orange', blanket: 'Red', owner: 'Frosty' },
-  240: { title: 'Coding HQ', room: 'hq', blocks: 'Glacier', sign: 'Coding HQ' },
-  300: { title: "Pebble's igloo", room: 'home', rug: 'Gold', blanket: 'Teal', owner: 'Pebble' },
-  // a free room for every visitor: a bed to sleep in and the wardrobe (until you buy an igloo of your own)
-  330: { title: 'Snowdrift Inn', room: 'inn', sign: 'Snowdrift Inn', inn: true },
-};
-export const TOWN_IGLOOS = [30, 60, 120, 150, 210, 240, 300, 330].map((deg) => {
-  const a = (deg * Math.PI) / 180;
-  const x = Math.cos(a) * 34;
-  const z = Math.sin(a) * 34;
-  return { x, z, ry: Math.atan2(-x, -z), ...HOMES[deg] };
-});
+// the village's igloos with doors: ring 1's shops and services, ring 2's homes, and a few up on the Ridge
+export const TOWN_IGLOOS = [...SERVICES, ...HOMES, ...RIDGE];
 
 function mulberry32(a) {
   return () => {
@@ -132,21 +114,28 @@ export function buildTown({ quality = 'high' } = {}) {
   const colliders = [];
   const T = new Batcher(0.025); // buildings and props
   const F = new Batcher(0.02); // flat ground marks
+  const W = Array.from({ length: 8 }, () => new Batcher(0.014)); // the fence, in eight arcs (so off-screen ones aren't drawn)
 
   // cam: how big it is to the camera ({ crown, tall }); without it the camera assumes a tree (or a lamp, if thin)
   const circle = (x, z, r, cam = null) => colliders.push({ type: 'c', x, z, r, ...(cam ?? {}) });
   const box = (x, z, hw, hd, ry) => colliders.push({ type: 'b', x, z, hw, hd, ry });
   const at = (base, x, y, z, ry = 0, sx = 1, sy = sx, sz = sx, rx = 0, rz = 0) => base.clone().multiply(M(x, y, z, ry, sx, sy, sz, rx, rz));
+  const details = []; // signs: each its own draw, so hidden when too far to read (main.js)
+  const signMesh = (text, w, h, matrix, opts = {}) => {
+    const s = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshStandardMaterial({ name: 'Sign', map: textTexture(text, opts) }));
+    s.applyMatrix4(matrix);
+    s.userData.outline = 0;
+    details.push({ mesh: s, x: s.position.x, z: s.position.z, far: w > 3 ? 120 : 45 });
+    return s;
+  };
 
-  // plaza and paths (the ground itself is the open world's terrain)
   const chimneys = [];
   const glows = []; // [x, y, z, colour, size in metres] for the halo sprites
   const glowAt = (v, hex, s) => glows.push([v.x, v.y, v.z, hex, s]);
-  F.add(new THREE.CylinderGeometry(10, 10, 0.06, 56), 'SnowShade', M(0, 0.03, 0));
-  for (const g of GATES) {
-    const d = V(g.x, 0, g.z).normalize();
-    F.add(new THREE.BoxGeometry(3.4, 0.05, 12.6), 'SnowShade', M(d.x * 16, 0.03, d.z * 16, g.ry));
-  }
+
+  // the plaza: a packed-snow disc with a ring of darker paving at its edge
+  F.add(new THREE.CylinderGeometry(PLAZA_R, PLAZA_R, 0.06, 72), 'SnowShade', M(0, 0.03, 0));
+  F.add(new THREE.RingGeometry(PLAZA_R - 1.2, PLAZA_R, 72).rotateX(-Math.PI / 2), 'Frost', M(0, 0.065, 0));
 
   // festive pine in the plaza: star, ornaments, snow tips
   T.add(new THREE.CylinderGeometry(0.35, 0.45, 1.6, 8), 'WoodDark', M(0, 0.8, 0));
@@ -168,63 +157,38 @@ export function buildTown({ quality = 'high' } = {}) {
   circle(0, 0, 3.0, { crown: 3.25, tall: 6.6 });
 
   // the champion's statue stands here (world/statue.js); keep drifts and trees off the spot
-  circle(-6.3, -9.0, 1.3, { crown: 1.4, tall: 4.2 });
+  circle(-4.4, -16.4, 1.3, { crown: 1.4, tall: 4.2 });
   // the snowman townsfolk's home posts: they keep trees and drifts off the spot while the town is laid out, then
   // go (the snowmen wander now, and their bodies are colliders that move with them: world/snowmen.js)
   for (const [x, z] of [[7.6, 6.9], [-9.3, -2.4], [5.4, -16.2], [-5.6, 16.5]]) circle(x, z, 0.9, { post: true });
-  // benches round the plaza (the snowmen beside them are townsfolk now: world/snowmen.js)
-  for (const a of [0.55, 2.1, 3.7, 5.3]) {
-    const x = Math.cos(a) * 8.2;
-    const z = Math.sin(a) * 8.2;
-    const ry = Math.atan2(-x, -z);
+  // benches: round the tree, and in pairs round the plaza's edge
+  const bench = (x, z, ry) => {
     const base = M(x, 0, z, ry);
     T.add(new THREE.BoxGeometry(2.2, 0.16, 0.6), 'Wood', at(base, 0, 0.55, 0));
     T.add(new THREE.BoxGeometry(2.2, 0.5, 0.12), 'Wood', at(base, 0, 0.9, -0.3));
     for (const s of [-0.9, 0.9]) T.add(new THREE.BoxGeometry(0.14, 0.5, 0.5), 'WoodDark', at(base, s, 0.25, 0));
     box(x, z, 1.15, 0.4, ry);
+  };
+  for (const a of [0.55, 2.1, 3.7, 5.3]) bench(Math.cos(a) * 8.2, Math.sin(a) * 8.2, Math.atan2(-Math.cos(a), -Math.sin(a)));
+  for (const d of [30, 60, 120, 150, 210, 240, 300, 330]) {
+    const a = (d * Math.PI) / 180;
+    bench(Math.cos(a) * 21.5, Math.sin(a) * 21.5, Math.atan2(-Math.cos(a), -Math.sin(a)));
   }
 
-  // gates to the games, each with a glowing arched portal and a name board
-  const portals = [];
-  for (const g of GATES) {
-    const base = M(g.x, 0, g.z, g.ry);
-    for (const sx of [-1, 1]) {
-      T.add(new THREE.BoxGeometry(0.9, 4.4, 0.9), 'WoodDark', at(base, sx * 2.6, 2.2, 0));
-      T.add(new THREE.BoxGeometry(1.2, 0.35, 1.2), 'Snow', at(base, sx * 2.6, 4.55, 0));
-      T.add(new THREE.BoxGeometry(1.2, 0.5, 1.2), 'RockDark', at(base, sx * 2.6, 0.25, 0));
-      const p = V(sx * 2.6, 0, 0).applyMatrix4(base);
-      circle(p.x, p.z, 0.8, { crown: 0.85, tall: 4.9 });
-    }
-    T.add(new THREE.TorusGeometry(2.6, 0.34, 10, 28, Math.PI), g.theme, at(base, 0, 4.4, 0));
-    T.add(new THREE.BoxGeometry(4.2, 1.0, 0.25), 'Wood', at(base, 0, 7.45, 0));
-    const shape = new THREE.Shape();
-    shape.moveTo(-2.15, 0);
-    shape.lineTo(2.15, 0);
-    shape.lineTo(2.15, 4.4);
-    shape.absarc(0, 4.4, 2.15, 0, Math.PI, false);
-    shape.lineTo(-2.15, 0);
-    const portal = new THREE.Mesh(
-      new THREE.ShapeGeometry(shape, 16),
-      new THREE.MeshStandardMaterial({ name: 'EmitPortal', color: g.glow, emissive: g.glow, emissiveIntensity: 0.8, transparent: true, opacity: 0.55, depthWrite: false, side: THREE.DoubleSide }),
-    );
-    portal.applyMatrix4(base);
-    portal.userData.outline = 0;
-    root.add(portal);
-    portals.push(portal);
-    glowAt(V(0, 3.4, 0.3).applyMatrix4(base), g.glow, 7.5);
-    for (const face of [0, Math.PI]) {
-      const sign = new THREE.Mesh(new THREE.PlaneGeometry(4.0, 0.85), new THREE.MeshStandardMaterial({ name: 'Sign', map: textTexture(g.name, { size: g.name.length > 14 ? 96 : 118 }) }));
-      sign.applyMatrix4(at(base, 0, 7.45, face ? -0.135 : 0.135, face));
-      sign.userData.outline = 0;
-      root.add(sign);
-    }
-  }
+  // a packed path from each home's door to the Market Ring, and from each plot to the Igloo Ring
+  const frontPath = (site, from, to) => {
+    const a = Math.atan2(site.z, site.x);
+    const mid = (from + to) / 2;
+    F.add(new THREE.BoxGeometry(2.4, 0.04, to - from), 'SnowShade', M(Math.cos(a) * mid, 0.02, Math.sin(a) * mid, Math.atan2(Math.cos(a), Math.sin(a))));
+  };
+  for (const h of HOMES) frontPath(h, RING_A + 3, Math.hypot(h.x, h.z) - 4.44);
+  for (const p of PLOTS) frontPath(p, RING_B + 3, Math.hypot(p.x, p.z) - 4.44 * PLOT_SIZES[p.size].scale);
 
-  // igloos round the edge of Old Town, doors to the plaza (one is the Coding HQ); game/igloos.js builds them, so
-  // here they only keep the drifts, rocks and trees off their spots
-  for (const ig of TOWN_IGLOOS) circle(ig.x, ig.z, 7.5, { post: true });
+  // every igloo and plot keeps the drifts, rocks and trees off its spot while the town is laid out
+  for (const ig of TOWN_IGLOOS) circle(ig.x, ig.z, 4.5 * (ig.scale ?? 1) + 3.5, { post: true });
+  for (const p of PLOTS) circle(p.x, p.z, 4.5 * PLOT_SIZES[p.size].scale + 3.5, { post: true });
 
-  // leaderboard board (fills with real scores in M2/M3)
+  // leaderboard board
   const lbBase = M(9.5, 0, -13.5, Math.atan2(-9.5, 13.5));
   for (const s of [-1.9, 1.9]) T.add(new THREE.BoxGeometry(0.25, 3.6, 0.25), 'WoodDark', at(lbBase, s, 1.8, 0));
   T.add(new THREE.BoxGeometry(4.2, 2.8, 0.22), 'Wood', at(lbBase, 0, 2.3, 0));
@@ -246,8 +210,6 @@ export function buildTown({ quality = 'high' } = {}) {
   root.add(board);
   circle(9.5, -13.5, 2.3, { crown: 2.3, tall: 4 });
 
-  // (the wardrobe stall is gone: the wardrobe is in your room at the Snowdrift Inn, and later in your own igloo)
-
   // the Lucky Igloo: a snow-block dome with a prize wheel over the door and string lights (glow at night)
   const lgBase = M(LUCKY_AT.x, 0, LUCKY_AT.z, Math.atan2(-LUCKY_AT.x, -LUCKY_AT.z));
   T.add(new THREE.SphereGeometry(2.5, 20, 10, 0, Math.PI * 2, 0, Math.PI / 2), 'Snow', at(lgBase, 0, 0, -0.4));
@@ -257,15 +219,12 @@ export function buildTown({ quality = 'high' } = {}) {
   T.add(new THREE.BoxGeometry(1.0, 1.22, 0.05), 'Ink', at(lgBase, 0, 0.61, 3.01));
   T.add(new THREE.BoxGeometry(0.16, 1.5, 0.16), 'WoodDark', at(lgBase, 0, 2.15, 1.75));
   T.add(new THREE.CylinderGeometry(0.98, 0.98, 0.14, 28).rotateX(Math.PI / 2), 'Gold', at(lgBase, 0, 3.05, 1.9));
-  ['Red', 'Cyan', 'Purple', 'Gold', 'Pink', 'Ice', 'Lime', 'Orange'].forEach((mat, k) => {
-    T.add(new THREE.CircleGeometry(0.84, 6, (k * Math.PI) / 4, Math.PI / 4), mat, at(lgBase, 0, 3.05, 1.98));
+  ['Red', 'Cyan', 'Purple', 'Gold', 'Pink', 'Ice', 'Lime', 'Orange'].forEach((m, k) => {
+    T.add(new THREE.CircleGeometry(0.84, 6, (k * Math.PI) / 4, Math.PI / 4), m, at(lgBase, 0, 3.05, 1.98));
   });
   T.add(new THREE.SphereGeometry(0.12, 10, 8), 'Ink', at(lgBase, 0, 3.05, 2.0));
   T.add(new THREE.ConeGeometry(0.13, 0.3, 8).rotateX(Math.PI), 'Red', at(lgBase, 0, 4.12, 1.98));
-  const lsign = new THREE.Mesh(new THREE.PlaneGeometry(1.8, 0.4), new THREE.MeshStandardMaterial({ name: 'Sign', map: textTexture('Lucky Igloo', { size: 96 }) }));
-  lsign.applyMatrix4(at(lgBase, 0, 1.36, 3.02));
-  lsign.userData.outline = 0;
-  root.add(lsign);
+  root.add(signMesh('Lucky Igloo', 1.8, 0.4, at(lgBase, 0, 1.36, 3.02), { size: 96 }));
   for (let k = 0; k < 14; k++) {
     const a = (k / 14) * Math.PI * 2;
     const p = V(Math.cos(a) * 2.36, 0.95 + 0.12 * Math.sin(a * 3), Math.sin(a) * 2.36 - 0.4).applyMatrix4(lgBase);
@@ -274,43 +233,177 @@ export function buildTown({ quality = 'high' } = {}) {
   }
   circle(LUCKY_AT.x, LUCKY_AT.z, 2.7, { crown: 2.9, tall: 4.6 });
 
-  // lamps along the paths (glow at night)
-  for (const g of GATES) {
-    const d = V(g.x, 0, g.z).normalize();
-    const side = V(-d.z, 0, d.x);
-    for (const t of [12.5, 19]) {
-      for (const s of [-1, 1]) {
-        const p = d.clone().multiplyScalar(t).addScaledVector(side, s * 2.5);
-        T.add(new THREE.CylinderGeometry(0.07, 0.1, 2.8, 8), 'RockDark', M(p.x, 1.4, p.z));
-        T.add(new THREE.SphereGeometry(0.24, 10, 8), 'EmitWarm', M(p.x, 2.95, p.z));
-        glowAt(V(p.x, 2.95, p.z), 0xffbf66, 1.9);
-        T.add(new THREE.ConeGeometry(0.3, 0.25, 8), 'RockDark', M(p.x, 3.25, p.z));
-        circle(p.x, p.z, 0.25);
-      }
+  // lamps round the plaza and along the ring roads (glow at night)
+  const lamp = (x, z, tall = 2.8) => {
+    T.add(new THREE.CylinderGeometry(0.07, 0.1, tall, 8), 'RockDark', M(x, tall / 2, z));
+    T.add(new THREE.SphereGeometry(0.24, 10, 8), 'EmitWarm', M(x, tall + 0.15, z));
+    glowAt(V(x, tall + 0.15, z), 0xffbf66, 1.9);
+    T.add(new THREE.ConeGeometry(0.3, 0.25, 8), 'RockDark', M(x, tall + 0.45, z));
+    circle(x, z, 0.25);
+  };
+  for (const [x, z] of LAMPS) lamp(x, z);
+
+  // ---- the fence: white pickets between posts, two rails, a snow bank along the outside; gates at the compass points
+  const STEP = 2.4 / VILLAGE_R; // a post every 2.4 m
+  const gateGap = (a) => GATE_ANGLES.some((g) => Math.abs(Math.atan2(Math.sin(a - g), Math.cos(a - g))) * VILLAGE_R < GATE_HALF + 0.9);
+  for (let a = 0; a < Math.PI * 2 - STEP / 2; a += STEP) {
+    if (gateGap(a) || gateGap(a + STEP)) continue;
+    const B = W[Math.floor((a / (Math.PI * 2)) * 8) % 8];
+    const x0 = Math.cos(a) * VILLAGE_R;
+    const z0 = Math.sin(a) * VILLAGE_R;
+    B.add(new THREE.BoxGeometry(0.16, 1.35, 0.16), 'Snow', M(x0, 0.67, z0, -a));
+    B.add(new THREE.ConeGeometry(0.13, 0.16, 4), 'Snow', M(x0, 1.43, z0, Math.PI / 4));
+    const mid = a + STEP / 2;
+    const xm = Math.cos(mid) * VILLAGE_R;
+    const zm = Math.sin(mid) * VILLAGE_R;
+    const ry = -mid - Math.PI / 2; // along the fence
+    for (const y of [0.36, 0.88]) B.add(new THREE.BoxGeometry(2.4, 0.08, 0.05), 'Frost', M(xm, y, zm, ry));
+    for (let k = 1; k < 6; k++) {
+      const t = a + (STEP * k) / 6;
+      const x = Math.cos(t) * (VILLAGE_R + 0.06);
+      const z = Math.sin(t) * (VILLAGE_R + 0.06);
+      B.add(new THREE.BoxGeometry(0.13, 1.0, 0.04), 'Frost', M(x, 0.5, z, ry));
+      B.add(new THREE.ConeGeometry(0.092, 0.13, 4), 'Frost', M(x, 1.06, z, ry + Math.PI / 4));
     }
   }
+  // the snow bank outside it, one arc between each pair of gates
+  for (let g = 0; g < 4; g++) {
+    const a0 = GATE_ANGLES[g] + (GATE_HALF + 1.2) / VILLAGE_R;
+    const a1 = GATE_ANGLES[g] + Math.PI / 2 - (GATE_HALF + 1.2) / VILLAGE_R;
+    const pts = Array.from({ length: 33 }, (_, i) => {
+      const a = a0 + ((a1 - a0) * i) / 32;
+      return V(Math.cos(a) * (VILLAGE_R + 1.3), 0, Math.sin(a) * (VILLAGE_R + 1.3));
+    });
+    const bank = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 64, 0.75, 6, false).scale(1, 0.42, 1);
+    W[(g * 2 + 1) % 8].add(bank, 'Snow', null);
+  }
+  colliders.push({ type: 'ring', r: VILLAGE_R, w: 0.4, gates: GATE_ANGLES, gateHalf: GATE_HALF });
+  // the gates: ice-block pillars with lamps, a low snow arch with the village's name, and a signpost outside
+  const WHERE = [
+    ['The Ridge', 'Ridge Road'],
+    ['Frozen Lake', 'Ice fishing huts'],
+    ['Pine Woods', 'Campfire Flats'],
+    ['Mount Frosty', 'Sled runs'],
+  ];
+  GATE_ANGLES.forEach((g, i) => {
+    const base = M(Math.cos(g) * VILLAGE_R, 0, Math.sin(g) * VILLAGE_R, -g - Math.PI / 2); // local x along the fence
+    for (const s of [-1, 1]) {
+      const px = s * (GATE_HALF + 0.55);
+      for (let k = 0; k < 3; k++) T.add(new THREE.BoxGeometry(1.25 - k * 0.08, 1.35, 1.25 - k * 0.08), k % 2 ? 'Glacier' : 'Frost', at(base, px, 0.68 + k * 1.36, 0, k * 0.1));
+      T.add(new THREE.BoxGeometry(1.4, 0.3, 1.4), 'Snow', at(base, px, 4.25, 0));
+      T.add(new THREE.SphereGeometry(0.3, 10, 8), 'EmitWarm', at(base, px, 4.7, 0));
+      glowAt(V(px, 4.7, 0).applyMatrix4(base), 0xffbf66, 2.4);
+      const p = V(px, 0, 0).applyMatrix4(base);
+      circle(p.x, p.z, 0.8, { crown: 0.9, tall: 5 });
+    }
+    T.add(new THREE.TorusGeometry(GATE_HALF + 0.55, 0.32, 8, 28, Math.PI).scale(1, 0.42, 1), 'Snow', at(base, 0, 4.1, 0));
+    T.add(new THREE.BoxGeometry(5.2, 0.95, 0.22), 'Wood', at(base, 0, 5.15, 0));
+    for (const face of [0, Math.PI]) root.add(signMesh('Flurry Village', 5.0, 0.85, at(base, 0, 5.15, face ? -0.12 : 0.12, face), { size: 104 }));
+    // a signpost just outside: where this road goes
+    const out = M(Math.cos(g) * (VILLAGE_R + 7), 0, Math.sin(g) * (VILLAGE_R + 7), -g - Math.PI / 2);
+    const post = at(out, GATE_HALF + 2.2, 0, 0);
+    T.add(new THREE.BoxGeometry(0.18, 2.8, 0.18), 'WoodDark', at(post, 0, 1.4, 0));
+    WHERE[i].forEach((text, k) => {
+      T.add(new THREE.BoxGeometry(1.9, 0.38, 0.08), 'Wood', at(post, 0, 2.3 - k * 0.5, 0));
+      for (const face of [0, Math.PI]) root.add(signMesh(text, 1.8, 0.34, at(post, 0, 2.3 - k * 0.5, face ? -0.05 : 0.05, face), { size: 84, w: 768, h: 160 }));
+    });
+    const pp = V(0, 0, 0).applyMatrix4(post);
+    circle(pp.x, pp.z, 0.3);
+  });
 
-  // soft snow drifts so open ground isn't flat (walk-through, no colliders)
-  for (let i = 0; i < 34; i++) {
+  // ---- the Outskirts: campfires with tents round them, cabins in the woods, ice-fishing huts on the lake.
+  // Each is its own little group, shown only when you're near enough to see it (main.js: outskirts)
+  const outskirts = [];
+  const spot = (x, z, build) => {
+    const B = new Batcher(0.025);
+    const y = heightAt(x, z);
+    build(B, M(x, y, z), y);
+    const g = B.build();
+    g.traverse((o) => o.isMesh && (o.castShadow = o.receiveShadow = true));
+    root.add(g);
+    outskirts.push({ group: g, x, z });
+  };
+  const TENTS = ['Orange', 'Teal', 'Red', 'Gold', 'Purple'];
+  CAMPS.forEach(([cx, cz, tents], ci) => {
+    spot(cx, cz, (B, base, y) => {
+      // the fire: a ring of stones, crossed logs, flames
+      for (let k = 0; k < 9; k++) {
+        const a = (k / 9) * Math.PI * 2;
+        B.add(new THREE.DodecahedronGeometry(0.22), 'Rock', at(base, Math.cos(a) * 0.85, 0.12, Math.sin(a) * 0.85, a));
+      }
+      for (const r of [0.4, -0.4]) B.add(new THREE.CylinderGeometry(0.1, 0.1, 1.3, 6), 'WoodDark', at(base, 0, 0.15, 0, r, 1, 1, 1, Math.PI / 2));
+      B.add(new THREE.ConeGeometry(0.42, 1.0, 7), 'EmitWarm', at(base, 0, 0.7, 0));
+      B.add(new THREE.ConeGeometry(0.24, 0.7, 6), 'Gold', at(base, 0.12, 0.62, 0.05));
+      glowAt(V(cx, y + 1.0, cz), 0xff9a3c, 5.5);
+      circle(cx, cz, 1.0, { crown: 1.0, tall: 1.2 });
+      // logs to sit on
+      for (const a of [0.4, 2.4, 4.3]) {
+        const lx = Math.cos(a) * 2.6;
+        const lz = Math.sin(a) * 2.6;
+        B.add(new THREE.CylinderGeometry(0.26, 0.26, 1.7, 8), 'Wood', at(base, lx, 0.26, lz, -a, 1, 1, 1, 0, Math.PI / 2));
+        circle(cx + lx, cz + lz, 0.6);
+      }
+      // tents: an A-frame of canvas with a dark doorway, guy ropes' pegs
+      for (let k = 0; k < tents; k++) {
+        const a = 1.4 + (k * Math.PI * 2) / tents + ci;
+        const tx = Math.cos(a) * 6;
+        const tz = Math.sin(a) * 6;
+        const tb = at(base, tx, 0, tz, Math.atan2(-tx, -tz));
+        const color = TENTS[(ci + k) % TENTS.length];
+        for (const s of [-1, 1]) B.add(new THREE.BoxGeometry(0.06, 2.3, 2.6), color, at(tb, s * 0.78, 0.95, 0, 0, 1, 1, 1, 0, s * 0.6));
+        B.add(new THREE.CylinderGeometry(0.06, 0.06, 2.7, 6), 'WoodDark', at(tb, 0, 1.92, 0, 0, 1, 1, 1, Math.PI / 2));
+        B.add(new THREE.CircleGeometry(0.55, 3), 'Ink', at(tb, 0, 0.62, 1.28, 0, 1, 1.25, 1, 0, Math.PI / 2));
+        circle(cx + tx, cz + tz, 1.6, { crown: 1.7, tall: 2.2 });
+      }
+    });
+  });
+  CABINS.forEach(([cx, cz, face, who]) => {
+    spot(cx, cz, (B, base0) => {
+      const base = base0.clone().multiply(M(0, 0, 0, face));
+      B.add(new THREE.BoxGeometry(4.6, 2.6, 3.8), 'Wood', at(base, 0, 1.3, 0));
+      for (let k = 0; k < 6; k++) B.add(new THREE.CylinderGeometry(0.13, 0.13, 4.7, 6), 'WoodDark', at(base, 0, 0.25 + k * 0.42, 1.92, 0, 1, 1, 1, 0, Math.PI / 2));
+      for (const s of [-1, 1]) {
+        B.add(new THREE.BoxGeometry(5.2, 0.16, 2.6), 'WoodDark', at(base, 0, 3.25, s * 1.05, 0, 1, 1, 1, s * 0.62));
+        B.add(new THREE.BoxGeometry(5.3, 0.14, 2.6), 'Snow', at(base, 0, 3.36, s * 1.08, 0, 1, 1, 1, s * 0.62));
+      }
+      B.add(new THREE.BoxGeometry(0.9, 1.7, 0.08), 'WoodDark', at(base, 0.8, 0.85, 1.94));
+      B.add(new THREE.BoxGeometry(0.7, 0.6, 0.06), 'EmitWindow', at(base, -1.2, 1.5, 1.94));
+      B.add(new THREE.BoxGeometry(0.5, 1.6, 0.5), 'Rock', at(base, 1.7, 3.6, -0.6));
+      chimneys.push(V(1.7, 4.5, -0.6).applyMatrix4(base));
+      glowAt(V(-1.2, 1.5, 2.2).applyMatrix4(base), 0xffc56b, 2.2);
+      box(cx, cz, 2.4, 2.0, face);
+      root.add(signMesh(who, 2.2, 0.4, at(base, -0.6, 2.35, 1.95), { size: 76, w: 1024, h: 180 }));
+    });
+  });
+  FISH_HUTS.forEach(([hx, hz], k) => {
+    spot(hx, hz, (B, base0) => {
+      const base = base0.clone().multiply(M(0, 0, 0, Math.atan2(115 - hx, 150 - hz) + Math.PI));
+      B.add(new THREE.BoxGeometry(2.2, 2.0, 2.2), k % 2 ? 'Red' : 'Wood', at(base, 0, 1.0, 0));
+      B.add(new THREE.BoxGeometry(2.6, 0.14, 2.6), 'Snow', at(base, 0, 2.1, 0, 0, 1, 1, 1, 0.18));
+      B.add(new THREE.BoxGeometry(0.75, 1.5, 0.06), 'WoodDark', at(base, 0, 0.75, 1.12));
+      B.add(new THREE.CylinderGeometry(0.4, 0.4, 0.03, 14), 'IceDeep', at(base, 1.8, 0.02, 0.6));
+      B.add(new THREE.CylinderGeometry(0.02, 0.02, 1.4, 4), 'WoodDark', at(base, 1.5, 0.55, 0.6, 0, 1, 1, 1, 0, -0.6));
+      box(hx, hz, 1.15, 1.15, 0);
+    });
+  });
+
+  // ---- soft snow drifts so open ground isn't flat (walk-through, no colliders); a few rocks; little groves
+  const clear = (x, z, pad) => distToRoad(x, z) > pad && Math.hypot(x, z) > PLAZA_R + 1.5 && Math.hypot(x, z) < VILLAGE_R - 4 && !inGate(x, z);
+  const free = (x, z, extra) => !colliders.some((c) => c.type !== 'ring' && Math.hypot(c.x - x, c.z - z) < (c.type === 'b' ? 4.5 : c.r + extra));
+  for (let i = 0; i < 90; i++) {
     const a = rnd() * Math.PI * 2;
-    const r = 12 + rnd() * 31;
+    const r = PLAZA_R + 2 + rnd() * (VILLAGE_R - PLAZA_R - 6);
     const x = Math.cos(a) * r;
     const z = Math.sin(a) * r;
-    const onPath = GATES.some((g) => {
-      const d = V(g.x, 0, g.z).normalize();
-      return x * d.x + z * d.z > 8 && Math.abs(-x * d.z + z * d.x) < 3.2;
-    });
-    if (onPath || colliders.some((c) => Math.hypot(c.x - x, c.z - z) < (c.type === 'b' ? 4.5 : c.r + 1.2))) continue;
+    if (!clear(x, z, 2) || !free(x, z, 1.2)) continue;
     F.add(new THREE.SphereGeometry(1, 12, 6, 0, Math.PI * 2, 0, Math.PI / 2), 'Snow', M(x, -0.02, z, rnd() * 6, 1.6 + rnd() * 2.4, 0.22 + rnd() * 0.3, 1.2 + rnd() * 1.6));
   }
-
-  // rocks
-  for (let i = 0; i < 10; i++) {
+  for (let i = 0; i < 24; i++) {
     const a = rnd() * Math.PI * 2;
-    const r = 15 + rnd() * 27;
+    const r = PLAZA_R + 4 + rnd() * (VILLAGE_R - PLAZA_R - 10);
     const x = Math.cos(a) * r;
     const z = Math.sin(a) * r;
-    if (GATES.some((g) => Math.abs(Math.atan2(g.z, g.x) - Math.atan2(z, x)) < 0.22)) continue;
+    if (!clear(x, z, 3) || !free(x, z, 1.5)) continue;
     const s = 0.5 + rnd() * 0.7;
     T.add(new THREE.DodecahedronGeometry(1), 'Rock', M(x, s * 0.5, z, rnd() * 6, s, s * 0.8, s));
     T.add(new THREE.DodecahedronGeometry(0.75), 'Snow', M(x, s * 1.05, z, rnd() * 6, s, s * 0.35, s));
@@ -322,22 +415,22 @@ export function buildTown({ quality = 'high' } = {}) {
   const flat = F.build();
   flat.traverse((o) => o.isMesh && (o.receiveShadow = true));
   root.add(town, flat);
+  for (const B of W) {
+    if (!B.parts.size) continue;
+    const g = B.build();
+    g.traverse((o) => o.isMesh && (o.castShadow = false, o.receiveShadow = true));
+    root.add(g);
+  }
 
-  // a few pines inside Old Town (instanced: three draw calls); the forest beyond is game/forest.js
+  // pines inside the village, in little groves between the houses (instanced: three draw calls); the forest
+  // beyond the fence is game/forest.js
   const trees = [];
-  for (let i = 0; i < 40 && trees.length < 18; i++) {
+  for (let i = 0; i < 400 && trees.length < 46; i++) {
     const a = rnd() * Math.PI * 2;
-    const r = 13 + rnd() * 28;
+    const r = PLAZA_R + 3 + rnd() * (VILLAGE_R - PLAZA_R - 6);
     const x = Math.cos(a) * r;
     const z = Math.sin(a) * r;
-    const nearGateAxis = GATES.some((g) => {
-      const d = V(g.x, 0, g.z).normalize();
-      const along = x * d.x + z * d.z;
-      const across = Math.abs(-x * d.z + z * d.x);
-      return along > 8 && across < 5.5;
-    });
-    const nearSomething = colliders.some((c) => Math.hypot(c.x - x, c.z - z) < (c.type === 'b' ? 5.5 : c.r + 2.5));
-    if (nearGateAxis || nearSomething) continue;
+    if (!clear(x, z, 4.5) || !free(x, z, 2.5)) continue;
     trees.push([x, z, 0.8 + rnd() * 0.5]);
     circle(x, z, 0.9);
   }
@@ -371,18 +464,8 @@ export function buildTown({ quality = 'high' } = {}) {
 
   for (let i = colliders.length - 1; i >= 0; i--) if (colliders[i].post) colliders.splice(i, 1);
 
-  // the top of the ground at (x, z): the plaza disc and the gate paths sit a few centimetres proud of the snow
-  const groundAt = (x, z) => {
-    if (x * x + z * z < 10 * 10) return 0.06;
-    for (const g of GATES) {
-      const d = V(g.x, 0, g.z).normalize();
-      const dx = x - d.x * 16;
-      const dz = z - d.z * 16;
-      const lx = dx * Math.cos(g.ry) - dz * Math.sin(g.ry);
-      const lz = dx * Math.sin(g.ry) + dz * Math.cos(g.ry);
-      if (Math.abs(lx) < 1.7 && Math.abs(lz) < 6.3) return 0.055;
-    }
-    return 0;
-  };
-  return { root, colliders, gates: GATES, portals, chimneys, glows, spawn: V(0, 0, 7), boardTex, groundAt };
+  // the top of the ground at (x, z): the plaza disc sits a few centimetres proud of the snow
+  const groundAt = (x, z) => (x * x + z * z < PLAZA_R * PLAZA_R ? 0.06 : 0);
+  void quality;
+  return { root, colliders, chimneys, glows, spawn: V(0, 0, 7), boardTex, groundAt, outskirts, details };
 }

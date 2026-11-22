@@ -29,6 +29,14 @@ export function collide(p, colliders, radius = RADIUS) {
         p.x = c.x + (dx / d) * min;
         p.z = c.z + (dz / d) * min;
       }
+    } else if (c.type === 'ring') {
+      // the village fence: a circle round the middle you can't cross, except through its gates
+      const d = Math.hypot(p.x, p.z);
+      if (Math.abs(d - c.r) >= c.w + radius || d < 1e-6) continue;
+      if (c.gates.some((g) => p.x * Math.cos(g) + p.z * Math.sin(g) > 0 && Math.abs(-p.x * Math.sin(g) + p.z * Math.cos(g)) < c.gateHalf - radius)) continue;
+      const to = d < c.r ? c.r - c.w - radius : c.r + c.w + radius;
+      p.x *= to / d;
+      p.z *= to / d;
     } else {
       const cr = Math.cos(c.ry);
       const sr = Math.sin(c.ry);

@@ -1,15 +1,32 @@
 // The minimap (bottom right): north up, centred on you, about 70 m round. The whole world is painted once onto a
 // big canvas (snow shaded by height so Mount Frosty reads, the Frozen Lake, the roads, the forest, district names,
-// Old Town's plaza, gates and landmarks); each frame shows the part round you and adds the live dots: townsfolk,
+// Flurry Village's plaza, fence and gates, an icon on every shop and service, landmarks); each frame shows the part
+// round you and adds the live dots: townsfolk,
 // other yetis, your job's target (pinned to the rim when it's off the map), and you as an arrow.
-import { GATES, LUCKY_AT, TOWN_IGLOOS } from '../game/world.js';
+import { LUCKY_AT } from '../game/world.js';
+import { VILLAGE_R, GATE_HALF, GATE_ANGLES, PLAZA_R, SERVICES, CAMPS } from '../../../shared/village.js';
 import { STATUE_AT } from '../world/statue.js';
 import { HALF, LAKE, ROADS, DISTRICTS, heightAt } from '../../../shared/worldmap.js';
 
 const SIZE = 176; // css px (the canvas is 2x)
 const R = 70; // metres from you to the rim
 const PPM = 2; // world canvas pixels per metre
-const GATE_ICON = { dash: 'D', race: 'R', snowball: 'A', mystery: '?' };
+// shops and services on the map: [letters, colour]
+const ICONS = {
+  games: ['G', '#8657da'],
+  inn: ['Inn', '#d9453d'],
+  garage: ['P', '#e8761c'],
+  estates: ['E', '#1da78c'],
+  outfits: ['O', '#e58bd3'],
+  cafe: ['C', '#7b5339'],
+  bakery: ['B', '#e58bd3'],
+  fish: ['F', '#38bdf8'],
+  clinic: ['+', '#d9453d'],
+  post: ['@', '#c99a24'],
+  hall: ['H', '#2f6bd1'],
+  patrol: ['SP', '#2f6bd1'],
+  hq: ['</>', '#0e7490'],
+};
 
 export class Minimap {
   constructor(ui) {
@@ -75,20 +92,27 @@ export class Minimap {
       g.strokeStyle = '#f4f8fd';
       g.stroke();
     }
-    // Old Town: the plaza ring, the paths to the gates, the tree
+    // Flurry Village: the plaza, the tree, and the fence with a gap at each gate
     const o = this.wx(0);
-    g.strokeStyle = '#c3d4ea';
-    g.lineWidth = 7 * PPM;
-    for (const gt of GATES) {
-      g.beginPath();
-      g.moveTo(o, o);
-      g.lineTo(this.wx(gt.x), this.wx(gt.z));
-      g.stroke();
-    }
     g.beginPath();
-    g.arc(o, o, 10 * PPM, 0, Math.PI * 2);
+    g.arc(o, o, PLAZA_R * PPM, 0, Math.PI * 2);
     g.fillStyle = '#c3d4ea';
     g.fill();
+    const gap = (GATE_HALF + 0.9) / VILLAGE_R;
+    g.lineWidth = 3;
+    g.strokeStyle = '#ffffff';
+    for (const a of GATE_ANGLES) {
+      g.beginPath();
+      g.arc(o, o, VILLAGE_R * PPM, a + gap, a + Math.PI / 2 - gap);
+      g.stroke();
+    }
+    g.lineWidth = 1.5;
+    g.strokeStyle = '#7f95b8';
+    for (const a of GATE_ANGLES) {
+      g.beginPath();
+      g.arc(o, o, VILLAGE_R * PPM + 3, a + gap, a + Math.PI / 2 - gap);
+      g.stroke();
+    }
     g.beginPath();
     g.arc(o, o, 3 * PPM, 0, Math.PI * 2);
     g.fillStyle = '#2f6e60';
@@ -105,15 +129,17 @@ export class Minimap {
       g.strokeStyle = '#0b1226';
       g.stroke();
       g.fillStyle = '#fff';
-      g.font = `900 ${text.length > 1 ? 10 : 13}px Nunito, sans-serif`;
+      g.font = `900 ${text.length > 2 ? 8 : text.length > 1 ? 10 : 13}px Nunito, sans-serif`;
       g.textAlign = 'center';
       g.textBaseline = 'middle';
       g.fillText(text, px, py + 1);
     };
-    for (const gt of GATES) label(gt.x * 0.92, gt.z * 0.92, GATE_ICON[gt.id] ?? '•', `#${gt.glow.toString(16).padStart(6, '0')}`);
+    for (const sv of SERVICES) {
+      const [text, bg] = ICONS[sv.key] ?? ['•', '#5c6c88'];
+      label(sv.x, sv.z, text, bg);
+    }
+    for (const [x, z] of CAMPS) label(x, z, '^', '#e8761c');
     label(LUCKY_AT.x, LUCKY_AT.z, '★', '#8657da');
-    const inn = TOWN_IGLOOS.find((i) => i.inn);
-    if (inn) label(inn.x, inn.z, 'Inn', '#d9453d');
     label(STATUE_AT.x, STATUE_AT.z, '♛', '#c99a24');
     // district names
     g.font = '900 22px Nunito, sans-serif';
@@ -121,7 +147,7 @@ export class Minimap {
     g.textBaseline = 'middle';
     g.lineJoin = 'round';
     for (const d of DISTRICTS) {
-      if (d.id === 'oldtown') continue;
+      if (d.id === 'village') continue;
       g.lineWidth = 6;
       g.strokeStyle = 'rgba(11,18,38,0.85)';
       g.strokeText(d.name, this.wx(d.x), this.wx(d.z));

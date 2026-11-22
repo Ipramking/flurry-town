@@ -1,39 +1,41 @@
-// The open world (Phase 2): one big snowy map round Old Town. Shared by the client (terrain, scenery, the player's
-// feet) and the server (bounds, and later traffic and townsfolk routes), so both agree on the ground.
-// Metres, x east, z south (north is -z). Old Town's plaza is at the origin and stays flat.
+// The open world: one big snowy map round Flurry Village (R3: a round, fenced village of igloos in rings,
+// shared/village.js). Shared by the client (terrain, scenery, the player's feet) and the server (bounds, traffic and
+// townsfolk routes), so both agree on the ground. Metres, x east, z south (north is -z). The village is flat.
 //
-//                 Mount Frosty (north)
-//                        |
-//   Pine Woods ---- Market Row --- Old Town --- Igloo Hills
-//                        |              \
-//                  Arena Quarter      Frozen Lake (south-east)
+//                         Mount Frosty (north)
+//                               |
+//   Pine Woods ------ [ Flurry Village ] ------ the Ridge
+//                      /        |
+//          Campfire Flats    Frozen Lake (south-east)
+import { VILLAGE_R, VILLAGE_ROADS, CAMPS, CABINS, RIDGE } from './village.js';
 
 export const HALF = 320; // the map is x, z in [-HALF, HALF]
 export const BOUND = 300; // how far you can walk
-export const TOWN_R = 50; // Old Town is flat inside this
+export const TOWN_R = VILLAGE_R + 2; // the village is flat inside this
 
-export const MOUNTAIN = { x: 0, z: -300, r: 230, h: 135 }; // Mount Frosty
+export const MOUNTAIN = { x: 0, z: -310, r: 175, h: 140 }; // Mount Frosty: its foot starts just past the north gate
 export const LAKE = { x: 115, z: 150, r: 58, y: -0.35 }; // the Frozen Lake (its ice surface)
 
-// roads and trails: polylines of [x, z], w = width (m). They start at Old Town's gates.
+// roads and trails: polylines of [x, z], w = width (m). The four main roads run from the plaza out through the
+// village's gates; the two ring roads go round the village (shared/village.js)
 export const ROADS = [
-  { id: 'north', name: 'Frosty Road', w: 7, pts: [[0, -22], [0, -55], [-10, -90], [-4, -125], [8, -150]] },
-  { id: 'east', name: 'Igloo Lane', w: 7, pts: [[22, 0], [55, 3], [90, -4], [125, 6], [170, 0]] },
-  { id: 'south', name: 'Lake Road', w: 7, pts: [[0, 22], [6, 55], [30, 85], [62, 112]] },
-  { id: 'west', name: 'Market Row', w: 8, pts: [[-22, 0], [-60, 0], [-100, -2], [-145, 2]] },
-  { id: 'arena', name: 'Arena Lane', w: 6, pts: [[-62, 0], [-75, 35], [-100, 70], [-112, 92]] },
-  { id: 'woods', name: 'Pine Trail', w: 4, pts: [[-145, 2], [-170, -40], [-160, -95], [-120, -130]] },
-  { id: 'hills', name: 'Hillside Loop', w: 5, pts: [[90, -4], [100, -45], [140, -55], [175, -25], [170, 0]] },
+  { id: 'north', name: 'Frosty Road', w: 7, pts: [[0, -27], [0, -110], [0, -135], [-8, -165], [4, -195]] },
+  { id: 'east', name: 'Ridge Road', w: 7, pts: [[27, 0], [110, 0], [125, 0], [150, 4], [178, 0]] },
+  { id: 'south', name: 'Lake Road', w: 7, pts: [[0, 27], [0, 110], [6, 130], [30, 148], [56, 152]] },
+  { id: 'west', name: 'Woods Road', w: 7, pts: [[-27, 0], [-110, 0], [-145, 2]] },
+  { id: 'camps', name: 'Campfire Lane', w: 5, pts: [[-122, 1], [-130, 40], [-128, 70], [-112, 100], [-104, 132]] },
+  { id: 'woods', name: 'Pine Trail', w: 4, pts: [[-145, 2], [-170, -40], [-160, -95], [-126, -112]] },
+  { id: 'hills', name: 'Ridge Loop', w: 5, pts: [[150, 4], [152, -40], [178, -30], [178, 0]] },
+  ...VILLAGE_ROADS,
 ];
 
 export const DISTRICTS = [
-  { id: 'oldtown', name: 'Old Town', x: 0, z: 0, r: 48 },
-  { id: 'hills', name: 'Igloo Hills', x: 135, z: -20, r: 60 },
+  { id: 'village', name: 'Flurry Village', x: 0, z: 0, r: VILLAGE_R },
+  { id: 'hills', name: 'The Ridge', x: 165, z: -10, r: 45 },
   { id: 'lake', name: 'Frozen Lake', x: LAKE.x, z: LAKE.z, r: LAKE.r + 15 },
-  { id: 'market', name: 'Market Row', x: -100, z: 0, r: 45 },
-  { id: 'arena', name: 'Arena Quarter', x: -112, z: 100, r: 40 },
-  { id: 'mountain', name: 'Mount Frosty', x: 0, z: -200, r: 110 },
-  { id: 'woods', name: 'Pine Woods', x: -175, z: -100, r: 85 },
+  { id: 'camps', name: 'Campfire Flats', x: -135, z: 90, r: 50 },
+  { id: 'mountain', name: 'Mount Frosty', x: 0, z: -225, r: 100 },
+  { id: 'woods', name: 'Pine Woods', x: -185, z: -95, r: 80 },
 ];
 
 export function districtAt(x, z) {
@@ -146,57 +148,13 @@ export function distToRoad(x, z) {
   return best;
 }
 
-// ---------------------------------------------------------------- building sites
-// walk a road's centre line in steps, calling fn(x, z, nx, nz) with the left-hand normal
-function along(road, step, from, fn) {
-  let carry = from;
-  const p = road.pts;
-  for (let i = 0; i < p.length - 1; i++) {
-    const [ax, az] = p[i];
-    const [bx, bz] = p[i + 1];
-    const len = Math.hypot(bx - ax, bz - az);
-    const dx = (bx - ax) / len;
-    const dz = (bz - az) / len;
-    for (let t = carry; t < len; t += step) fn(ax + dx * t, az + dz * t, -dz, dx);
-    carry = (carry - len) % step;
-    if (carry < 0) carry += step;
-  }
-}
-
-function sites(roadIds, { step, from, offset, minGap, keep = () => true }) {
-  const out = [];
-  for (const id of roadIds) {
-    const road = ROADS.find((r) => r.id === id);
-    along(road, step, from, (x, z, nx, nz) => {
-      for (const side of [1, -1]) {
-        const px = x + nx * offset * side;
-        const pz = z + nz * offset * side;
-        if (Math.abs(px) > BOUND - 15 || Math.abs(pz) > BOUND - 15) continue;
-        if (Math.hypot(px, pz) < TOWN_R + 8 || Math.hypot(px - LAKE.x, pz - LAKE.z) < LAKE.r + 10) continue;
-        if (distToRoad(px, pz) < offset - 8) continue; // too close to another road
-        const slope = Math.abs(baseHeight(px + 3, pz) - baseHeight(px - 3, pz)) + Math.abs(baseHeight(px, pz + 3) - baseHeight(px, pz - 3));
-        if (slope > 3.2 || out.some((o) => Math.hypot(o.x - px, o.z - pz) < minGap) || !keep(px, pz)) continue;
-        out.push({ x: px, z: pz, ry: Math.atan2(-nx * side, -nz * side) }); // the door faces the road
-      }
-    });
-  }
-  return out;
-}
-
-// igloo plots for players to buy (Phase 5), along Igloo Lane and the Hillside Loop
-const ROW1 = sites(['east', 'hills'], { step: 20, from: 12, offset: 13, minGap: 15 });
-const ROW2 = sites(['east'], { step: 22, from: 40, offset: 32, minGap: 15, keep: (x, z) => !ROW1.some((o) => Math.hypot(o.x - x, o.z - z) < 16) });
-export const PLOTS = [...ROW1, ...ROW2].map((p, i) => ({ id: i + 1, ...p }));
-
-// shop igloos on Market Row (they open in Phase 5)
-export const SHOP_NAMES = ['Outfits', 'Boards', 'Furniture', 'Fishmonger', 'Bank', 'Bakery', 'Toys', 'Post Office'];
-export const SHOPS = sites(['west'], { step: 17, from: 45, offset: 11.5, minGap: 13 })
-  .slice(0, SHOP_NAMES.length)
-  .map((p, i) => ({ id: i + 1, name: SHOP_NAMES[i], ...p }));
-
-// every building site gets a level pad pressed into the hillside (the dome and the tunnel in front of it), so no
-// igloo hangs off a slope. [x, z, radius, height]
-const PADS = [...PLOTS, ...SHOPS].map((p) => [p.x - Math.sin(p.ry) * -1.5, p.z - Math.cos(p.ry) * -1.5, 8.5, baseHeight(p.x, p.z)]);
+// everything built out in the Outskirts gets a level pad pressed into the hillside, so nothing hangs off a slope
+// (the village inside the fence is flat already). [x, z, radius, height]
+const PADS = [
+  ...CAMPS.map(([x, z]) => [x, z, 9, baseHeight(x, z)]),
+  ...CABINS.map(([x, z]) => [x, z, 6, baseHeight(x, z)]),
+  ...RIDGE.map((p) => [p.x - Math.sin(p.ry) * -1.5, p.z - Math.cos(p.ry) * -1.5, 8.5, baseHeight(p.x, p.z)]),
+];
 
 // height of the ground (snow, roads, the lake bed, building pads) at (x, z)
 export function heightAt(x, z) {

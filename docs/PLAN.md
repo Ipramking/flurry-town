@@ -669,7 +669,7 @@ Each step ends in something to play, in my copy first.
   - sit, sleep and the stove;
   - the wardrobe at home and the inn room;
   - hide players who are inside.
-- [ ] **R3 Flurry Village:**
+- [x] **R3 Flurry Village:**
   - the round fenced village with its rings, gates, shops and plots;
   - the game gates removed;
   - the Outskirts.

@@ -316,9 +316,9 @@ async function boot() {
   let mirror = null; // the camera before the Wardrobe turned it round to face you
   const dialogue = new Dialogue(ui, {
     onChoose: (npc, c) => {
-      if (npc === 'arena') {
+      if (npc === 'arena' || npc === 'games') {
         dialogue.close();
-        if (c === 'sumo' || c === 'snowball') setTimeout(() => enterGame(c), 0);
+        if (['dash', 'race', 'sumo', 'snowball', 'mystery'].includes(c)) setTimeout(() => enterGame(c), 0);
         return;
       }
       net.send({ t: 'choose', npc, c });
@@ -557,7 +557,25 @@ async function boot() {
       walkFor(out, 0.6);
     }
   };
-  const OPEN = new Set(['dash', 'race', 'mystery', 'snowball']); // the west gate is the Yeti Arena (Ice Sumo)
+  // the Games Hall (ring 1 of Flurry Village): every game is played from here now (the gates are gone)
+  const openGames = () => {
+    input.enabled = false;
+    input.keys.clear();
+    dialogue.open({
+      npc: 'games',
+      name: 'Games Hall',
+      line: 'Welcome to the Games Hall! What are we playing?',
+      choices: [
+        ['dash', 'Avalanche Dash (outrun the avalanche)'],
+        ['race', 'Snow Race (downhill on a board)'],
+        ['sumo', 'Ice Sumo (every yeti for themselves)'],
+        ['snowball', 'Snowball Showdown (teams)'],
+        ['mystery', 'Surprise me!'],
+        ['bye', 'Not now'],
+      ],
+      mood: 'wave',
+    });
+  };
   const enterGame = async (gateId) => {
     if (mode !== 'town' || !me) return;
     if (gateId === 'arena') {
@@ -1032,6 +1050,18 @@ async function boot() {
     snow.update(dt, camera);
     terrain.update(camera.position);
     igloos.update(camera.position);
+    // signs and name plates too far away to read aren't drawn (each is a draw call of its own)
+    for (const list of [town.details, igloos.details]) {
+      for (const d of list) {
+        const show = Math.hypot(d.x - camera.position.x, d.z - camera.position.z) < d.far;
+        if (d.mesh.visible !== show) d.mesh.visible = show;
+      }
+    }
+    // the Outskirts' camps, cabins and fishing huts: drawn only when they're near enough to see
+    for (const o of town.outskirts) {
+      const show = Math.hypot(o.x - camera.position.x, o.z - camera.position.z) < 170;
+      if (o.group.visible !== show) o.group.visible = show;
+    }
     vehicles.update(dt, net.id, ride, remotes, camera.position, player ? { yeti: player.yeti, anim: player.anim } : null);
     forest.update(camera.position);
     smoke.update(dt, st.day, time);
@@ -1104,8 +1134,6 @@ async function boot() {
       const sm = snowmen.near(p, 3.2);
       const ym = remotes.nearNpc(p, 3.2);
       const folk = sm && (!ym || sm.d <= ym.d) ? sm : ym;
-      const near = mode === 'town' && !folk ? town.gates.find((g) => Math.hypot(p.x - g.x * 0.86, p.z - g.z * 0.86) < 4.2) : null;
-      const open = near && OPEN.has(near.id);
       let prompt = null;
       const doorD = Math.hypot(p.x - LUCKY_DOOR.x, p.z - LUCKY_DOOR.z);
       const atDoor = doorD < 2.8 && (!folk || doorD < folk.d); // whichever is closer: the igloo door or a townsfolk
@@ -1145,12 +1173,12 @@ async function boot() {
         prompt = `Press E · Talk to ${folk.name}`;
         fixK = 0;
         if (input.consume('KeyE') && !hud.chatOpen && net.ready) net.send({ t: 'talk', npc: folk.npc });
+      } else if (home?.key === 'games') {
+        prompt = 'Press E · Games Hall';
+        if (input.consume('KeyE') && !hud.chatOpen) openGames();
       } else if (home) {
         prompt = `Press E · Enter ${home.title}`;
         if (input.consume('KeyE') && !hud.chatOpen) enterIgloo(home);
-      } else if (near) {
-        prompt = open ? `Press E · ${near.name}` : `${near.name} · opening soon`;
-        if (open && input.consume('KeyE') && !hud.chatOpen) enterGame(near.id === 'snowball' ? 'arena' : near.id);
       }
       hud.prompt(prompt);
       hud.stats(showStats ? `${window.__fps} fps · ${renderer.info.render.calls} draws · ${Math.round(renderer.info.render.triangles / 1000)}k tris · ${useBloom ? 'bloom' : 'no bloom'}` : '');
