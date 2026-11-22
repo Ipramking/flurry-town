@@ -1,5 +1,5 @@
 // Title screen over the live town: pick your yeti's colour and accessory, then connect a Sui wallet
-// (sign a message, no gas) or play as a guest (owner: guests may explore and try one run).
+// (sign a message, no gas) or play as a guest (owner, 2026-11-22: guests play everything, as often as they like; nothing is saved or earned).
 import { FUR_SWATCHES, ACCESSORIES } from '../game/palette.js';
 import { suiWallets, onWalletsChanged, connect, signIn, shortAddr } from '../sui/wallet.js';
 import { fetchJSON } from '../net/net.js';
@@ -34,7 +34,7 @@ export class Title {
         </div>
         <div class="wallets"></div>
         <p class="status" role="status"></p>
-        <p class="note">Guests can explore and try one run. Connect a wallet to keep your Flakes. Testnet only, never paste a seed phrase anywhere.</p>
+        <p class="note">Guests can play everything. Connect a wallet to keep your Flakes, scores and trophies. Testnet only, never paste a seed phrase anywhere.</p>
       </div>`;
     ui.appendChild(this.el);
     const q = (s) => this.el.querySelector(s);

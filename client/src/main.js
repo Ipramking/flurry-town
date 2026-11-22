@@ -415,14 +415,9 @@ async function boot() {
   // ---- mini-games: walk up to a gate and press E
   let mode = 'town';
   let me = null;
-  let guestRuns = 0;
   const OPEN = new Set(['dash', 'race', 'mystery', 'snowball']); // the west gate is the Yeti Arena (Ice Sumo)
   const enterGame = async (gateId) => {
     if (mode !== 'town' || !me) return;
-    if (me.guest && guestRuns >= 1) {
-      hud.toast('Guests get one run per visit: connect a Sui wallet to keep playing', 3800);
-      return;
-    }
     if (gateId === 'arena') {
       // the Yeti Arena: pick a fight
       input.enabled = false;
@@ -460,7 +455,6 @@ async function boot() {
     game.resize();
     const res = await game.play({ prefs, token: me.token, name: me.name, guest: me.guest });
     if (typeof res?.balance === 'number') hud.setFlakes(res.balance);
-    if (me.guest && res?.rounds) guestRuns++;
   };
   const playRace = async () => {
     if (!race) {
@@ -495,7 +489,6 @@ async function boot() {
         /* no ghosts from the server: race your own */
       }
       const result = await race.run({ prefs, ghosts });
-      if (me.guest) guestRuns++;
       let verdict = null;
       let note = '';
       if (result.reason !== 'finish') note = 'Reach the finish line to set a time.';
@@ -509,8 +502,8 @@ async function boot() {
           note = `Time not saved: ${e.message}`;
         }
       } else note = 'Town server offline: this run was not saved.';
-      if (me.guest) note = 'Guest run: connect a Sui wallet to save times, earn Flakes and race again.';
-      again = await race.showResults(result, verdict, { canAgain: !me.guest, note });
+      if (me.guest) note = 'Guest run: play as much as you like. Connect a Sui wallet to save your times and earn Flakes.';
+      again = await race.showResults(result, verdict, { canAgain: true, note });
     }
   };
   const playDash = async (daily) => {
@@ -528,7 +521,6 @@ async function boot() {
       }
       const seed = ticket?.seed ?? Math.floor(Math.random() * 2 ** 31);
       const result = await dash.run(seed, { prefs, daily: daily && !!ticket });
-      if (me.guest) guestRuns++;
       let verdict = null;
       let note = '';
       if (ticket) {
@@ -541,8 +533,8 @@ async function boot() {
           note = `Score not saved: ${e.message}`;
         }
       } else note = 'Town server offline: this run was not saved.';
-      if (me.guest) note = 'Guest run: connect a Sui wallet to save scores, earn Flakes and run again.';
-      again = await dash.showResults(result, verdict, { canAgain: !me.guest, note });
+      if (me.guest) note = 'Guest run: play as much as you like. Connect a Sui wallet to save your scores and earn Flakes.';
+      again = await dash.showResults(result, verdict, { canAgain: true, note });
     }
   };
   // test hooks (tools/npc.mjs): the townsfolk layer
