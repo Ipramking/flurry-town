@@ -771,6 +771,8 @@ const CLIPS = [
   ['dismount', 0.6, keys([[0, ridePose(0)], [0.5, { ...MOUNT_LIFT, ...sym({}), thigh_L: [-1.55, 0, 0.75], shin_L: [1.3, 0, 0], thigh_R: [0.1, 0, -0.05], shin_R: [0.2, 0, 0] }], [1, {}]]), false],
   // sitting down onto a sled, and getting up off it
   ['sitdown', 0.6, keys([[0, {}], [0.5, SQUAT], [1, sledPose(0)]]), false],
+  // a shove: both hands thrust out in front, a step into it (the Wilds: Q)
+  ['shove', 0.5, keys([[0, {}], [0.3, { chest: [0.35, 0, 0], head: [-0.2, 0, 0], hipsPos: [0, HIPS_Y - 0.06, 0.08], ...sym({ upper_arm: [-1.45, 0, 0.2], forearm: [-0.1, 0, 0], hand: [0.6, 0, 0], thigh: [-0.5, 0, 0.05], shin: [0.4, 0, 0] }) }], [1, {}]]), false],
   // Avalanche Dash: tobogganing on your belly, head first (the game lays the body down), arms out in front, legs
   // together behind, chin up to see where you're going; and running while looking back over your shoulder
   [

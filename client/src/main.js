@@ -50,6 +50,8 @@ import { Statue } from './world/statue.js';
 import { Wardrobe } from './ui/wardrobe.js';
 import { ShopPanel } from './ui/shops.js';
 import { Mountain } from './game/mountain.js';
+import { Wilds } from './game/wilds.js';
+import { VILLAGE_R } from '../../shared/village.js';
 import { Runs } from './game/runs.js';
 import { LENT } from './game/board.js';
 import { LIFT, SUMMIT } from '../../shared/mountain.js';
@@ -141,9 +143,12 @@ async function boot() {
   // Mount Frosty's runs: the lodge, the Finish Tower, the chairlift, the Summit Hut, the courses (game/mountain.js)
   const mountain = new Mountain(scene, groundAt);
   town.colliders.push(...mountain.colliders);
+  // the Wilds: bandit camps, wolf dens, rogue snowmen's fields, the rogue yeti's cave; wolves, loot, Warmth
+  const wilds = new Wilds(scene, groundAt, ui);
+  town.colliders.push(...wilds.colliders);
   const snow = new Snowfall(scene, 1500);
   const smoke = new ChimneySmoke(scene, [...town.chimneys, ...igloos.chimneys, ...mountain.chimneys]);
-  const glows = new Glows(scene, [...town.glows, ...igloos.glows, ...mountain.glows]);
+  const glows = new Glows(scene, [...town.glows, ...igloos.glows, ...mountain.glows, ...wilds.glows]);
   const input = new Input();
   const follow = new FollowCam(camera, renderer.domElement);
   follow.showcase = SHOWCASE_AT;
@@ -434,7 +439,7 @@ async function boot() {
   let lastFix = 0;
   let lastTake = 0;
   const npcPos = (key) => snowmen.byNpc(key)?.pos ?? remotes.byNpc(key)?.pos ?? null;
-  const entPos = (id) => (id === net.id ? player?.root.position : remotes.pos(id) ?? snowmen.map.get(id)?.pos ?? null);
+  const entPos = (id) => (id === net.id ? player?.root.position : remotes.pos(id) ?? snowmen.map.get(id)?.pos ?? wilds.wolfPos(id) ?? null);
   let myTag = null;
   let lastSend = 0;
   const connect = async (who) => {
@@ -459,6 +464,13 @@ async function boot() {
     owned = new Set(welcome.you.owned ?? []);
     myFlakes = welcome.balance ?? 0;
     // the igloos players have bought; if you slept in yours last time, you start at its door
+    for (const f of welcome.foes ?? []) {
+      if (f.kind === 'wolf') wilds.addWolf(f);
+      else if (f.kind === 'rogue') snowmen.add({ id: f.id, npc: null, name: f.name, role: '', hat: f.hat, scarf: f.scarf, x: f.x, z: f.z, ry: f.ry, a: 'idle', foe: true });
+      else remotes.add({ id: f.id, name: f.name, fur: f.fur, acc: f.acc, bot: true, foe: f.kind, scale: f.scale });
+    }
+    for (const b of welcome.loot ?? []) wilds.addBag(b);
+    if (typeof welcome.warmth === 'number') wilds.setWarmth(welcome.warmth, false);
     myHomes = welcome.homes ?? [];
     town.colliders.push(...igloos.setHomes(myHomes));
     const myIgloo = igloos.list.find((i) => i.mine && i.door);
@@ -481,6 +493,7 @@ async function boot() {
     const t = performance.now();
     remotes.snapshot(m.p, t);
     snowmen.snapshot(m.p, t);
+    wilds.snapshot(m.p, t);
   });
   net.on('look', (m) => remotes.look(m.id, m.fur, m.acc));
   net.on('chat', (m) => {
@@ -517,6 +530,59 @@ async function boot() {
     if (from && to) markers.throw(from.clone().setY(1.5), to.clone().setY(1.3), () => player && to.distanceTo(player.root.position) < 25 && sound.play('hit'));
   });
   net.on('fix', (m) => (fixK = m.k));
+  // ---- the Wilds: their attacks, your Warmth, knockouts, loot
+  net.on('foeattack', (m) => {
+    const from = entPos(m.id);
+    const to = entPos(m.to);
+    if (!from || !to) return;
+    if (m.kind === 'throw') wilds.shoot(from.clone().setY(from.y + 1.6), to.clone().setY(to.y + 1.3), m.hit, puffs);
+    else if (m.hit) puffs.emit(to.x, to.y + 1, to.z, 12, { vy: 1.6, spread: 1.6, size: 0.45, life: 0.5 });
+    if (player && to.distanceTo(player.root.position) < 25) sound.play(m.kind === 'throw' ? 'throw' : 'shove');
+  });
+  net.on('warmth', (m) => {
+    const out = player ? Math.hypot(player.root.position.x, player.root.position.z) > VILLAGE_R : false;
+    wilds.setWarmth(m.w, out);
+    if (m.hit) {
+      sound.play('hit');
+      follow.shake = 0.3;
+      if (m.w < 30 && !warnedCold) {
+        warnedCold = true;
+        hud.toast('Freezing! Get to a fire, indoors, or back inside the fence to warm up.', 3200);
+      }
+    }
+    if (m.w > 60) warnedCold = false;
+  });
+  let warnedCold = false;
+  net.on('knock', (m) => {
+    if (player && !ride.v && !runs.active) player.vel.set(m.vx, 0, m.vz);
+  });
+  net.on('ko', (m) => {
+    // knocked out: everything fades, and you wake at the Warm-up Clinic
+    if (!player) return;
+    if (ride.v) ride.stop();
+    if (runs.active) runs.stop();
+    liftRide = null;
+    const fade = document.querySelector('.scene-fade') ?? Object.assign(document.createElement('div'), { className: 'scene-fade' });
+    if (!fade.parentNode) ui.appendChild(fade);
+    fade.classList.add('on');
+    player.to('hit', { once: true, fade: 0.05 });
+    setTimeout(() => {
+      player.root.position.set(m.x, groundAt(m.x, m.z), m.z);
+      player.root.rotation.set(0, m.ry, 0);
+      player.vel.set(0, 0, 0);
+      follow.yaw = m.ry + Math.PI;
+      wilds.setWarmth(m.w, false);
+      fade.classList.remove('on');
+      const who = { bandit: 'The Grumble Gang', wolf: 'The wolves', rogue: 'The rogue snowmen', brute: 'The rogue yeti' }[m.by] ?? 'The cold';
+      hud.toast(`${who} knocked you out! Doc Cozy warmed you up${m.fee ? ` (-${m.fee} Flakes)` : ''}.`, 4200);
+    }, 900);
+  });
+  net.on('lootadd', (m) => wilds.addBag(m.bag));
+  net.on('lootdel', (m) => wilds.removeBag(m.id));
+  net.on('looted', (m) => {
+    sound.play('buy');
+    hud.toast(`Found ${m.flakes ? `${m.flakes} Flakes` : 'no Flakes'}${m.items?.length ? `, ${m.items.join(', ')}` : ''}!`, 3000);
+  });
   // someone sounded their horn: you hear it if you're near
   net.on('horn', (m) => {
     if (m.id === net.id || !player) return;
@@ -1017,7 +1083,13 @@ async function boot() {
       return;
     }
     // a snowball (emote 6) is aimed at whoever you're facing: the server decides if it hits
-    if (player && net.ready && input.enabled && input.pressed.has('Digit6')) {
+    if (player && net.ready && input.enabled && mode === 'town' && !ride.v && !runs.active && !liftRide && input.pressed.has('KeyQ')) {
+      net.send({ t: 'shove', ry: player.root.rotation.y });
+      player.to('shove', { once: true, fade: 0.06 });
+      sound.play('shove');
+    }
+    if (player && net.ready && input.enabled && (input.pressed.has('Digit6') || input.pressed.has('KeyG'))) {
+      if (input.pressed.has('KeyG')) player.to('throw', { once: true, fade: 0.06 });
       net.send({ t: 'throw', ry: player.root.rotation.y });
       sound.play('throw');
     }
@@ -1171,7 +1243,7 @@ async function boot() {
         }
       } else {
         // a long frame walks in two halves (no stepping through things)
-        const bodies = remotes.bodies().concat(forest.colliders(pp.x, pp.z, treeBodies), vehicles.bodies());
+        const bodies = remotes.bodies().concat(forest.colliders(pp.x, pp.z, treeBodies), vehicles.bodies(), mountain.bodies(), wilds.bodies());
         const n = dt > 0.034 ? 2 : 1;
         for (let i = 0; i < n; i++) player.update(dt / n, input, follow.yaw, town.colliders, bodies);
       }
@@ -1218,6 +1290,16 @@ async function boot() {
     terrain.update(camera.position);
     igloos.update(camera.position);
     mountain.update(dt, camera.position);
+    wilds.update(dt, camera.position);
+    // dizzy stars over whatever's just been beaten
+    if (player) {
+      const dz = [];
+      for (const r of remotes.map.values()) if (r.dizzy) dz.push(r.yeti.root.position.clone().setY(r.yeti.root.position.y + 2.5 * r.yeti.root.scale.y));
+      for (const r of snowmen.map.values()) if (r.dizzy) dz.push(r.pos.clone().setY(r.pos.y + 1.4));
+      for (const w of wilds.wolves.values()) if (w.dizzy) dz.push(w.root.position.clone().setY(w.root.position.y + 1.3));
+      wilds.dizzy(dz);
+      wilds.setWarmth(wilds.warmth, Math.hypot(player.root.position.x, player.root.position.z) > VILLAGE_R);
+    }
     // signs and name plates too far away to read aren't drawn (each is a draw call of its own)
     for (const list of [town.details, igloos.details, mountain.details]) {
       for (const d of list) {
@@ -1355,6 +1437,10 @@ async function boot() {
         if (input.consume('KeyE') && !hud.chatOpen) openGames();
       } else if (liftRide || runs.active) {
         prompt = null;
+      } else if (wilds.bagNear(p)) {
+        const bag = wilds.bagNear(p);
+        prompt = `Press E · Search the ${bag.kind === 'chest' ? 'chest' : 'loot'}`;
+        if (input.consume('KeyE') && !hud.chatOpen && net.ready) net.send({ t: 'search', id: bag.id });
       } else if (!folk && Math.hypot(p.x - LIFT.base.x, p.z - LIFT.base.z) < 4) {
         prompt = 'Press E · Ride the chairlift up to the Summit Hut';
         if (input.consume('KeyE') && !hud.chatOpen) liftRide = { u: 0 };

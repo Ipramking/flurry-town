@@ -73,9 +73,11 @@ export class Remotes {
     this.map = new Map();
   }
 
-  add({ id, name, fur, acc = [], bot = false, npc = null, role = '' }) {
+  // foe: one of the Wilds' (a bandit, the rogue yeti): a red tag, bigger if scale says, gone when beaten
+  add({ id, name, fur, acc = [], bot = false, npc = null, role = '', foe = null, scale = 1 }) {
     if (this.map.has(id)) return;
     const yeti = makeYeti(this.gltf, { fur, acc });
+    if (scale !== 1) yeti.root.scale.setScalar(scale);
     this.scene.add(yeti.root);
     const anim = new Animator(yeti);
     anim.to('idle', { fade: 0 });
@@ -89,7 +91,8 @@ export class Remotes {
       if (DETAIL_PARTS.has(part) || (isHull && !keepHull)) detail.push(o);
     });
     const tag = this.tags.make(npc ? `${name} · ${role}` : name, { bot });
-    this.map.set(id, { id, name, bot, npc, acc, yeti, anim, detail, tag, buf: [], lod: 'near', body: { type: 'c', x: 0, z: 0, r: 0.5 } });
+    if (foe) tag.el.classList.add('foe');
+    this.map.set(id, { id, name, bot, npc, acc, yeti, anim, detail, tag, buf: [], lod: 'near', foe, body: { type: 'c', x: 0, z: 0, r: 0.5 * scale } });
   }
 
   remove(id) {
@@ -192,8 +195,10 @@ export class Remotes {
       const speed = s1.t > s0.t ? Math.hypot(s1.x - s0.x, s1.z - s0.z) / ((s1.t - s0.t) / 1000) : 0;
       if (s1.a === 'walk') r.anim.to('walk', { timeScale: Math.max(0.6, speed / 1.5) });
       else if (s1.a === 'run') r.anim.to('run', { timeScale: Math.max(0.8, speed / 3.4) });
+      else if (r.foe && (s1.a === 'dizzy' || s1.a === 'gone')) r.anim.to('hit', { once: true });
       else if (s1.a !== 'inside') r.anim.to(s1.a, { once: ['jump', 'throw', 'mount', 'dismount', 'sitdown', 'standup', 'chairsit', 'chairup'].includes(s1.a) });
-      r.inside = s1.a === 'inside'; // in an igloo: not out here at its door
+      r.inside = s1.a === 'inside' || (r.foe && s1.a === 'gone'); // in an igloo (or puffed into snow): not out here
+      r.dizzy = !!r.foe && s1.a === 'dizzy';
 
       // someone walking right past the camera would fill the screen: hide them while they're that close
       const dc = Math.hypot(camera.position.x - root.position.x, camera.position.y - root.position.y - 1, camera.position.z - root.position.z);

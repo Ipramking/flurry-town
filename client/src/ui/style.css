@@ -371,3 +371,11 @@ body.nocursor, body.nocursor canvas { cursor: none; }
 .run-msg { position: absolute; left: 50%; top: 24%; transform: translate(-50%, -50%); opacity: 0; transition: opacity 0.2s; font-family: Gluten, Nunito, sans-serif; font-weight: 800; font-size: 40px; color: #fff; text-shadow: 3px 3px 0 var(--ink); white-space: nowrap; }
 .run-msg.on { opacity: 1; }
 .runhud .dash-panel { pointer-events: auto; }
+
+/* ---- the Wilds (R8): the Warmth meter (your health out there) and the bad guys' red name tags */
+.warmth { position: fixed; left: 16px; top: 62px; display: flex; align-items: center; gap: 8px; padding: 6px 12px; border: 3px solid var(--ink); border-radius: 999px; background: var(--glass); box-shadow: 0 3px 0 var(--ink); font-weight: 900; font-size: 12px; letter-spacing: 0.8px; text-transform: uppercase; color: #ffd27a; pointer-events: none; }
+.warmth i { position: relative; display: block; width: 120px; height: 10px; border-radius: 6px; background: rgba(124, 216, 255, 0.25); border: 2px solid var(--ink); overflow: hidden; }
+.warmth u { position: absolute; inset: 0 auto 0 0; background: linear-gradient(90deg, #ff6a5c, #ffb347 60%, #ffd27a); transition: width 0.3s; }
+.warmth.low { color: #7cd8ff; animation: ft-shiver 0.15s infinite; }
+.warmth.low u { background: linear-gradient(90deg, #38bdf8, #7cd8ff); }
+.ntag.foe, .ntag.foe b { color: #ff8a7a; }

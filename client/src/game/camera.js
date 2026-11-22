@@ -17,6 +17,7 @@ export class FollowCam {
     this.canLock = () => false; // main says when the mouse may steer: in town with no panel open
     this.sens = 1;
     this.touched = 0; // when the player last turned the camera themselves (riding leaves it alone for a moment)
+    this.shake = 0; // seconds of shake left (a hit)
     this.invert = false;
     dom.addEventListener('contextmenu', (e) => e.preventDefault());
     dom.addEventListener('pointerdown', (e) => {
@@ -172,6 +173,11 @@ export class FollowCam {
     );
     if (colliders) this.unblock(desired, colliders);
     this.cam.position.lerp(desired, 1 - Math.exp(-dt * 14));
+    if (this.shake > 0) {
+      this.shake = Math.max(0, this.shake - dt);
+      this.cam.position.x += (Math.random() - 0.5) * this.shake * 0.6;
+      this.cam.position.y += (Math.random() - 0.5) * this.shake * 0.4;
+    }
     const floor = this.groundAt(this.cam.position.x, this.cam.position.z) + 0.6;
     if (this.cam.position.y < floor) this.cam.position.y = floor;
     this.cam.lookAt(this.focus.x, this.focus.y + 1.6, this.focus.z);

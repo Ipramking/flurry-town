@@ -7,9 +7,10 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { BOUND, LAKE, TOWN_R, MOUNTAIN, heightAt, distToRoad, districtAt } from '../../../shared/worldmap.js';
 import { CAMPS, CABINS, FISH_HUTS, RIDGE } from '../../../shared/village.js';
 import { onRuns } from '../../../shared/mountain.js';
+import { BANDIT_CAMPS, WOLF_DENS, ROGUE_FIELDS, BRUTE_CAVE } from '../../../shared/wilds.js';
 
 // clearings round everything built in the Outskirts: [x, z, radius]
-const CLEAR = [...CAMPS.map(([x, z]) => [x, z, 11]), ...CABINS.map(([x, z]) => [x, z, 8]), ...FISH_HUTS.map(([x, z]) => [x, z, 4]), ...RIDGE.map((p) => [p.x, p.z, 11])];
+const CLEAR = [...[...BANDIT_CAMPS, ...WOLF_DENS, ...ROGUE_FIELDS, ...BRUTE_CAVE].map(([x, z]) => [x, z, 13]), ...CAMPS.map(([x, z]) => [x, z, 11]), ...CABINS.map(([x, z]) => [x, z, 8]), ...FISH_HUTS.map(([x, z]) => [x, z, 4]), ...RIDGE.map((p) => [p.x, p.z, 11])];
 import { mat } from './palette.js';
 
 const NEAR_R = 85; // full trees within this distance

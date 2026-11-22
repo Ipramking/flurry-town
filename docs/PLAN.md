@@ -694,7 +694,7 @@ Each step ends in something to play, in my copy first.
   - the ski lift and the Summit Hut;
   - Frosty Descent and Downhill;
   - the Finish Tower and the results card.
-- [ ] **R8 The Wilds:**
+- [x] **R8 The Wilds:**
   - Warmth;
   - camps, bandits, wolves, rogue snowmen and the rogue yeti;
   - knockouts and loot.

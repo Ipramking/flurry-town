@@ -18,7 +18,8 @@ import { allowedLook } from '../../shared/cosmetics.js';
 import { eventsAt, phaseAt, cleanZone } from '../../shared/events.js';
 import { weatherAt } from '../../shared/weather.js';
 import { plan as dayPlan } from '../../shared/townsfolk.js';
-import { VILLAGE_R, PLOTS, PLOT_SIZES, SERVICES } from '../../shared/village.js';
+import { VILLAGE_R, PLOTS, PLOT_SIZES, SERVICES, CAMPS } from '../../shared/village.js';
+import { FOES, SPAWNS as FOE_SPAWNS, BANDIT_CAMPS, LOOT, WARM_MAX, CLINIC_FEE, BANDIT_PINCH, RESPAWN_MS, SAFE_R } from '../../shared/wilds.js';
 import { doorOf } from '../../shared/townsfolk.js';
 import { SHOP_SKU } from '../../shared/shop.js';
 import { SPAWNS, MOUNT_RANGE } from '../../shared/vehicles.js';
@@ -171,6 +172,7 @@ export class TownRoom extends DurableObject {
         this.snowmen.push({ id: 2000 + i, npc: n.key, name: n.name, hat: n.hat, scarf: n.scarf, x, z, ry, a: 'idle', down: false, fix: 0, fixers: new Set(), until: 0, then: 'idle', home: [x, z, ry], wait: rand(2, 6), tx: x, tz: z, moving: false });
       });
     }
+    this.wildsInit();
     if (!this.timer) this.timer = setInterval(() => this.tick(), TICK_MS);
   }
 
@@ -188,6 +190,7 @@ export class TownRoom extends DurableObject {
     this.lastTick = now;
     for (const b of this.bots) this.stepBot(b, dt, now);
     for (const w of this.walkers ?? []) this.stepWalker(w, dt, now);
+    for (const f of this.foes ?? []) this.stepFoe(f, dt, now);
     this.separate(now);
     for (const s of this.snowmen) {
       if (s.until && now > s.until) {
@@ -199,11 +202,14 @@ export class TownRoom extends DurableObject {
     if (++this.ticks % 20 === 0) this.prefetchMemories();
     if (this.ticks % 10 === 0) this.checkEvents();
     if (this.ticks % 50 === 0) this.sweepGhosts(now);
+    if (this.ticks % 10 === 0) this.warmUp();
+    if (this.ticks % 50 === 0) this.sweepLoot(now);
     const p = [];
     for (const q of this.players.values()) p.push([q.id, r2(q.x), r2(q.z), r2(q.ry), q.a]);
     for (const b of this.bots) p.push([b.id, r2(b.x), r2(b.z), r2(b.ry), b.a]);
     for (const s of this.snowmen) p.push([s.id, r2(s.x), r2(s.z), r2(s.ry), s.moving ? 'slide' : s.a]);
     for (const w of this.walkers ?? []) p.push([w.id, r2(w.x), r2(w.z), r2(w.ry), w.a]);
+    for (const f of this.foes ?? []) p.push([f.id, r2(f.x), r2(f.z), r2(f.ry), f.a]);
     this.broadcast({ t: 's', p });
     if (now - this.boardAt > 8000) {
       this.boardAt = now;
@@ -928,6 +934,10 @@ export class TownRoom extends DurableObject {
       this.broadcast({ t: 'veh', id: v.id, rider: p.id, x: r2(v.x), z: r2(v.z), ry: r2(v.ry) });
     } else if (m.t === 'dismount') {
       this.dismount(p, m);
+    } else if (m.t === 'shove') {
+      this.shove(p, Number(m.ry));
+    } else if (m.t === 'search') {
+      await this.search(ws, p, m.id);
     } else if (m.t === 'buyHome') {
       await this.buyHome(ws, p, Number(m.id));
     } else if (m.t === 'paint') {
@@ -1013,6 +1023,7 @@ export class TownRoom extends DurableObject {
       ws,
       lastMove: Date.now(),
       lastSeen: Date.now(),
+      warmth: WARM_MAX,
     };
     if (!guest) {
       try {
@@ -1063,6 +1074,9 @@ export class TownRoom extends DurableObject {
       trophies,
       vehicles: [...this.vehicles.values()].map((v) => this.vehRow(v)),
       homes: this.homeRows(p),
+      foes: (this.foes ?? []).map((f) => this.foeLook(f)),
+      loot: [...(this.loot?.values() ?? [])].map((b) => [b.id, b.x, b.z, b.kind]),
+      warmth: Math.round(p.warmth),
       room: this.room,
     });
     this.broadcast({ t: 'join', ...this.look(p) }, ws);
@@ -1478,7 +1492,20 @@ export class TownRoom extends DurableObject {
       if ((dx * fx + dz * fz) / d < Math.cos(0.6)) continue;
       if (!best || d < best.d) best = { e, d };
     }
+    // the Wilds: a snowball reaches a little further out there, and chills one of them
+    for (const f of this.foes ?? []) {
+      if (f.state === 'gone' || f.state === 'dizzy' || f.state === 'den') continue;
+      const dx = f.x - p.x;
+      const dz = f.z - p.z;
+      const d = Math.hypot(dx, dz);
+      if (d > THROW_RANGE * 1.4 || d < 0.3 || (dx * fx + dz * fz) / d < Math.cos(0.5)) continue;
+      if (!best || d < best.d) best = { f, d };
+    }
     if (!best) return;
+    if (best.f) {
+      this.broadcast({ t: 'hit', by: p.id, id: best.f.id });
+      return this.hurtFoe(best.f, p, 1, now);
+    }
     const e = best.e;
     const def = NPC[e.npc];
     this.broadcast({ t: 'hit', by: p.id, id: e.id });
@@ -1494,6 +1521,259 @@ export class TownRoom extends DurableObject {
     }
     this.broadcast({ t: 'chat', id: e.id, text: line(HURT_LINES[e.bot ? 'yeti' : 'snowman'], def, p.name, now) });
     await this.npcEvent(e.npc, p, 'hurt');
+  }
+
+  // ---- the Wilds (R8: shared/wilds.js): bandits, wolves, rogue snowmen and the rogue yeti. They come for players out
+  // past the fence (never into the village), throw snowballs, bite or slam; their hits chill you (Warmth is your
+  // health); beaten, they get dizzy, puff into snow and leave a loot bag; they're back a few minutes later.
+  wildsInit() {
+    if (this.foes) return;
+    this.foes = FOE_SPAWNS.map((s) => ({ ...s, x: s.home[0], z: s.home[1], ry: 0, a: 'idle', hp: FOES[s.kind].hp, state: 'idle', cd: 0, wander: 0, tx: s.home[0], tz: s.home[1] }));
+    this.loot = new Map(); // id -> { id, x, z, kind, owner, openAt, until }
+    this.lootId = 1;
+  }
+
+  // what a client needs to draw one
+  foeLook(f) {
+    const S = FOES[f.kind];
+    return { id: f.id, kind: f.kind, name: S.name, fur: S.fur, acc: S.acc ?? [], hat: S.hat, scarf: S.scarf, scale: S.scale ?? 1, x: r2(f.x), z: r2(f.z), ry: r2(f.ry), a: f.a };
+  }
+
+  stepFoe(f, dt, now) {
+    const S = FOES[f.kind];
+    if (f.state === 'gone') {
+      if (now > f.respawnAt) this.respawnFoe(f);
+      return;
+    }
+    if (f.state === 'dizzy') {
+      if (now > f.until) {
+        f.state = 'gone';
+        f.a = 'gone';
+        f.respawnAt = now + RESPAWN_MS;
+        this.dropLoot(f.kind, f.x, f.z, f.killer);
+        this.campCleared(f);
+      }
+      return;
+    }
+    // wolves only come out at night: by day they're asleep in their den
+    if (S.night) {
+      const h = this.clockNow(now).hour;
+      const night = h >= 20 || h < 6;
+      if (!night && f.state !== 'den') {
+        f.state = 'den';
+        f.a = 'gone';
+        f.target = null;
+      } else if (night && f.state === 'den') this.respawnFoe(f);
+      if (f.state === 'den') return;
+    }
+    f.cd = Math.max(0, f.cd - dt);
+    // who to go for: the nearest player outside the village, in sight, not too far from home
+    let target = null;
+    let best = Infinity;
+    for (const p of this.players.values()) {
+      if (p.a === 'inside' || p.koUntil > now || Math.hypot(p.x, p.z) < SAFE_R) continue;
+      const d = Math.hypot(p.x - f.x, p.z - f.z);
+      const fromHome = Math.hypot(p.x - f.home[0], p.z - f.home[1]);
+      const sight = f.target === p.id ? S.sight * 1.6 : S.sight; // once they're after you, they keep you in sight longer
+      if (d < sight && fromHome < S.leash && d < best) {
+        target = p;
+        best = d;
+      }
+    }
+    f.target = target?.id ?? null;
+    let tx = f.tx;
+    let tz = f.tz;
+    let speed = S.speed * 0.4;
+    if (target) {
+      const d = best;
+      f.ry = turnTo(f.ry, Math.atan2(target.x - f.x, target.z - f.z), dt * 6);
+      if (d <= S.range) {
+        // in range: attack when ready (throwers keep a little distance, biters and the brute close right in)
+        if (f.cd <= 0) this.foeAttack(f, target, d, now);
+        tx = f.x;
+        tz = f.z;
+        speed = 0;
+      } else {
+        tx = target.x;
+        tz = target.z;
+        speed = S.speed;
+      }
+      f.a = speed > 0 ? (f.kind === 'rogue' ? 'slide' : 'run') : f.a === 'throw' || f.a === 'hit' ? f.a : 'idle';
+    } else {
+      // pottering about home (or heading back to it)
+      f.wander -= dt;
+      if (f.wander <= 0 || Math.hypot(f.tx - f.x, f.tz - f.z) < 0.8) {
+        f.wander = rand(3, 8);
+        f.tx = f.home[0] + rand(-6, 6);
+        f.tz = f.home[1] + rand(-6, 6);
+      }
+      f.a = Math.hypot(tx - f.x, tz - f.z) > 0.8 ? (f.kind === 'rogue' ? 'slide' : 'walk') : 'idle';
+    }
+    const dx = tx - f.x;
+    const dz = tz - f.z;
+    const d = Math.hypot(dx, dz);
+    if (d > 0.3 && speed > 0) {
+      const step = Math.min(d, speed * dt);
+      f.x += (dx / d) * step;
+      f.z += (dz / d) * step;
+      if (!target) f.ry = turnTo(f.ry, Math.atan2(dx, dz), dt * 4);
+    } else if (d > 0.3 && !target) {
+      const step = Math.min(d, S.speed * 0.4 * dt);
+      f.x += (dx / d) * step;
+      f.z += (dz / d) * step;
+      f.ry = turnTo(f.ry, Math.atan2(dx, dz), dt * 4);
+    }
+    // never into the village
+    const r = Math.hypot(f.x, f.z);
+    if (r < SAFE_R) {
+      f.x *= SAFE_R / r;
+      f.z *= SAFE_R / r;
+    }
+  }
+
+  respawnFoe(f) {
+    Object.assign(f, { x: f.home[0], z: f.home[1], hp: FOES[f.kind].hp, state: 'idle', a: 'idle', cd: 1, target: null, killer: null });
+  }
+
+  // a snowball (thrown), a bite or a slam: it chills whoever it hits
+  foeAttack(f, p, d, now) {
+    const S = FOES[f.kind];
+    f.cd = S.cooldown * rand(0.85, 1.2);
+    f.a = S.attack === 'throw' ? 'throw' : 'hit';
+    // a thrown snowball can miss (the further away, the likelier), a bite or a slam up close doesn't
+    const hits = S.attack !== 'throw' || Math.random() < 0.85 - (d / S.range) * 0.35;
+    this.broadcast({ t: 'foeattack', id: f.id, to: p.id, kind: S.attack, hit: hits });
+    if (hits) this.chill(p, S.damage, f, now);
+  }
+
+  // Warmth is your health: at zero you're knocked out
+  chill(p, n, f, now) {
+    p.warmth = Math.max(0, (p.warmth ?? WARM_MAX) - n);
+    if (f.kind === 'brute') {
+      // the brute's slam knocks you flying
+      const d = Math.hypot(p.x - f.x, p.z - f.z) || 1;
+      this.send(p.ws, { t: 'knock', vx: ((p.x - f.x) / d) * 9, vz: ((p.z - f.z) / d) * 9 });
+    }
+    this.send(p.ws, { t: 'warmth', w: Math.round(p.warmth), hit: n, by: f.kind });
+    if (p.warmth <= 0) this.knockout(p, f, now);
+  }
+
+  // knocked out: you wake up at the Warm-up Clinic (the doctor's fee; a bandit pinches a few Flakes too)
+  async knockout(p, f, now) {
+    p.koUntil = now + 4000;
+    p.warmth = 60;
+    const clinic = doorOf(SERVICES.find((s) => s.key === 'clinic'), 1.6);
+    p.x = clinic.x;
+    p.z = clinic.z;
+    p.lastMove = now;
+    for (const g of this.foes) if (g.target === p.id) g.target = null;
+    let fee = 0;
+    if (!p.guest) {
+      const want = CLINIC_FEE + (f.kind === 'bandit' ? BANDIT_PINCH : 0);
+      try {
+        const bal = (await this.ledger().balance(p.addr)).flakes;
+        fee = Math.min(want, bal);
+        if (fee > 0) {
+          const r = await this.ledger().spend(p.addr, fee, `clinic:${f.kind}`);
+          if (r.ok) this.send(p.ws, { t: 'bal', n: r.flakes });
+          else fee = 0;
+        }
+      } catch {
+        fee = 0;
+      }
+    }
+    this.send(p.ws, { t: 'ko', by: f.kind, fee, x: r2(p.x), z: r2(p.z), ry: r2(clinic.ry + Math.PI), w: p.warmth });
+  }
+
+  // warming up: by a fire, indoors, or back in the village (every second)
+  warmUp() {
+    for (const p of this.players.values()) {
+      const before = Math.round(p.warmth ?? WARM_MAX);
+      let gain = 0;
+      if (p.a === 'inside') gain = 10;
+      else if ([...CAMPS, ...BANDIT_CAMPS].some(([x, z]) => Math.hypot(p.x - x, p.z - z) < 5)) gain = 8;
+      else if (Math.hypot(p.x, p.z) < VILLAGE_R) gain = 3;
+      p.warmth = Math.min(WARM_MAX, (p.warmth ?? WARM_MAX) + gain);
+      if (Math.round(p.warmth) !== before) this.send(p.ws, { t: 'warmth', w: Math.round(p.warmth) });
+    }
+  }
+
+  // a player's snowball or shove landed on one of them
+  hurtFoe(f, p, n, now) {
+    if (f.state === 'gone' || f.state === 'dizzy' || f.state === 'den') return;
+    f.hp -= n;
+    f.target = p.id; // now they're after you
+    this.broadcast({ t: 'foehurt', id: f.id, hp: Math.max(0, f.hp) });
+    if (f.hp <= 0) {
+      f.state = 'dizzy';
+      f.a = 'dizzy';
+      f.until = now + 1600;
+      f.killer = p.id;
+    }
+  }
+
+  // a shove (or a shovel swing, later): whoever's right in front of you
+  shove(p, ry) {
+    const now = Date.now();
+    if (now - (p.lastShove ?? 0) < 650 || !Number.isFinite(ry)) return;
+    p.lastShove = now;
+    const fx = Math.sin(ry);
+    const fz = Math.cos(ry);
+    for (const f of this.foes ?? []) {
+      const dx = f.x - p.x;
+      const dz = f.z - p.z;
+      const d = Math.hypot(dx, dz);
+      if (d > 2.6 || d < 0.05 || (dx * fx + dz * fz) / d < 0.5) continue;
+      this.hurtFoe(f, p, 1, now);
+      // knocked back a step
+      f.x += (dx / d) * 1.4;
+      f.z += (dz / d) * 1.4;
+    }
+  }
+
+  // a loot bag where one went down (its finisher gets first go at it); a cleared camp's chest
+  dropLoot(kind, x, z, owner) {
+    const id = this.lootId++;
+    const now = Date.now();
+    const bag = { id, x: r2(x), z: r2(z), kind, owner, openAt: now + 30000, until: now + 120000 };
+    this.loot.set(id, bag);
+    this.broadcast({ t: 'lootadd', bag: [id, bag.x, bag.z, kind] });
+  }
+
+  campCleared(f) {
+    if (f.camp === null || f.camp === undefined) return;
+    const band = this.foes.filter((g) => g.camp === f.camp);
+    if (band.every((g) => g.state === 'gone')) {
+      const [x, z] = BANDIT_CAMPS[f.camp];
+      this.dropLoot('chest', x, z, f.killer);
+      this.broadcast({ t: 'chat', id: 0, text: 'A Grumble Gang camp is cleared! Its chest is open.' });
+    }
+  }
+
+  // old bags melt away
+  sweepLoot(now) {
+    for (const [id, b] of this.loot ?? []) {
+      if (now > b.until) {
+        this.loot.delete(id);
+        this.broadcast({ t: 'lootdel', id });
+      }
+    }
+  }
+
+  // search a bag: Flakes (toward the day's cap) and things
+  async search(ws, p, id) {
+    const b = this.loot?.get(Number(id));
+    const now = Date.now();
+    if (!b || Math.hypot(b.x - p.x, b.z - p.z) > 2.8) return;
+    if (b.owner !== p.id && now < b.openAt) return this.send(ws, { t: 'toast', text: 'Not yours to search yet: whoever beat it gets first go.' });
+    this.loot.delete(b.id);
+    this.broadcast({ t: 'lootdel', id: b.id });
+    const L = LOOT[b.kind];
+    const flakes = Math.round(rand(L.flakes[0], L.flakes[1]));
+    const items = L.items.filter(([, c]) => Math.random() < c).map(([name]) => name);
+    const credited = await this.reward(ws, p, flakes, `wilds:${b.kind}`);
+    p.pack = [...(p.pack ?? []), ...items];
+    this.send(ws, { t: 'looted', kind: b.kind, flakes: credited, items });
   }
 
   // rebuilding a knocked-over snowman: hold E nearby (several helpers add up)

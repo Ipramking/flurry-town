@@ -17,7 +17,8 @@ export class Snowmen {
     this.groundAt = () => 0; // the open world's height map (main.js)
   }
 
-  add({ id, npc, name, role, hat, scarf, x, z, ry, a = 'idle' }) {
+  // foe: a rogue snowman out in the Wilds (not for talking to: it throws snowballs)
+  add({ id, npc, name, role, hat, scarf, x, z, ry, a = 'idle', foe = false }) {
     if (this.map.has(id)) return;
     const root = cloneSkinned(this.gltf.scene);
     applyToon(root);
@@ -43,7 +44,8 @@ export class Snowmen {
     for (const clip of this.gltf.animations) actions[clip.name] = mixer.clipAction(clip);
     const anim = new Animator({ root, mixer, actions });
     const col = { type: 'c', x, z, r: 0.62 };
-    const rec = { id, npc, name, role, root, mixer, anim, a: null, down: false, tag: this.tags.make(`${name} · ${role}`, { bot: true }), pos: root.position, tagPos: new THREE.Vector3(x, 0.1, z), col, buf: [], moving: false };
+    const rec = { id, npc, name, role, root, mixer, anim, a: null, down: false, foe, tag: this.tags.make(foe ? name : `${name} · ${role}`, { bot: true }), pos: root.position, tagPos: new THREE.Vector3(x, 0.1, z), col, buf: [], moving: false };
+    if (foe) rec.tag.el.classList.add('foe');
     this.map.set(id, rec);
     this.colliders.push(col);
     this.setAnim(id, a);
@@ -64,6 +66,14 @@ export class Snowmen {
       if (!r) continue;
       r.buf.push({ t: now, x, z, ry, moving: a === 'slide' });
       if (r.buf.length > 8) r.buf.shift();
+      if (r.foe) {
+        // a rogue: throwing (grumpy), beaten (knocked over, then gone), or about
+        r.gone = a === 'gone';
+        r.dizzy = a === 'dizzy';
+        const want = a === 'throw' ? 'grumpy' : a === 'dizzy' ? 'knocked' : null;
+        if (want && r.a !== want) this.setAnim(id, want);
+        else if (!want && (r.a === 'grumpy' || r.a === 'knocked' || r.a === 'down')) this.setAnim(id, 'idle');
+      }
     }
   }
 
@@ -83,6 +93,7 @@ export class Snowmen {
   near(pos, range) {
     let best = null;
     for (const r of this.map.values()) {
+      if (r.foe) continue; // rogues aren't for talking to
       const d = Math.hypot(r.pos.x - pos.x, r.pos.z - pos.z);
       if (d <= range && (!best || d < best.d)) best = { ...r, d };
     }
@@ -121,9 +132,11 @@ export class Snowmen {
       const d = camera.position.distanceTo(r.pos);
       if (d < 60) r.mixer.update(dt);
       // right up against the camera it would fill the screen: hide it for that moment
-      const show = Math.hypot(camera.position.x - r.pos.x, camera.position.y - r.pos.y - 1, camera.position.z - r.pos.z) > 1.7;
+      const show = !r.gone && Math.hypot(camera.position.x - r.pos.x, camera.position.y - r.pos.y - 1, camera.position.z - r.pos.z) > 1.7;
+      r.col.r = r.gone ? 0 : 0.62;
       if (r.root.visible !== show) r.root.visible = show;
-      this.tags.place(r.tag, r.tagPos, camera, now, w, h, 24);
+      if (r.gone) r.tag.el.style.display = 'none';
+      else this.tags.place(r.tag, r.tagPos, camera, now, w, h, 24);
     }
   }
 }
