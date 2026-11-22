@@ -23,7 +23,7 @@ import { Terrain } from './game/terrain.js';
 import { Forest } from './game/forest.js';
 import { Igloos } from './game/igloos.js';
 import { Interior } from './game/interior.js';
-import { Vehicles, Ride } from './game/vehicles.js';
+import { Vehicles, Ride, lean, letGo } from './game/vehicles.js';
 import { heightAt, onLake, LAKE } from '../../shared/worldmap.js';
 import { weatherAt, weatherOf } from '../../shared/weather.js';
 import { Input } from './game/input.js';
@@ -148,6 +148,7 @@ async function boot() {
       follow.sens = v.sens;
       follow.invert = v.invert;
       sound.setVolumes(v.music, v.sfx);
+      if (k === 'low') applyGraphics(v.low);
       if (k === 'shadows') {
         renderer.shadowMap.enabled = v.shadows && P.get('shadows') !== '0';
         for (const s of [scene, dash?.scene, race?.scene, sumo?.scene, snowball?.scene]) {
@@ -162,6 +163,19 @@ async function boot() {
   follow.invert = settings.values.invert;
   sound.setVolumes(settings.values.music, settings.values.sfx);
   renderer.shadowMap.enabled = settings.values.shadows && P.get('shadows') !== '0';
+  // Low graphics (settings, or ?low=1): a little lower resolution, full detail only close by, a shorter view,
+  // lighter snowfall
+  function applyGraphics(low) {
+    renderer.setPixelRatio(Math.min(devicePixelRatio, low ? 0.8 : 1.5));
+    terrain.nearIn = low ? 60 : 110;
+    terrain.nearOut = low ? 80 : 135;
+    igloos.nearIn = low ? 80 : 140;
+    igloos.nearOut = low ? 100 : 165;
+    forest.setDetail(low);
+    dayNight.fogBase = { near: low ? 55 : 70, far: low ? 300 : 430 };
+    snow.limit = low ? 0.55 : 1;
+  }
+  applyGraphics(settings.values.low || P.get('low') === '1');
   hud.el.querySelector('.gear')?.addEventListener('click', () => settings.toggle());
   // mouse look: allowed in town while nothing wants the cursor
   follow.canLock = () => mode === 'town' && !!player && !dialogue.isOpen && !wardrobe.isOpen && !lucky.isOpen && !trophyCase.isOpen && !settings.isOpen && !hud.chatOpen && !document.querySelector('.welcome');
@@ -231,6 +245,12 @@ async function boot() {
   const tracks = new Tracks(scene); // footprints and slide trails in the snow
   const vehicles = new Vehicles(scene, groundAt, tracks); // snowmobiles and sleds
   const ride = new Ride(groundAt); // the one you're on
+  dayNight.collectEmissives(vehicles.tpl.snowmobile); // headlights and tail lights glow at night
+  const ease01 = (t) => {
+    const k = Math.min(1, Math.max(0, t));
+    return k * k * (3 - 2 * k);
+  };
+  const lerpAng = (a, b, t) => a + Math.atan2(Math.sin(b - a), Math.cos(b - a)) * t;
   tracks.groundAt = groundAt;
   let airborne = false;
   let rideCam = null; // the camera distance to go back to after a ride
@@ -377,13 +397,24 @@ async function boot() {
     if (from && to) markers.throw(from.clone().setY(1.5), to.clone().setY(1.3), () => player && to.distanceTo(player.root.position) < 25 && sound.play('hit'));
   });
   net.on('fix', (m) => (fixK = m.k));
+  // someone sounded their horn: you hear it if you're near
+  net.on('horn', (m) => {
+    if (m.id === net.id || !player) return;
+    const at = entPos(m.id);
+    const d = at ? at.distanceTo(player.root.position) : 99;
+    if (d < 45) sound.play('horn', 1 - d / 50);
+  });
   // someone got on or off a vehicle; if it's you getting on, you're riding now
   net.on('veh', (m) => {
     vehicles.apply(m);
     const v = vehicles.map.get(m.id);
     if (v && m.rider === net.id && player && ride.v !== v) {
+      // getting on: swing a leg over (or sit down), moving onto the seat
       ride.start(v);
-      player.to(v.kind === 'sled' ? 'sled' : 'ride', { fade: 0.15 });
+      const pp = player.root.position;
+      Object.assign(ride, { phase: 'on', t: 0, from: { x: pp.x, y: pp.y, z: pp.z, ry: player.root.rotation.y }, steerS: 0, accS: 0, airS: 0 });
+      player.vel.set(0, 0, 0);
+      player.to(v.kind === 'sled' ? 'sitdown' : 'mount', { once: true, fade: 0.1 });
       rideCam = { dist: follow.dist };
       follow.dist = 10.5;
       hud.toast(v.kind === 'sled' ? 'On the sled: steer with A D, S to brake, find a slope! F to get off' : 'On the snowmobile: W to go, S to brake, A D to steer. F to get off', 3200);
@@ -610,6 +641,8 @@ async function boot() {
   // test hooks (tools/npc.mjs): the townsfolk layer
   window.__sound = sound;
   window.__town = {
+    ride,
+    vehicles,
     follow,
     renderer,
     scene,
@@ -784,18 +817,63 @@ async function boot() {
       // bodies you can't walk through: other yetis, and the tree trunks round you
       const pp = player.root.position;
       if (ride.v) {
-        // riding: the vehicle's physics move you; the yeti sits on it
-        const hit = ride.update(dt, input, town.colliders.concat(forest.colliders(pp.x, pp.z, treeBodies), vehicles.bodies()));
-        player.root.position.set(ride.x, ride.y, ride.z);
-        player.root.rotation.y = ride.heading;
-        player.onGround = !ride.air;
-        player.yeti.mixer.update(dt);
-        if (hit > 5) puffs.emit(ride.x, ride.y + 0.5, ride.z, 14, { vy: 2, spread: 2, size: 0.45, life: 0.7, color: 0xffffff, gravity: 4, drag: 2 });
-        // the camera swings round behind you as you drive
-        let dy = ride.heading + Math.PI - follow.yaw;
-        dy = Math.atan2(Math.sin(dy), Math.cos(dy));
-        follow.yaw += dy * Math.min(1, dt * 2.2);
+        const sled = ride.v.kind === 'sled';
+        ride.t += dt;
+        if (ride.phase === 'on') {
+          // climbing on: from where you stood onto the seat while the leg swings over
+          const k = ease01(ride.t / (sled ? 0.5 : 0.6));
+          player.root.position.set(ride.from.x + (ride.x - ride.from.x) * k, ride.from.y + (ride.y - ride.from.y) * k, ride.from.z + (ride.z - ride.from.z) * k);
+          player.root.rotation.y = lerpAng(ride.from.ry, ride.heading, k);
+          player.yeti.mixer.update(dt);
+          if (ride.t > (sled ? 0.6 : 0.7)) {
+            ride.phase = 'go';
+            player.to(sled ? 'sled' : 'ride', { fade: 0.12 });
+          }
+        } else if (ride.phase === 'off') {
+          // stepping off to the left
+          const k = ease01(ride.t / 0.5);
+          player.root.position.set(ride.x + (ride.to.x - ride.x) * k, ride.y + (ride.to.y - ride.y) * k, ride.z + (ride.to.z - ride.z) * k);
+          player.yeti.mixer.update(dt);
+          if (ride.t > 0.58) {
+            ride.stop();
+            player.root.position.set(ride.to.x, ride.to.y, ride.to.z);
+            player.to('idle', { fade: 0.15 });
+            if (rideCam) follow.dist = rideCam.dist;
+            rideCam = null;
+            if (net.ready) net.send({ t: 'dismount' });
+          }
+        } else {
+          // riding: the vehicle's physics move you; the yeti sits on it and leans with the ride
+          const { x: steer, y: drive } = input.axis();
+          const hit = ride.update(dt, input, town.colliders.concat(forest.colliders(pp.x, pp.z, treeBodies), vehicles.bodies(ride.v.id)));
+          player.root.position.set(ride.x, ride.y, ride.z);
+          player.root.rotation.y = ride.heading;
+          player.onGround = !ride.air;
+          player.yeti.mixer.update(dt);
+          const k = Math.min(1, dt * 8);
+          ride.steerS += (steer - ride.steerS) * k;
+          ride.accS += (drive - ride.accS) * k;
+          ride.airS += ((ride.air ? 1 : 0) - ride.airS) * Math.min(1, dt * 5);
+          // stopped a moment: the idle pose (look about, a hand on the knee); moving: the riding pose, leaning with it
+          ride.stillT = Math.abs(ride.speed) < 0.4 && Math.abs(steer) < 0.1 && drive <= 0 ? (ride.stillT ?? 0) + dt : 0;
+          const pose = ride.stillT > 0.8 ? (sled ? 'sledidle' : 'rideidle') : sled ? 'sled' : 'ride';
+          if (player.activeName !== pose) player.to(pose, { fade: 0.35 });
+          if (ride.stillT <= 0.8) lean(player.yeti, ride.v.kind, ride.steerS, ride.accS, ride.airS);
+          if (hit > 5) {
+            puffs.emit(ride.x, ride.y + 0.5, ride.z, 14, { vy: 2, spread: 2, size: 0.45, life: 0.7, color: 0xffffff, gravity: 4, drag: 2 });
+            sound.play('bump', Math.min(1.5, hit / 8));
+          }
+          if (!sled && input.consume('KeyH')) {
+            sound.play('horn');
+            if (net.ready) net.send({ t: 'horn' });
+          }
+          // the camera swings round behind you as you drive
+          let dy = ride.heading + Math.PI - follow.yaw;
+          dy = Math.atan2(Math.sin(dy), Math.cos(dy));
+          follow.yaw += dy * Math.min(1, dt * 2.2);
+        }
       } else player.update(dt, input, follow.yaw, town.colliders, remotes.bodies().concat(forest.colliders(pp.x, pp.z, treeBodies), vehicles.bodies()));
+      if (!ride.v) letGo(player.yeti);
     }
     if (player) {
       // footsteps in the snow, a whoosh on jumps, a thump on landing
@@ -837,7 +915,7 @@ async function boot() {
     snow.update(dt, camera);
     terrain.update(camera.position);
     igloos.update(camera.position);
-    vehicles.update(dt, net.id, ride, remotes);
+    vehicles.update(dt, net.id, ride, remotes, camera.position, player ? { yeti: player.yeti, anim: player.anim } : null);
     forest.update(camera.position);
     smoke.update(dt, st.day, time);
     glows.update(st.day);
@@ -920,20 +998,16 @@ async function boot() {
       if (mode === 'town' && !dialogue.isOpen && !wardrobe.isOpen && !lucky.isOpen && !hud.chatOpen && !trophyCase.isOpen && input.consume('KeyO')) settings.toggle();
       if (dialogue.isOpen || wardrobe.isOpen || lucky.isOpen || trophyCase.isOpen || settings.isOpen || mode !== 'town') prompt = null;
       else if (ride.v) {
-        prompt = `F · Get off the ${ride.v.kind}`;
-        if (input.consume('KeyF') && !hud.chatOpen) {
-          // step off to the left of it
-          const v = ride.v;
-          ride.stop();
-          const lx = Math.cos(v.ry) * 1.5;
-          const lz = -Math.sin(v.ry) * 1.5;
-          player.root.position.set(v.x + lx, groundAt(v.x + lx, v.z + lz), v.z + lz);
+        prompt = ride.phase === 'go' ? (ride.v.kind === 'sled' ? 'F · Get off the sled' : 'F · Get off · H · Horn') : null;
+        if (ride.phase === 'go' && input.consume('KeyF') && !hud.chatOpen && Math.abs(ride.speed) < 6) {
+          // climb off to the left of it (slow down first)
+          const lx = Math.cos(ride.heading) * 1.5;
+          const lz = -Math.sin(ride.heading) * 1.5;
+          Object.assign(ride, { phase: 'off', t: 0, to: { x: ride.x + lx, y: groundAt(ride.x + lx, ride.z + lz), z: ride.z + lz } });
+          ride.speed = 0;
           player.vel.set(0, 0, 0);
-          player.to('idle', { fade: 0.15 });
-          if (rideCam) follow.dist = rideCam.dist;
-          rideCam = null;
-          if (net.ready) net.send({ t: 'dismount' });
-        }
+          player.to(ride.v.kind === 'sled' ? 'standup' : 'dismount', { once: true, fade: 0.1 });
+        } else if (ride.phase === 'go' && Math.abs(ride.speed) >= 6 && input.consume('KeyF')) hud.toast('Slow down first (S)', 1200);
       } else if (wheels && !atDoor) {
         prompt = `Press F · Ride the ${wheels.kind}`;
         if (input.consume('KeyF') && !hud.chatOpen && net.ready) net.send({ t: 'mount', id: wheels.id });

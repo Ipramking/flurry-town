@@ -88,7 +88,7 @@ export class Remotes {
       const keepHull = isHull && (part === 'Yeti_Main' || part === 'Yeti_Fur') && o.parent?.material?.name === 'Fur';
       if (DETAIL_PARTS.has(part) || (isHull && !keepHull)) detail.push(o);
     });
-    const tag = this.tags.make(npc ? `${name} · ${role}` : bot ? `${name} · bot` : name, { bot });
+    const tag = this.tags.make(npc ? `${name} · ${role}` : name, { bot });
     this.map.set(id, { id, name, bot, npc, acc, yeti, anim, detail, tag, buf: [], lod: 'near', body: { type: 'c', x: 0, z: 0, r: 0.5 } });
   }
 
@@ -192,7 +192,7 @@ export class Remotes {
       const speed = s1.t > s0.t ? Math.hypot(s1.x - s0.x, s1.z - s0.z) / ((s1.t - s0.t) / 1000) : 0;
       if (s1.a === 'walk') r.anim.to('walk', { timeScale: Math.max(0.6, speed / 1.5) });
       else if (s1.a === 'run') r.anim.to('run', { timeScale: Math.max(0.8, speed / 3.4) });
-      else r.anim.to(s1.a, { once: s1.a === 'jump' || s1.a === 'throw' });
+      else r.anim.to(s1.a, { once: ['jump', 'throw', 'mount', 'dismount', 'sitdown', 'standup'].includes(s1.a) });
 
       // someone walking right past the camera would fill the screen: hide them while they're that close
       const dc = Math.hypot(camera.position.x - root.position.x, camera.position.y - root.position.y - 1, camera.position.z - root.position.z);

@@ -95,6 +95,8 @@ export class Terrain {
     this.group.name = 'Terrain';
     this.material = mat('Snow', { vertexColors: true });
     this.chunks = [];
+    this.nearIn = NEAR_IN;
+    this.nearOut = NEAR_OUT;
     for (let cz = 0; cz < N; cz++) {
       for (let cx = 0; cx < N; cx++) {
         const far = new THREE.Mesh(chunkGeometry(cx, cz, 16), this.material);
@@ -133,7 +135,7 @@ export class Terrain {
       const dx = Math.max(c.x0 - camPos.x, 0, camPos.x - (c.x0 + CHUNK));
       const dz = Math.max(c.z0 - camPos.z, 0, camPos.z - (c.z0 + CHUNK));
       const d = Math.hypot(dx, dz);
-      const want = c.isNear ? d < NEAR_OUT : d < NEAR_IN;
+      const want = c.isNear ? d < this.nearOut : d < this.nearIn;
       if (want === c.isNear) continue;
       c.isNear = want;
       if (want && !c.near) {

@@ -108,6 +108,8 @@ export class Igloos {
     this.group = new THREE.Group();
     this.group.name = 'Igloos';
     this.colliders = [];
+    this.nearIn = NEAR_IN;
+    this.nearOut = NEAR_OUT;
     this.chimneys = [];
     this.glows = [];
     this.signs = [];
@@ -170,7 +172,7 @@ export class Igloos {
       const dx = Math.max(s.x0 - camPos.x, 0, camPos.x - (s.x0 + SQUARE));
       const dz = Math.max(s.z0 - camPos.z, 0, camPos.z - (s.z0 + SQUARE));
       const d = Math.hypot(dx, dz);
-      const want = s.isNear ? d < NEAR_OUT : d < NEAR_IN;
+      const want = s.isNear ? d < this.nearOut : d < this.nearIn;
       if (want === s.isNear) continue;
       s.isNear = want;
       s.near.visible = want;

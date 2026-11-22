@@ -17,6 +17,12 @@ import { flavour } from './voice.js';
 import { allowedLook } from '../../shared/cosmetics.js';
 import { eventsAt } from '../../shared/events.js';
 import { SPAWNS, MOUNT_RANGE } from '../../shared/vehicles.js';
+import { ROADS } from '../../shared/worldmap.js';
+
+// living streets: townsfolk out walking the roads, and a few riding snowmobiles along them
+const WALKER_NAMES = ['Holly', 'Tundra', 'Flurrie', 'Bram', 'Nix', 'Sorrel', 'Pip', 'Cobble'];
+const DRIVER_NAMES = ['Rime', 'Gale', 'Skid'];
+const ROAD = Object.fromEntries(ROADS.map((r) => [r.id, r]));
 
 const TICK_MS = 100;
 const BOT_SPEED = 1.8;
@@ -25,6 +31,9 @@ const YETI_R = 0.5; // body radii for bumping
 const SNOW_R = 0.6;
 const PLAYER_R = 0.45;
 const BUMP_LINES = ['Oof!', 'Hey, watch it!', 'Whoa there!', 'Mind the fur!', 'Easy, easy!'];
+// how much room something takes up: a parked vehicle, a driver or a rider (their vehicle), a yeti, a snowman, a player
+const bodyR = (o) => (o.kind ? (o.kind === 'sled' ? 0.75 : 1.15) : o.driver || o.v ? 1.15 : o.bot ? YETI_R : o.hat !== undefined ? SNOW_R : PLAYER_R);
+
 // turn angle a toward b by at most step (radians)
 function turnTo(a, b, step) {
   const d = Math.atan2(Math.sin(b - a), Math.cos(b - a));
@@ -102,6 +111,15 @@ export class TownRoom extends DurableObject {
         this.bots.push({ id: 1000 + i, npc: n.key, name: n.name, bot: true, fur: FURS[(i + 1) % FURS.length], acc: i % 3 === 2 ? [] : [ACCS[i % ACCS.length]], x, z, ry: 0, a: 'idle', node, target: pick(EDGES[node]), wait: rand(0, 3), waitAnim: 'idle', busyUntil: 0 });
       });
     }
+    if (!this.walkers) {
+      const make = (name, i, driver) => {
+        const road = ROADS[(i * 3 + (driver ? 1 : 0)) % ROADS.length];
+        const seg = i % (road.pts.length - 1);
+        const [x, z] = road.pts[seg];
+        return { id: (driver ? 3100 : 3000) + i, name, bot: true, walker: true, driver, fur: FURS[(i + 3) % FURS.length], acc: i % 2 ? [ACCS[(i + 2) % ACCS.length]] : [], x, z, ry: 0, a: 'idle', road: road.id, seg, dir: 1, speed: driver ? rand(8, 11) : rand(1.2, 1.7), side: driver ? road.w / 4 : road.w / 2 + rand(0.6, 1.4), vx: 0, vz: 0, kx: 0, kz: 0 };
+      };
+      this.walkers = [...WALKER_NAMES.map((n, i) => make(n, i, false)), ...DRIVER_NAMES.map((n, i) => make(n, i, true))];
+    }
     if (!this.snowmen.length) {
       NPCS.filter((n) => n.kind === 'snowman').forEach((n, i) => {
         const [x, z, ry] = n.at;
@@ -124,6 +142,7 @@ export class TownRoom extends DurableObject {
     const dt = Math.min(0.3, (now - (this.lastTick ?? now - TICK_MS)) / 1000);
     this.lastTick = now;
     for (const b of this.bots) this.stepBot(b, dt, now);
+    for (const w of this.walkers ?? []) this.stepWalker(w, dt, now);
     this.separate(now);
     for (const s of this.snowmen) {
       if (s.until && now > s.until) {
@@ -139,6 +158,7 @@ export class TownRoom extends DurableObject {
     for (const q of this.players.values()) p.push([q.id, r2(q.x), r2(q.z), r2(q.ry), q.a]);
     for (const b of this.bots) p.push([b.id, r2(b.x), r2(b.z), r2(b.ry), b.a]);
     for (const s of this.snowmen) p.push([s.id, r2(s.x), r2(s.z), r2(s.ry), s.moving ? 'slide' : s.a]);
+    for (const w of this.walkers ?? []) p.push([w.id, r2(w.x), r2(w.z), r2(w.ry), w.a]);
     this.broadcast({ t: 's', p });
     if (now - this.boardAt > 8000) {
       this.boardAt = now;
@@ -233,8 +253,9 @@ export class TownRoom extends DurableObject {
       const oz = b.z - o.z;
       const od = Math.hypot(ox, oz);
       if (od > 3 || od < 1e-4) continue;
-      if (od < 1.6) {
-        const w = ((1.6 - od) / 1.6) * 2.2;
+      const room = 1.1 + bodyR(o); // steer clear sooner of something big (a vehicle)
+      if (od < room) {
+        const w = ((room - od) / room) * 2.2;
         ax += (ox / od) * w;
         az += (oz / od) * w;
       }
@@ -279,13 +300,82 @@ export class TownRoom extends DurableObject {
     b.a = sp > 0.3 ? 'walk' : 'idle';
   }
 
+  // townsfolk out on the roads: walkers keep to the side of the road, drivers to their lane; both follow it to its
+  // end and come back, steer round people, and the drivers slow right down for anyone in front
+  stepWalker(w, dt, now) {
+    if (w.kx || w.kz) {
+      w.x += w.kx * dt;
+      w.z += w.kz * dt;
+      const f = Math.exp(-dt * 3.5);
+      w.kx *= f;
+      w.kz *= f;
+      if (Math.hypot(w.kx, w.kz) < 0.05) w.kx = w.kz = 0;
+    }
+    if (w.busyUntil > now) {
+      w.a = w.busyAnim;
+      w.vx = w.vz = 0;
+      return;
+    }
+    const pts = ROAD[w.road].pts;
+    const ti = w.dir > 0 ? w.seg + 1 : w.seg;
+    const [ax, az] = pts[w.dir > 0 ? w.seg : w.seg + 1];
+    const [bx, bz] = pts[ti];
+    let ex = bx - ax;
+    let ez = bz - az;
+    const el = Math.hypot(ex, ez) || 1;
+    ex /= el;
+    ez /= el;
+    // keep right of the way you're going
+    const tx = bx - ez * w.side;
+    const tz = bz + ex * w.side;
+    const dx = tx - w.x;
+    const dz = tz - w.z;
+    const d = Math.hypot(dx, dz);
+    if (d < (w.driver ? 4 : 1.2)) {
+      if (w.dir > 0 && ti === pts.length - 1) w.dir = -1;
+      else if (w.dir < 0 && ti === 0) w.dir = 1;
+      else w.seg += w.dir;
+      return;
+    }
+    let want = w.speed;
+    let ax2 = dx / d;
+    let az2 = dz / d;
+    const fx = Math.sin(w.ry);
+    const fz = Math.cos(w.ry);
+    for (const o of this.bodies()) {
+      if (o === w) continue;
+      const ox = w.x - o.x;
+      const oz = w.z - o.z;
+      const od = Math.hypot(ox, oz);
+      if (od > 9 || od < 1e-4) continue;
+      const along = -(ox * fx + oz * fz);
+      const across = Math.abs(-ox * fz + oz * fx);
+      if (w.driver) {
+        if (along > 0 && along < 9 && across < 1.8) want = Math.min(want, Math.max(0, (along - 2.5) * 1.2)); // brake for them
+      } else if (od < 1.6) {
+        ax2 += (ox / od) * ((1.6 - od) / 1.6) * 2;
+        az2 += (oz / od) * ((1.6 - od) / 1.6) * 2;
+      }
+    }
+    const cur = Math.hypot(w.vx, w.vz);
+    const sp = cur + (want - cur) * Math.min(1, dt * (w.driver ? 1.5 : 3));
+    w.ry = turnTo(w.ry, Math.atan2(ax2, az2), dt * (w.driver ? 1.6 : 3.2));
+    w.vx = Math.sin(w.ry) * sp;
+    w.vz = Math.cos(w.ry) * sp;
+    w.x += w.vx * dt;
+    w.z += w.vz * dt;
+    w.a = w.driver ? 'ride' : sp > 0.3 ? 'walk' : 'idle';
+  }
+
   // everyone with a body in the town: yetis, standing snowmen, players
   bodies() {
     const out = this._bodies;
     out.length = 0;
     for (const b of this.bots) out.push(b);
+    for (const w of this.walkers ?? []) out.push(w);
     for (const s of this.snowmen) if (!s.down) out.push(s);
     for (const p of this.players.values()) out.push(p);
+    for (const v of this.vehicles.values()) if (!v.rider) out.push(v);
     return out;
   }
 
@@ -296,8 +386,8 @@ export class TownRoom extends DurableObject {
       const a = all[i];
       for (let j = i + 1; j < all.length; j++) {
         const c = all[j];
-        const ra = a.bot ? YETI_R : a.hat !== undefined ? SNOW_R : PLAYER_R;
-        const rc = c.bot ? YETI_R : c.hat !== undefined ? SNOW_R : PLAYER_R;
+        const ra = bodyR(a);
+        const rc = bodyR(c);
         const dx = c.x - a.x;
         const dz = c.z - a.z;
         const d = Math.hypot(dx, dz);
@@ -306,8 +396,10 @@ export class TownRoom extends DurableObject {
         const nx = d > 1e-4 ? dx / d : 1;
         const nz = d > 1e-4 ? dz / d : 0;
         const over = min - (d || 0);
-        const aNpc = !!(a.bot || a.hat !== undefined);
-        const cNpc = !!(c.bot || c.hat !== undefined);
+        // drivers don't get shoved: like players, they push others aside
+        const aNpc = !!(a.bot || a.hat !== undefined) && !a.driver;
+        const cNpc = !!(c.bot || c.hat !== undefined) && !c.driver;
+        if (!aNpc && !cNpc) continue;
         if (aNpc && cNpc) {
           a.x -= nx * over * 0.5;
           a.z -= nz * over * 0.5;
@@ -526,6 +618,11 @@ export class TownRoom extends DurableObject {
       this.broadcast({ t: 'veh', id: v.id, rider: p.id, x: r2(v.x), z: r2(v.z), ry: r2(v.ry) });
     } else if (m.t === 'dismount') {
       this.dismount(p);
+    } else if (m.t === 'horn') {
+      // a snowmobile's horn: everyone nearby hears it (at most a few a second)
+      if (!p.v || p.hornAt > Date.now() - 400) return;
+      p.hornAt = Date.now();
+      this.broadcast({ t: 'horn', id: p.id });
     } else if (m.t === 'chat') {
       const text = cleanText(m.text);
       if (text && Date.now() - (p.lastChat ?? 0) > 700) {
@@ -623,7 +720,7 @@ export class TownRoom extends DurableObject {
       t: 'welcome',
       id,
       you: { name: p.name, guest, fur: p.fur, acc: p.acc, owned: [...p.owned] },
-      players: [...this.players.values()].filter((q) => q.id !== id).map((q) => this.look(q)).concat(this.bots.map((b) => this.look(b))),
+      players: [...this.players.values()].filter((q) => q.id !== id).map((q) => this.look(q)).concat(this.bots.map((b) => this.look(b)), (this.walkers ?? []).map((w) => this.look(w))),
       npcs: this.snowmen.map((s) => ({ id: s.id, npc: s.npc, name: s.name, role: NPC[s.npc].role, hat: s.hat, scarf: s.scarf, x: s.x, z: s.z, ry: s.ry, a: s.a })),
       events: { ...this.events },
       balance,

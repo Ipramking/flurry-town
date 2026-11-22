@@ -443,6 +443,47 @@ function keys(list) {
   };
 }
 
+function ridePose(t) {
+  const s = S(t * TAU);
+  return {
+    hipsPos: [0, 0.98 + 0.012 * s, -0.25],
+    hips: [-0.1, 0, 0],
+    chest: [0.32, 0, 0.02 * s],
+    neck: [0, 0, 0],
+    head: [-0.28, 0.06 * s, 0],
+    jaw: [0, 0, 0],
+    ...sym({ thigh: [-1.35, 0, 0.18], shin: [1.25, 0, 0], foot: [0.1, 0, -0.1], upper_arm: [-1.05, 0, 0.32], forearm: [-0.5, 0, 0], hand: [0.2, 0, 0] }),
+  };
+}
+
+function sledPose(t) {
+  const s = S(t * TAU);
+  return {
+    hipsPos: [0, 0.42 + 0.01 * s, -0.2],
+    hips: [-0.2, 0, 0],
+    chest: [0.3, 0, 0],
+    neck: [0, 0, 0],
+    head: [-0.25, 0.08 * s, 0],
+    jaw: [0.05, 0, 0],
+    ...sym({ thigh: [-1.45, 0, 0.12], shin: [0.35, 0, 0], foot: [-0.3, 0, 0], upper_arm: [-0.35, 0, 0.42], forearm: [-0.35, 0, 0], hand: [0.1, 0, 0] }),
+  };
+}
+
+// halfway onto a snowmobile: the right leg swung high over the seat, leaning to the bars
+const MOUNT_LIFT = {
+  hipsPos: [0, HIPS_Y + 0.06, -0.12],
+  chest: [0.38, 0.22, 0],
+  head: [-0.3, -0.2, 0],
+  thigh_R: [-1.55, 0, -0.75],
+  shin_R: [1.3, 0, 0],
+  foot_R: [0.2, 0, 0],
+  thigh_L: [0.05, 0, 0.05],
+  shin_L: [0.25, 0, 0],
+  ...sym({ upper_arm: [-1.0, 0, 0.3], forearm: [-0.4, 0, 0] }),
+};
+// a squat on the way down onto a sled
+const SQUAT = { hipsPos: [0, 0.6, -0.1], chest: [0.45, 0, 0], head: [-0.35, 0, 0], ...sym({ thigh: [-1.3, 0, 0.12], shin: [1.7, 0, 0], foot: [-0.4, 0, 0], upper_arm: [-0.5, 0, 0.35], forearm: [-0.3, 0, 0] }) };
+
 const run = (t) => {
   const p = t * TAU;
   const s = S(p);
@@ -685,42 +726,38 @@ const CLIPS = [
     },
     true,
   ],
+  // on a snowmobile: sat on the seat (the root is the vehicle's floor), feet on the boards, hands on the bars
+  ['ride', 1.2, ridePose, true],
+  // on a sled: sat low, legs out in front, hands gripping the sides
+  ['sled', 1.2, sledPose, true],
+  // stopped on a snowmobile: sat up, looking about, the right hand resting on the knee
   [
-    // on a snowmobile: sat on the seat (the root is the vehicle's floor), feet on the boards, hands on the bars
-    'ride',
-    1.2,
+    'rideidle',
+    4.0,
     (t) => {
-      const s = S(t * TAU);
-      return {
-        hipsPos: [0, 0.98 + 0.012 * s, -0.25],
-        hips: [-0.1, 0, 0],
-        chest: [0.32, 0, 0.02 * s],
-        neck: [0, 0, 0],
-        head: [-0.28, 0.06 * s, 0],
-        jaw: [0, 0, 0],
-        ...sym({ thigh: [-1.35, 0, 0.18], shin: [1.25, 0, 0], foot: [0.1, 0, -0.1], upper_arm: [-1.05, 0, 0.32], forearm: [-0.5, 0, 0], hand: [0.2, 0, 0] }),
-      };
+      const p = t * TAU;
+      const P = ridePose(t);
+      return { ...P, hipsPos: [0, 0.98 + 0.01 * S(2 * p), -0.3], chest: [0.12 + 0.02 * S(2 * p), 0.1 * S(p), 0], head: [-0.12, 0.55 * S(p), 0.05 * S(2 * p)], upper_arm_R: [-0.3, 0, -0.18], forearm_R: [-1.0, 0, 0], hand_R: [0.3, 0, 0] };
     },
     true,
   ],
+  // stopped on a sled: looking about, breathing
   [
-    // on a sled: sat low, legs out in front, hands gripping the sides
-    'sled',
-    1.2,
+    'sledidle',
+    4.0,
     (t) => {
-      const s = S(t * TAU);
-      return {
-        hipsPos: [0, 0.42 + 0.01 * s, -0.2],
-        hips: [-0.2, 0, 0],
-        chest: [0.3, 0, 0],
-        neck: [0, 0, 0],
-        head: [-0.25, 0.08 * s, 0],
-        jaw: [0.05, 0, 0],
-        ...sym({ thigh: [-1.45, 0, 0.12], shin: [0.35, 0, 0], foot: [-0.3, 0, 0], upper_arm: [-0.35, 0, 0.42], forearm: [-0.35, 0, 0], hand: [0.1, 0, 0] }),
-      };
+      const p = t * TAU;
+      const P = sledPose(t);
+      return { ...P, chest: [0.2 + 0.02 * S(2 * p), 0.12 * S(p), 0], head: [-0.15, 0.5 * S(p), 0.04 * S(2 * p)] };
     },
     true,
   ],
+  // getting on a snowmobile: a leg swung over the seat, hands to the bars; and back off again (to the left)
+  ['mount', 0.7, keys([[0, {}], [0.45, MOUNT_LIFT], [1, ridePose(0)]]), false],
+  ['dismount', 0.6, keys([[0, ridePose(0)], [0.5, { ...MOUNT_LIFT, ...sym({}), thigh_L: [-1.55, 0, 0.75], shin_L: [1.3, 0, 0], thigh_R: [0.1, 0, -0.05], shin_R: [0.2, 0, 0] }], [1, {}]]), false],
+  // sitting down onto a sled, and getting up off it
+  ['sitdown', 0.6, keys([[0, {}], [0.5, SQUAT], [1, sledPose(0)]]), false],
+  ['standup', 0.55, keys([[0, sledPose(0)], [0.45, SQUAT], [1, {}]]), false],
   [
     // a grab in the air: knees tucked, the front hand reaching for the board's edge
     'grab',

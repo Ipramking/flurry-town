@@ -441,6 +441,10 @@ export class Sound {
       case 'shove':
         this.hiss(0.25, { freq: 400, sweep: 3, q: 0.8, vol: 0.12 });
         break;
+      case 'horn': // a snowmobile's two-note toot
+        this.tone(415, 0.16, { type: 'square', vol: 0.07 * k });
+        this.tone(330, 0.22, { type: 'square', vol: 0.07 * k, at: 0.17 });
+        break;
       case 'bump':
         this.tone(110, 0.18, { vol: 0.22 * k, glide: 0.6 });
         break;

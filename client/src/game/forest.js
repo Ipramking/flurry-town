@@ -103,6 +103,15 @@ export class Forest {
     this.isNear = new Uint8Array(n);
     for (let i = 0; i < n; i++) this.far.setMatrixAt(i, this.matrix(this.trees[i]));
     this.at = null;
+    this.nearR = NEAR_R;
+    this.nearMax = NEAR_MAX;
+  }
+
+  // the Low graphics setting: full trees only close by
+  setDetail(low) {
+    this.nearR = low ? 50 : NEAR_R;
+    this.nearMax = low ? 260 : NEAR_MAX;
+    this.at = null; // re-sort next frame
   }
 
   matrix(t, hide = false) {
@@ -118,11 +127,11 @@ export class Forest {
     for (let i = 0; i < this.trees.length; i++) {
       const t = this.trees[i];
       const d = Math.hypot(t.x - camPos.x, t.z - camPos.z);
-      if (d < NEAR_R) list.push([d, i]);
+      if (d < this.nearR) list.push([d, i]);
     }
     list.sort((a, b) => a[0] - b[0]);
     const keep = new Uint8Array(this.trees.length);
-    const count = Math.min(NEAR_MAX, list.length);
+    const count = Math.min(this.nearMax, list.length);
     for (let k = 0; k < count; k++) {
       const i = list[k][1];
       keep[i] = 1;

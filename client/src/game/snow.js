@@ -49,6 +49,6 @@ export class Snowfall {
     }
     this.points.geometry.attributes.position.needsUpdate = true;
     this.points.material.size = 0.14 + this.storm * 0.14;
-    this.points.geometry.setDrawRange(0, Math.round(this.n * Math.min(1, 0.04 + this.density * 0.96)));
+    this.points.geometry.setDrawRange(0, Math.round(this.n * Math.min(this.limit ?? 1, 0.04 + this.density * 0.96)));
   }
 }

@@ -1,7 +1,8 @@
-// Settings (the gear, top right, or O): mouse look speed and direction, music and sound volume, shadows.
+// Settings (the gear, top right, or O): mouse look speed and direction, music and sound volume, shadows, and a
+// Low graphics switch for older PCs.
 // Kept in this browser only (localStorage): they're one player's preferences on one PC.
 const KEY = 'ft.settings';
-export const DEFAULTS = { sens: 1, invert: false, music: 0.5, sfx: 0.7, shadows: true };
+export const DEFAULTS = { sens: 1, invert: false, music: 0.5, sfx: 0.7, shadows: true, low: false };
 
 export function loadSettings() {
   try {
@@ -32,6 +33,7 @@ export class Settings {
       <label class="st-row"><span>Music</span><input type="range" min="0" max="1" step="0.05" data-k="music"><b data-v="music"></b></label>
       <label class="st-row"><span>Sound effects</span><input type="range" min="0" max="1" step="0.05" data-k="sfx"><b data-v="sfx"></b></label>
       <label class="st-row"><span>Shadows</span><input type="checkbox" data-k="shadows"><em>Off runs faster on older PCs</em></label>
+      <label class="st-row"><span>Low graphics</span><input type="checkbox" data-k="low"><em>Less detail far away, a little lower resolution: faster</em></label>
       <p class="st-note">Click the town to look around with the mouse. <b>Esc</b> gives you the cursor back. <b>M</b> mutes.</p>`;
     ui.appendChild(this.el);
     for (const input of this.el.querySelectorAll('[data-k]')) {
