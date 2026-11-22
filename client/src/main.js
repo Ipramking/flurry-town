@@ -28,7 +28,7 @@ import { heightAt, onLake, LAKE } from '../../shared/worldmap.js';
 import { weatherAt, weatherOf } from '../../shared/weather.js';
 import { Input } from './game/input.js';
 import { FollowCam } from './game/camera.js';
-import { Player } from './game/player.js';
+import { Player, collide } from './game/player.js';
 import { makeYeti, dress } from './game/yeti.js';
 import { Remotes, Tags } from './game/remotes.js';
 import { drawBoard, LUCKY_AT } from './game/world.js';
@@ -245,7 +245,7 @@ async function boot() {
   const tracks = new Tracks(scene); // footprints and slide trails in the snow
   const vehicles = new Vehicles(scene, groundAt, tracks); // snowmobiles and sleds
   const ride = new Ride(groundAt); // the one you're on
-  dayNight.collectEmissives(vehicles.tpl.snowmobile); // headlights and tail lights glow at night
+  dayNight.collectEmissives(vehicles.model('snowmobile', 0)); // headlights and tail lights glow at night (one material, shared by every paint job)
   const ease01 = (t) => {
     const k = Math.min(1, Math.max(0, t));
     return k * k * (3 - 2 * k);
@@ -412,7 +412,7 @@ async function boot() {
       // getting on: swing a leg over (or sit down), moving onto the seat
       ride.start(v);
       const pp = player.root.position;
-      Object.assign(ride, { phase: 'on', t: 0, from: { x: pp.x, y: pp.y, z: pp.z, ry: player.root.rotation.y }, steerS: 0, accS: 0, airS: 0 });
+      Object.assign(ride, { phase: 'on', t: 0, from: { x: pp.x, y: pp.y, z: pp.z, ry: player.root.rotation.y }, accS: 0, airS: 0 });
       player.vel.set(0, 0, 0);
       player.to(v.kind === 'sled' ? 'sitdown' : 'mount', { once: true, fade: 0.1 });
       rideCam = { dist: follow.dist };
@@ -791,7 +791,9 @@ async function boot() {
   let musicT = 0;
   renderer.setAnimationLoop(() => {
     clock.update();
-    const dt = Math.min(clock.getDelta(), 0.05);
+    // the town takes frames as long as 0.1 s at face value (the ride and the walk take smaller steps inside them), so a
+    // busy laptop doesn't slow the world down; the mini-games keep their own 0.05 s limit
+    const dt = Math.min(clock.getDelta(), mode === 'town' || mode === 'inside' ? 0.1 : 0.05);
     time += dt;
     uniforms.uTime.value = time;
     const game = { dash, race, sumo, snowball, inside }[mode] ?? null;
@@ -840,7 +842,28 @@ async function boot() {
             player.to('idle', { fade: 0.15 });
             if (rideCam) follow.dist = rideCam.dist;
             rideCam = null;
-            if (net.ready) net.send({ t: 'dismount' });
+            if (net.ready) net.send({ t: 'dismount', x: ride.x, z: ride.z, ry: ride.heading });
+          }
+        } else if (ride.phase === 'thrown') {
+          // a big crash: thrown off in a tumble, landing beside it
+          const k = ease01(ride.t / 0.75);
+          const th = k * Math.PI * 2;
+          const cx = ride.x + (ride.to.x - ride.x) * k;
+          const cz = ride.z + (ride.to.z - ride.z) * k;
+          const cy = ride.y + (ride.to.y - ride.y) * k + 1 + Math.sin(k * Math.PI) * 1.4;
+          player.root.rotation.set(th, ride.heading, 0, 'YXZ'); // a forward roll about the middle of the body
+          player.root.position.set(cx - Math.sin(ride.heading) * Math.sin(th), cy - Math.cos(th), cz - Math.cos(ride.heading) * Math.sin(th));
+          player.yeti.mixer.update(dt);
+          if (ride.t > 0.8) {
+            ride.stop();
+            player.root.rotation.set(0, ride.heading, 0);
+            player.root.position.set(ride.to.x, ride.to.y, ride.to.z);
+            player.to('idle', { fade: 0.2 });
+            puffs.emit(ride.to.x, ride.to.y + 0.3, ride.to.z, 12, { vy: 1.5, spread: 1.6, size: 0.5, life: 0.6, color: 0xffffff, gravity: 4, drag: 2 });
+            sound.play('land');
+            if (rideCam) follow.dist = rideCam.dist;
+            rideCam = null;
+            if (net.ready) net.send({ t: 'dismount', x: ride.x, z: ride.z, ry: ride.heading });
           }
         } else {
           // riding: the vehicle's physics move you; the yeti sits on it and leans with the ride
@@ -851,15 +874,35 @@ async function boot() {
           player.onGround = !ride.air;
           player.yeti.mixer.update(dt);
           const k = Math.min(1, dt * 8);
-          ride.steerS += (steer - ride.steerS) * k;
           ride.accS += (drive - ride.accS) * k;
           ride.airS += ((ride.air ? 1 : 0) - ride.airS) * Math.min(1, dt * 5);
           // stopped a moment: the idle pose (look about, a hand on the knee); moving: the riding pose, leaning with it
           ride.stillT = Math.abs(ride.speed) < 0.4 && Math.abs(steer) < 0.1 && drive <= 0 ? (ride.stillT ?? 0) + dt : 0;
           const pose = ride.stillT > 0.8 ? (sled ? 'sledidle' : 'rideidle') : sled ? 'sled' : 'ride';
           if (player.activeName !== pose) player.to(pose, { fade: 0.35 });
-          if (ride.stillT <= 0.8) lean(player.yeti, ride.v.kind, ride.steerS, ride.accS, ride.airS);
-          if (hit > 5) {
+          // the body leans with how hard the turn pulls; the bars and the head go with the steering
+          if (ride.stillT <= 0.8) lean(player.yeti, ride.v.kind, ride.steer, ride.accS, ride.airS, Math.max(-1, Math.min(1, -ride.latG / 18)));
+          const spd = Math.abs(ride.speed);
+          // snow thrown off the back in a drift, and off the runners of a fast sled
+          if (!ride.air && (ride.slip > 1.6 || (sled && spd > 9)) && Math.random() < 0.6) {
+            const back = sled ? 0.9 : 1.3;
+            puffs.emit(ride.x - Math.sin(ride.heading) * back, ride.y + 0.15, ride.z - Math.cos(ride.heading) * back, 2, { vy: 1.1, spread: 1 + ride.slip * 0.2, size: 0.5, life: 0.6, color: 0xffffff, gravity: 3, drag: 2 });
+          }
+          if (hit > 14 && ride.v) {
+            // thrown off to one side (the side away from what you hit is clear: you hit it head on)
+            const s = Math.random() < 0.5 ? 1 : -1;
+            const fx = Math.sin(ride.heading);
+            const fz = Math.cos(ride.heading);
+            const to = { x: ride.x + fz * s * 2.4 - fx * 0.3, z: ride.z - fx * s * 2.4 - fz * 0.3 };
+            collide(to, town.colliders.concat(forest.colliders(to.x, to.z, treeBodies), vehicles.bodies()), 0.6);
+            Object.assign(ride, { phase: 'thrown', t: 0, to: { x: to.x, y: groundAt(to.x, to.z), z: to.z } });
+            ride.vx = ride.vz = ride.speed = 0;
+            letGo(player.yeti);
+            player.to('hit', { once: true, fade: 0.05 });
+            puffs.emit(ride.x, ride.y + 0.6, ride.z, 22, { vy: 2.5, spread: 2.5, size: 0.55, life: 0.8, color: 0xffffff, gravity: 4, drag: 2 });
+            sound.play('bump', 1.6);
+            hud.toast('Wipeout!', 1200);
+          } else if (hit > 4) {
             puffs.emit(ride.x, ride.y + 0.5, ride.z, 14, { vy: 2, spread: 2, size: 0.45, life: 0.7, color: 0xffffff, gravity: 4, drag: 2 });
             sound.play('bump', Math.min(1.5, hit / 8));
           }
@@ -867,12 +910,20 @@ async function boot() {
             sound.play('horn');
             if (net.ready) net.send({ t: 'horn' });
           }
-          // the camera swings round behind you as you drive
-          let dy = ride.heading + Math.PI - follow.yaw;
-          dy = Math.atan2(Math.sin(dy), Math.cos(dy));
-          follow.yaw += dy * Math.min(1, dt * 2.2);
+          // the camera swings round behind you as you drive, faster the faster you go, looking a little into the turn;
+          // stopped (or while you're moving the mouse) it leaves the view to you
+          if (spd > 1.2 && performance.now() - follow.touched > 1200) {
+            let dy = ride.heading + Math.PI - ride.steer * 0.22 * Math.min(1, spd / 8) - follow.yaw;
+            dy = Math.atan2(Math.sin(dy), Math.cos(dy));
+            follow.yaw += dy * (1 - Math.exp(-dt * (1.2 + spd * 0.28)));
+          }
         }
-      } else player.update(dt, input, follow.yaw, town.colliders, remotes.bodies().concat(forest.colliders(pp.x, pp.z, treeBodies), vehicles.bodies()));
+      } else {
+        // a long frame walks in two halves (no stepping through things)
+        const bodies = remotes.bodies().concat(forest.colliders(pp.x, pp.z, treeBodies), vehicles.bodies());
+        const n = dt > 0.034 ? 2 : 1;
+        for (let i = 0; i < n; i++) player.update(dt / n, input, follow.yaw, town.colliders, bodies);
+      }
       if (!ride.v) letGo(player.yeti);
     }
     if (player) {
@@ -1004,7 +1055,7 @@ async function boot() {
           const lx = Math.cos(ride.heading) * 1.5;
           const lz = -Math.sin(ride.heading) * 1.5;
           Object.assign(ride, { phase: 'off', t: 0, to: { x: ride.x + lx, y: groundAt(ride.x + lx, ride.z + lz), z: ride.z + lz } });
-          ride.speed = 0;
+          ride.vx = ride.vz = ride.speed = 0;
           player.vel.set(0, 0, 0);
           player.to(ride.v.kind === 'sled' ? 'standup' : 'dismount', { once: true, fade: 0.1 });
         } else if (ride.phase === 'go' && Math.abs(ride.speed) >= 6 && input.consume('KeyF')) hud.toast('Slow down first (S)', 1200);

@@ -16,6 +16,7 @@ export class FollowCam {
     this.locked = false; // mouse look on (the pointer is locked to the game)
     this.canLock = () => false; // main says when the mouse may steer: in town with no panel open
     this.sens = 1;
+    this.touched = 0; // when the player last turned the camera themselves (riding leaves it alone for a moment)
     this.invert = false;
     dom.addEventListener('contextmenu', (e) => e.preventDefault());
     dom.addEventListener('pointerdown', (e) => {
@@ -45,11 +46,13 @@ export class FollowCam {
       // clamp: some systems report a huge jump on the first event after locking
       const mx = Math.max(-120, Math.min(120, e.movementX));
       const my = Math.max(-120, Math.min(120, e.movementY));
+      if (mx || my) this.touched = performance.now();
       this.yaw -= mx * 0.0032 * this.sens;
       this.pitch = Math.min(1.15, Math.max(0.06, this.pitch + my * 0.0024 * this.sens * (this.invert ? -1 : 1)));
     });
     dom.addEventListener('pointermove', (e) => {
       if (!this.drag || e.pointerId !== this.drag.id) return;
+      this.touched = performance.now();
       this.yaw -= (e.clientX - this.drag.x) * 0.006 * this.sens;
       this.pitch = Math.min(1.15, Math.max(0.06, this.pitch + (e.clientY - this.drag.y) * 0.004 * (this.invert ? -1 : 1)));
       this.drag.x = e.clientX;

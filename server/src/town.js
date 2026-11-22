@@ -58,6 +58,9 @@ const sunUp = () => Math.sin((((Date.now() / 1000) % 1440) / 1440 - 0.25) * Math
 const GHOST_MS = 45000; // no message for this long: they're gone (the client sends a heartbeat every 10 s)
 const YETI_MOOD = { happy: 'cheer', wave: 'wave', grumpy: 'talk', talk: 'talk', sad: 'idle' };
 
+// the animations of someone sat on a vehicle (their moves carry the vehicle with them)
+const SEATED = new Set(['ride', 'rideidle', 'sled', 'sledidle']);
+
 export class TownRoom extends DurableObject {
   constructor(ctx, env) {
     super(ctx, env);
@@ -357,9 +360,15 @@ export class TownRoom extends DurableObject {
         az2 += (oz / od) * ((1.6 - od) / 1.6) * 2;
       }
     }
+    const aim = Math.atan2(ax2, az2);
+    if (w.driver) {
+      const off = Math.atan2(Math.sin(aim - w.ry), Math.cos(aim - w.ry));
+      want *= Math.max(0.3, 0.5 + 0.5 * Math.cos(off)); // brake into a sharp turn
+    }
     const cur = Math.hypot(w.vx, w.vz);
     const sp = cur + (want - cur) * Math.min(1, dt * (w.driver ? 1.5 : 3));
-    w.ry = turnTo(w.ry, Math.atan2(ax2, az2), dt * (w.driver ? 1.6 : 3.2));
+    // a snowmobile turns as it moves (a slow crawl still gets it round), never on the spot
+    w.ry = turnTo(w.ry, aim, dt * (w.driver ? 1.6 * Math.min(1, Math.max(sp, 2.5) / 6) : 3.2));
     w.vx = Math.sin(w.ry) * sp;
     w.vz = Math.cos(w.ry) * sp;
     w.x += w.vx * dt;
@@ -607,7 +616,7 @@ export class TownRoom extends DurableObject {
       p.ry = Number(m.ry) || 0;
       p.a = ANIMS.has(m.a) ? m.a : 'idle';
       const ride = p.v && this.vehicles.get(p.v);
-      if (ride) Object.assign(ride, { x: p.x, z: p.z, ry: p.ry }); // the vehicle goes where its rider goes
+      if (ride && SEATED.has(p.a)) Object.assign(ride, { x: p.x, z: p.z, ry: p.ry }); // it goes where its rider goes (not while they climb on or off)
       p.lastMove = now;
     } else if (m.t === 'mount') {
       // hop on a free vehicle you're standing by
@@ -617,7 +626,7 @@ export class TownRoom extends DurableObject {
       p.v = v.id;
       this.broadcast({ t: 'veh', id: v.id, rider: p.id, x: r2(v.x), z: r2(v.z), ry: r2(v.ry) });
     } else if (m.t === 'dismount') {
-      this.dismount(p);
+      this.dismount(p, m);
     } else if (m.t === 'horn') {
       // a snowmobile's horn: everyone nearby hears it (at most a few a second)
       if (!p.v || p.hornAt > Date.now() - 400) return;
@@ -1137,12 +1146,19 @@ export class TownRoom extends DurableObject {
     this.drop(ws);
   }
 
-  // get off: the vehicle stays parked where you left it
-  dismount(p) {
+  // get off: the vehicle stays parked where you left it (where it was under you: you've stepped off beside it). The
+  // rider says exactly where; that's trusted only if it's close to where it last was
+  dismount(p, at = null) {
     const v = p.v && this.vehicles.get(p.v);
     p.v = null;
     if (!v) return;
-    Object.assign(v, { rider: 0, x: p.x, z: p.z, ry: p.ry });
+    let { x, z, ry } = v;
+    if (at && Number.isFinite(at.x) && Number.isFinite(at.z) && Math.hypot(at.x - v.x, at.z - v.z) < 6) {
+      x = at.x;
+      z = at.z;
+      ry = Number.isFinite(at.ry) ? at.ry : ry;
+    }
+    Object.assign(v, { rider: 0, x, z, ry });
     this.broadcast({ t: 'veh', id: v.id, rider: 0, x: r2(v.x), z: r2(v.z), ry: r2(v.ry) });
   }
 

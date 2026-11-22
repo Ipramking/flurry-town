@@ -9,6 +9,7 @@ import { applyToon, tintFur, uniforms } from './toon.js';
 import { makeLights } from './lighting.js';
 import { buildYeti, attachFace } from './game/yeti-model.js';
 import { buildSnowman } from './world/snowman-model.js';
+import { vehicleModel, holdOn } from './game/vehicles.js';
 
 const P = new URLSearchParams(location.search);
 const W = +P.get('w') || 480;
@@ -147,6 +148,19 @@ const loadAsset = async () => {
   if (MODEL === 'snowman' || MODEL.endsWith('/snowman')) return buildSnowman();
   return new GLTFLoader().loadAsync(MODEL);
 };
+// a vehicle under the yeti (?vehicle=snowmobile|sled, &paint=Red|Jersey|Gold|Teal|Orange|Purple, &rider=0 for none)
+const VEH = P.get('vehicle');
+let veh = null;
+let rider = null;
+if (VEH) {
+  const mesh = vehicleModel(VEH, P.get('paint') || 'Red');
+  applyToon(mesh, { outline, thicknessScale });
+  scene.add(mesh);
+  veh = { mesh, kind: VEH, pitch: 0, roll: 0 };
+}
+const afterMix = () => {
+  if (veh && rider) holdOn(rider, veh, anim.endsWith('idle') && VEH === 'snowmobile' ? ['L'] : ['L', 'R']);
+};
 loadAsset().then(
   (gltf) => {
     if (lineup && P.get('moves') === '1') {
@@ -169,13 +183,16 @@ loadAsset().then(
         blobAt(cfg.x, -Math.abs(cfg.x) * 0.18);
       }
     } else {
-      makeYeti(gltf, { fur: P.get('fur'), acc: (P.get('acc') || '').split(',').filter(Boolean), clip: anim }, true);
+      const a = makeYeti(gltf, { fur: P.get('fur'), acc: (P.get('acc') || '').split(',').filter(Boolean), clip: anim }, true);
+      if (veh && P.get('rider') === '0') a.root.visible = false;
+      else if (veh) rider = { root: a.root };
       blobAt(0, 0);
     }
     window.clipDuration = (name) => (THREE.AnimationClip.findByName(gltf.animations, name) ?? actors[0]?.clip)?.duration ?? 0;
     window.setAnimTime = (t) => {
       paused = true;
       for (const a of actors) a.mixer.setTime(lineup ? a.t0 + t : t);
+      afterMix();
       renderer.render(scene, camera);
     };
     let frames = 0;
@@ -191,6 +208,7 @@ loadAsset().then(
 renderer.setAnimationLoop(() => {
   const dt = clock.getDelta();
   if (!paused) for (const a of actors) a.mixer.update(dt);
+  if (!paused) afterMix();
   controls?.update();
   renderer.render(scene, camera);
 });

@@ -715,7 +715,7 @@ export class SnowRace {
       if (this.crashT > 0) {
         this.crashT -= dt;
         this.phi *= 1 - Math.min(1, dt * 4);
-      } else if (steer) this.phi += steer * P.steer * dt;
+      } else if (steer) this.phi += steer * P.steer * Math.min(1, Math.max(0.15, this.v / 6)) * dt; // a board turns as it slides, not on the spot
       else this.phi -= this.phi * Math.min(1, P.relax * dt);
       this.phi = Math.max(-P.maxPhi, Math.min(P.maxPhi, this.phi));
       const a = P.g * Math.sin(R.slopeAt(this.s)) * Math.cos(this.phi) - P.drag * (tuck ? P.tuck : 1) * this.v * this.v - P.friction - P.carve * Math.abs(Math.sin(this.phi)) - (brake ? P.brake : 0);

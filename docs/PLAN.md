@@ -660,7 +660,7 @@ added.
 
 Each step ends in something to play, in my copy first.
 
-- [ ] **R1 Riding:**
+- [x] **R1 Riding:**
   - the driving model, the camera and fixed-step physics;
   - the new snowmobile and sled;
   - the snowboard check.
