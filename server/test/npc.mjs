@@ -94,6 +94,7 @@ for (const it of items) {
 await walkTo(muffin.x, muffin.z, 1.6);
 const back = await talk('muffin');
 ok(back?.choices.some((c) => c[0] === 'turnin'), 'back at Muffin: can hand it in');
+ok(['lantern', 'cocoa', '?'].some((w) => (back?.line ?? '').toLowerCase().includes(w)), `and she notices first: "${back?.line}"`);
 const n1 = since();
 const done = await choose('muffin', 'turnin');
 const paid = await next('bal', n1);

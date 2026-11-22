@@ -9,7 +9,7 @@ import { DurableObject } from 'cloudflare:workers';
 import { readToken } from './auth.js';
 import { WAYPOINTS, EDGES, FLAKE_SPOTS, FURS, ACCS, EMOTES, ANIMS, WALK_RADIUS } from './townmap.js';
 import {
-  NPCS, NPC, TALK_RANGE, TAKE_RANGE, greeting, gossip, jobFor, offerLine, progressLine, doneLine, HURT_LINES,
+  NPCS, NPC, TALK_RANGE, TAKE_RANGE, greeting, gossip, jobFor, offerLine, progressLine, readyLine, doneLine, HURT_LINES,
   REBUILT_LINES, GIFT_LINES, line, memoryText, digestText, relationship,
 } from './npcs.js';
 import { NpcMemory } from './memory.js';
@@ -656,7 +656,10 @@ export class TownRoom extends DurableObject {
     if (q) {
       const deliver = q.job.kind === 'cocoa' && q.have && q.job.to === key;
       const fetchCocoa = q.job.kind === 'cocoa' && !q.have && key === q.job.from;
-      if (deliver || (q.giver === key && q.job.kind !== 'cocoa' && (await this.jobReady(p, q)))) choices.push(['turnin', q.job.kind === 'dash' ? 'I did it!' : 'Here you go!']);
+      if (deliver || (q.giver === key && q.job.kind !== 'cocoa' && (await this.jobReady(p, q)))) {
+        choices.push(['turnin', q.job.kind === 'dash' ? 'I did it!' : 'Here you go!']);
+        text = `${firstSentence(g.line)} ${readyLine(def, q.job)}`;
+      }
       else if (fetchCocoa) choices.push(['cocoa', `A cocoa for ${NPC[q.job.to].name}, please!`]);
       else if (q.giver === key) text += ` ${progressLine(def, q.job, q)}`;
     } else if (await this.jobAvailable(p, key)) {

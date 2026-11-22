@@ -140,6 +140,14 @@ export function progressLine(npc, job, q) {
   return `${q.got ?? 0} of 3 lanterns lit. Keep going!`;
 }
 
+// you walk up with the job done: they notice before you say a word
+export function readyLine(npc, job) {
+  if (job.kind === 'lost') return `Wait... is that my ${job.item}?!`;
+  if (job.kind === 'cocoa') return job.to === npc.key ? 'Ooh, is that hot cocoa for me?' : `Is that the cocoa for ${NPC[job.to]?.name ?? 'them'}?`;
+  if (job.kind === 'dash') return `Well? Did you hit ${job.target}? Tell me everything!`;
+  return 'All three lanterns lit? I can see them from here!';
+}
+
 export function doneLine(npc, job, who, rel) {
   const thanks = {
     lost: `My ${job.item}! You're a star, ${who}. Here, take these Flakes.`,
