@@ -13,7 +13,8 @@ We take GTA's *kind* of game (open world, missions, vehicles, wanted level, prop
 its name, characters, map or look. The town, story and yetis are our own. The trouble you cause is cartoon
 mischief (snowballs, pranks, cocoa heists), which keeps it on Lofi's brand.
 
-Written 2026-11-22 from the owner's voice brief. Nothing here is built yet. Each phase ends in a playable
+Written 2026-11-22 from the owner's voice brief. Phases 1 and 2 are built in the dev copy (not merged yet). The refine pass (section 10) comes next;
+Phase 3 waits for it. Each phase ends in a playable
 build that is merged into the owner's copy only when the owner says so.
 
 **On hold until the owner says go:** going online (Sui testnet, Walrus testnet, Cloudflare) and the co-op
@@ -234,7 +235,8 @@ What people play in real snowy places, and how each could work here.
 | **Snow Globe Hunt** | Not a game: collectible globes hidden around the map, each showing a tiny scene of the town |
 | **Avalanche Alarm** | **Co-op** (later, when the owner says): the whole town digs out buried snowmen and clears the roads together |
 
-The current Dash, Ice Sumo and Snowball Showdown stay. They just move to their hosts.
+Ice Sumo and Snowball Showdown stay and move to their hosts. The Dash becomes Avalanche Run on the mountain
+(10.7).
 
 ---
 
@@ -249,7 +251,381 @@ The current Dash, Ice Sumo and Snowball Showdown stay. They just move to their h
 
 ---
 
-## 10. Build order
+## 10. The refine pass (before Phase 3)
+
+Asked for on 2026-11-22 after playing Phases 1 and 2: fix and deepen what's built before adding story,
+Heat and the phone. Where this section and an earlier one disagree, this one wins.
+
+### 10.1 What I checked, and why it happens
+
+| What the owner saw | What's actually going on (checked in the dev game) |
+|---|---|
+| Riding, the yeti "spins round the vehicle" when you turn | The rider is fixed to the seat properly: the hips stayed on the same spot of the seat through every turn. The problem is the driving. A or D turns the vehicle on the spot even when stopped (86 degrees in 3 seconds at a standstill). At full speed it turns just as sharply: a full circle about every 3 seconds, in a ring about 10 m across. It turns about its middle, and the direction of travel snaps straight to where it points, with no slide. The camera swings round behind you slowly, so for those seconds you watch the vehicle turn like a turntable with the yeti pinned on it |
+| The sled "floats" and has nothing to hold | The sled's side rails are thin strips the hands barely reach, and the tow rope's ring at the front is tied to nothing. The hands hold points in the air |
+| The snowmobile looks boxy | It's built from about 20 boxes and cylinders |
+| Going into a house leaves you at the entrance | The room loads with you standing just inside the door, facing in, and nothing moves you further |
+| You can't sit on chairs or use the bed | The furniture is scenery and walls you bump into; there are no interactions yet |
+| A townsperson walks to the front of a gate, turns and walks back | Their walking network is the plaza ring plus four short paths that dead-end about 5 m in front of each gate. At the end they stop, turn and go back |
+| The game gates are still there | Moving games to hosts was planned for Phase 4. It moves into this pass |
+| Slow motion when the laptop is busy | Each frame's time step is capped, so below 20 fps time itself slows. I measured 1.3 fps in the test tab today |
+
+### 10.2 Vehicles: driving that feels right, and better-looking vehicles
+
+**Driving (snowmobile, sled, and later the snowboard):**
+- You can only turn while moving: turning is tied to speed, so stopped means no turning.
+- The faster you go, the wider you turn: about 4 m at low speed, about 15 m at top speed.
+- Steering eases in and back to centre, so a tap of A or D is a small turn, not instant full lock.
+- The snowmobile turns about its rear track and the sled about its tail, like real ones, not about the
+  middle.
+- Grip and slide:
+  - the direction you travel follows where you point, with a short lag;
+  - hard turns at speed drift a little and throw a spray of snow;
+  - the lake ice is slipperier.
+- A big crash at speed throws you off in a cartoon tumble, and the vehicle stops where it hit.
+- Physics runs at a fixed 60 steps a second, so a slow frame no longer slows the game down.
+- Camera:
+  - it stays close behind and swings round with you faster the faster you go;
+  - it looks a little into the turn;
+  - when you stop it stops swinging, so you can look round with the mouse.
+- The rider leans with how hard the turn pulls, not with the key you press.
+- Townsfolk drivers point where they're going, so traffic never slides sideways.
+
+**New-look vehicles** (built in code, merged into a few pieces as now):
+- **Snowmobile:**
+  - curved bodywork from proper side-on shapes, not boxes: hood, cowling, tinted windscreen, side
+    panels with stripes;
+  - a padded seat with a grab bar behind it, a rear bumper and tail light;
+  - a real track unit with wheels inside it, and two front skis with curled tips on suspension arms;
+  - handlebars with hand guards and a thumb throttle, mirrors, a headlight with a chrome rim, an
+    exhaust;
+  - a few paint jobs.
+- **Sled:**
+  - a proper toboggan with a high curled front and two curved wooden handrails along the sides, which
+    the hands grip;
+  - a tow rope tied to the front curl that hangs back to the rider;
+  - it sits in the snow: the runners sink in a little and throw snow at speed.
+- **Second sled style:** a steerable sled with a front steering bar, for the shop.
+- **Snowboard check:**
+  - in Snow Race, make sure the rider stands on the middle of the board and turns with it;
+  - spins in the air happen only as tricks;
+  - boards in the open world use the same carving model.
+
+### 10.3 Igloos: walk straight in, and use everything
+
+- **Going in:**
+  - at the door the yeti walks into the tunnel and the screen fades;
+  - inside, it's already a few steps in and walks on into the middle of the room;
+  - the camera settles on the room, not the doorway;
+  - going out plays the same in reverse.
+- **Furniture you use** (walk up and press E):
+  - **Sit:** chairs, stools, the sofa, benches. Sit down, lean back, sip cocoa; any key stands you up.
+  - **Sleep:** lie in bed with a Zzz.
+    - The town clock is shared, so sleeping can't skip the night.
+    - You wake up "Rested", a bonus on job pay for a while.
+    - Your bed becomes where you start next time.
+  - **Stove or fireplace:** warm up and make cocoa, which refills Warmth (10.8).
+  - **Wardrobe:** change your outfit. It moves off the main screen and into your home.
+  - Also a **mirror**, a **radio** (Flurry FM, Phase 3), the **mailbox**, a **storage chest** for loot,
+    a **trophy shelf** with your trophies and a **board rack** with your boards.
+- **No igloo yet?**
+  - you get a free room at the **Snowdrift Inn**, with a bed and a wardrobe;
+  - the outfit shop has a changing room.
+- **Others see you go in:** you vanish from the street and the window lights up, instead of you
+  standing at the door.
+
+### 10.4 Flurry Village: one round, fenced, well-organised village
+
+**The shape:**
+- A round village about 230 m across in the middle of the map.
+- A white picket fence and a low snow wall run all the way round.
+- Four gates (north, east, south, west) with arches, lamps and signposts. The roads run out through them:
+  - north to Mount Frosty;
+  - east to the Ridge;
+  - south to the Frozen Lake;
+  - west to the Pine Woods.
+- The minimap shows the fence and the gates.
+
+**Inside, in rings:**
+- **Centre, the Plaza:** the festive tree, the statue, Sir Flake, Coco's cocoa stand, benches, and a
+  notice board for jobs and bounties.
+- **Ring 1, shops and services**, each with a keeper:
+  - food: the Bakery, the Cocoa Cafe and the Fishmonger;
+  - shops: the Outfit shop, the **Powder Garage** (boards, skis, sleds, snowmobiles) and **Igloo
+    Estates** (homes);
+  - the **Games Hall**;
+  - services: the Snow Patrol post, the Warm-up Clinic, the Post office, the Town Hall and the
+    Snowdrift Inn.
+- **Ring 2, townsfolk homes** along a ring road. Each is a real townsperson's home, with their name on
+  the mailbox.
+- **Ring 3, plots for players:** small, medium and large igloo plots with yards.
+- Lamps, benches, little parks, signposts at every junction, and paths that join it all up.
+
+**The game gates go.** Their games move to hosts (10.5).
+
+**Outside the fence, the Outskirts:**
+- fewer igloos: trapper huts, tents and campfires with logs to sit on;
+- fishing huts on the lake;
+- a ski lodge at the foot of Mount Frosty;
+- folk who live out there: a trapper, a hermit and a ranger.
+
+**Further out, the Wilds:**
+- bandit camps, wolf dens, fields where rogue snowmen roam, and a rogue yeti's cave up the mountain
+  (10.8);
+- the further from the fence, and the later at night, the more dangerous it gets.
+
+### 10.5 Smarter townsfolk, more of them, and organisations
+
+- **Everyone has a home and a job:**
+  - each has a home igloo, a workplace (a shop, a venue or a post) and an area round it;
+  - they stay round their work and do work things: sweep, stock shelves, shovel, serve customers;
+  - they don't wander the map.
+- **Daily routine:** walk to work in the morning, work, lunch at the cafe or the plaza, an evening chat
+  and cocoa, home at night.
+- **They walk the village paths:**
+  - over a walking network laid on the real paths: no straight lines across everything, no dead ends;
+  - through doors: walk up, step in, disappear inside, and the window lights up;
+  - lights go out at bedtime, and they come out in the morning.
+- **Weather and danger:**
+  - in heavy snow or a blizzard, most hurry to the nearer of work or home, holding their hats, and come
+    back out when it calms;
+  - when the avalanche siren sounds, everyone near the mountain heads for the village;
+  - at night about 7 in 10 go home. The rest are night owls: the lamplighter, the night patrol, the
+    innkeeper, folk at the campfires.
+- **They notice you:**
+  - they look at you as you pass;
+  - they wave, or greet you by name if they know you;
+  - they jump out of the way of vehicles;
+  - they shake off snowballs and get cross.
+  - *Talk or Walk away* comes in Phase 3.
+- **More townsfolk:** from 10 to about 24.
+  - Game hosts: Pebble and Old Bucket at the Games Hall, a host at the ski lodge, a referee at the arena.
+  - Shopkeepers: the outfit shop, the garage, Igloo Estates, the fishmonger, the inn and the post office.
+  - Three of the Snow Patrol.
+  - The trapper, the hermit and the ranger.
+  - A few plain neighbours.
+- **Organisations:** each has a base, members and jobs for you, and a standing with you that unlocks
+  discounts, outfits and missions:
+  - the **Town Council** (the mayor; the story);
+  - the **Snow Patrol** (the law; bounties);
+  - the **Board Riders Club** (boards; the mountain runs);
+  - the **Ice Fishers' Guild**;
+  - **Cocoa Co.** (the cafes and the bakery);
+  - the **Explorers' Society** (the Wilds, maps, snow globes);
+  - outside the fence, the **Grumble Gang**, the bandits.
+- **Game hosts, not gates:**
+  - walk up to a host and a board shows the game: how it plays, your best, today's leaderboard, and
+    **Play** (Watch and Bet come in Phase 4);
+  - one or two hosts can run several games: the Games Hall has Sumo, Snowball and the Lucky Igloo, and
+    the ski lodge has the mountain runs.
+
+### 10.6 Money: Flakes only from work, and what things cost
+
+Flakes come only from:
+- jobs;
+- story missions;
+- finishing games (paid at the end, never picked up);
+- bounties and loot in the Wilds.
+
+No Flakes lie anywhere, inside games included.
+
+**Earning** (the aim is about 150 to 200 Flakes for an hour of good play):
+
+| Source | Pays | Notes |
+|---|---|---|
+| Odd jobs | 10 to 30 | 2 to 6 minutes each; Aurora Hour doubles them, as now |
+| Story missions | 60 to 150 | once each; chapter 1 pays about 350 in all |
+| Games | 10 to 40 a finish | by time or placing; the first finish of the day pays double |
+| The Wilds | 5 to 25 a knockout, 40 to 80 a camp chest | plus items |
+| Daily cap | 600 | jobs, games and loot count; missions and first-time rewards don't. Guests earn nothing, as now |
+
+**Spending:**
+
+| Item | Flakes | Why that price |
+|---|---|---|
+| Small igloo (1 room, 6 furniture spots) | 400 | about 2 hours of play, or the end of story chapter 1 |
+| Medium igloo (2 rooms, garage for 1, 14 spots) | 1,200 | about a week of casual play |
+| Large igloo (2 rooms and a loft, garage for 2, yard, 24 spots) | 3,000 | a long-term goal |
+| Furniture | 20 to 150 | |
+| Snowboards | 150 / 450 / 900 | starter, all-mountain, pro (faster, more grip) |
+| Skis | 300 | |
+| Sled | 120 | |
+| Snowmobile | 1,500 | a big goal: yours, kept in your garage |
+| Custom paint or board graphic | 40 to 60 | |
+| Outfits | 30 to 120 | as now |
+| Lucky Igloo spin | 10 | as now |
+| Clinic after a knockout | 15 | GTA's hospital bill, made cartoon |
+
+**Buying a home:**
+- At Igloo Estates:
+  - see the free plots on a map of the village;
+  - walk round a show home of each size;
+  - pick one and pay.
+- You get the keys:
+  - your door opens only for you and the friends you invite;
+  - the wardrobe is inside.
+- Plots are limited in each town: 12 small, 8 medium, 4 large.
+- The Sui deed and the full igloo editor stay in Phase 5.
+
+**Powder Garage:**
+- Buy boards, skis, sleds and snowmobiles, and customise them: colours, graphic, stripes.
+- What you own lives in your garage, or on your back for boards and skis.
+- The town's parked snowmobiles can still be borrowed for free, the GTA way. Taking one inside the fence
+  raises Heat once Phase 3 adds it.
+
+### 10.7 Mountain runs replace the endless runner
+
+**The endless runner (Avalanche Dash) becomes a run with an end:**
+- Take the ski lift (or ride up) to the Summit Hut at the top of Mount Frosty.
+- Ride down a marked course of about 800 m to 1 km, about a minute and a half, on your own board or skis
+  or a lent starter board.
+- Finish under the **Finish Tower** at the ski lodge: a tall timber tower with flags and a big clock.
+- Obstacles to avoid:
+  - trees, rocks, logs and crevasses;
+  - wandering snowmen;
+  - ice arches to duck under;
+  - in Avalanche mode, the avalanche chasing you down.
+- Checkpoints with split times, and a ghost of your best run.
+
+**No pickups.** At the end a card says, for example: **"Congratulations! 1:24.6, a new best (was
+1:27.1). Silver. +22 Flakes."** Times also go up on the tower's board.
+
+**Two courses on Frosty:**
+- **Avalanche Run:** down the north face, with the avalanche behind you.
+- **Downhill:** Snow Race's time trial moved onto the mountain, with gates and jumps.
+
+The canyon scene is retired. Snow Race's ghosts and the server's time check carry over.
+
+**Fallback:** if the open-world mountain is too heavy for the laptop, the runs load as their own scene of
+the same mountain. I'll decide after a frame-rate test.
+
+### 10.8 The Wilds: bandits, wolves, rogue snowmen and rogue yetis
+
+Outside the fence it gets wild, GTA-style, but in cartoon.
+
+**Who's out there:**
+- **Grumble Gang bandits:** yetis in masks, at tent camps round campfires. They throw snowballs and steal
+  from you if they knock you down.
+- **Wolf packs** in the woods, mostly at night. They never cross the fence.
+- **Rogue snowmen** that throw snowballs and gang up.
+- A **rogue yeti** brute in a cave up the mountain, the toughest of all.
+
+**Fighting:**
+- snowballs (as now, plus packed ice balls);
+- up close: shoves, belly bumps and a snow-shovel swing;
+- the same system the Brawl Ring uses later.
+
+**Warmth is your health:**
+- hits chill you, and the fire, the stove and cocoa warm you back up;
+- at zero you're knocked out;
+- you wake at the Warm-up Clinic, pay 15 Flakes and lose some of what you were carrying.
+
+**Beating them:**
+- no blood and no death: a beaten enemy gets dizzy stars, then puffs into snow (wolves run off yelping);
+- they leave a loot bag. Walk up and press E to search it, the GTA way.
+
+**Loot:**
+- Flakes;
+- wolf tufts and fur scraps, for dyes and crafting later;
+- coal, carrots and hats from snowmen;
+- map scraps that lead to a chest;
+- now and then a rare accessory.
+
+**Camps:**
+- clear a bandit camp to open its chest;
+- camps come back after a while;
+- Snow Patrol bounties on the notice board send you to them.
+
+**Safe inside:** no enemies come inside the fence. Fighting townsfolk in there raises Heat in Phase 3.
+
+### 10.9 Animation and physics check
+
+A pass over everything that moves.
+
+**Feet:**
+- walking and running speed match the steps, so feet don't slide;
+- turning on the spot steps the feet round;
+- starting and stopping take a step, and landings squash.
+
+**Slopes and ground:**
+- you slow climbing steep slopes and slide down very steep ones;
+- deep snow slows you;
+- the lake ice is slippery.
+
+**Townsfolk:**
+- they walk at their animation's speed and turn smoothly;
+- no moonwalking at low frame rates;
+- more idles: shivering in a blizzard, warming their hands at fires, chatting in pairs.
+
+**New moves:**
+- sit on chairs and benches, lie in bed, open doors;
+- carry a board on your back;
+- search loot, shovel;
+- get knocked down, get dizzy, get back up.
+
+**Riding:** getting on and off, holding on and leaning stay as now. The crash tumble and the drift are
+added.
+
+### 10.10 Order to build it
+
+Each step ends in something to play, in my copy first.
+
+- [ ] **R1 Riding:**
+  - the driving model, the camera and fixed-step physics;
+  - the new snowmobile and sled;
+  - the snowboard check.
+- [ ] **R2 Igloos:**
+  - walk straight in;
+  - sit, sleep and the stove;
+  - the wardrobe at home and the inn room;
+  - hide players who are inside.
+- [ ] **R3 Flurry Village:**
+  - the round fenced village with its rings, gates, shops and plots;
+  - the game gates removed;
+  - the Outskirts.
+- [ ] **R4 Townsfolk:**
+  - homes, jobs and routines;
+  - shelter from weather and at night;
+  - the walking networks;
+  - about 14 new townsfolk and the organisations;
+  - hosts with game boards.
+- [ ] **R5 Money and shops:**
+  - Flakes only from work;
+  - Igloo Estates (small, medium, large);
+  - the Powder Garage;
+  - the prices above.
+- [ ] **R6 Mountain runs:**
+  - the ski lift and the Summit Hut;
+  - Avalanche Run and Downhill;
+  - the Finish Tower and the results card.
+- [ ] **R7 The Wilds:**
+  - Warmth;
+  - camps, bandits, wolves, rogue snowmen and the rogue yeti;
+  - knockouts and loot.
+- [ ] **R8 The check:** animation and physics, and frame rate on the laptop.
+
+### 10.11 More ideas (my suggestions)
+
+- **Bandit raids:**
+  - now and then, at night, the Grumble Gang raids a gate;
+  - everyone online can help drive them off;
+  - it's a small taste of the co-op still to come.
+- **Your garage:**
+  - your snowmobile parks at your igloo, and later the phone can call it to you;
+  - crash dents get fixed at the Powder Garage, a small Flakes sink.
+- **Weather on the road:** blizzards cut how far you see, fresh powder slows vehicles, and ice makes them
+  slide.
+- **Village days:** a market day with stalls in the plaza, a snowman-building contest, a lantern festival
+  at night.
+- **A husky pup** to adopt at the trapper's hut: it follows you, and later pulls a dog sled (Phase 6).
+- **Photo mode:** pause, move the camera, take a picture.
+- **Finding your way:**
+  - a village map board at each gate;
+  - shop icons on the minimap;
+  - a compass strip at the top of the screen out in the Wilds.
+
+---
+
+## 11. Build order
 
 Each phase ends with a build the owner can play. Phases are merged into the owner's copy when the owner
 says so. This is more than the five weeks left before the hackathon closes if everything is done well, so
@@ -257,23 +633,26 @@ it's ordered so that wherever we stop, the game is complete. Anything not done b
 afterwards.
 
 ### Phase 1: the new look
-- [ ] New yeti in code: body, long arms, face and expressions, fur, ink outlines
-- [ ] Animation system in code (idle, walk, run, jump, talk, wave, throw, phone)
-- [ ] New snowman in code that slides around town and leaves trails
-- [ ] Footprints, slide trails and snow puffs
-- [ ] Real six-armed snowflakes; remove the diamond pickups from town
-- [ ] Outfit sockets plus the first 10 accessories
-- [ ] Measure frame rate on the owner's laptop
+- [x] New yeti in code: body, long arms, face and expressions, fur, ink outlines
+- [x] Animation system in code (idle, walk, run, jump, talk, wave, throw, phone)
+- [x] New snowman in code that slides around town and leaves trails
+- [x] Footprints, slide trails and snow puffs
+- [x] Real six-armed snowflakes; remove the diamond pickups from town
+- [x] Outfit sockets plus the first 10 accessories
+- [x] Measure frame rate on the owner's laptop
 
 ### Phase 2: the open world
-- [ ] Ground with real slopes, shared by client and server
-- [ ] Districts, roads and trails; igloo houses replace the current buildings
-- [ ] LOD and loading the world in squares, with batched drawing
-- [ ] Weather system (snowfall levels, blizzard, whiteout, aurora)
-- [ ] Enterable igloos: NPC homes and the Lucky Igloo, with door transitions
-- [ ] Vehicles v1: a snowmobile and a sled you can get on and off anywhere
-- [ ] Living streets: townsfolk walking about, sleds and snowmobiles on the roads
-- [ ] Low graphics setting
+- [x] Ground with real slopes, shared by client and server
+- [x] Districts, roads and trails; igloo houses replace the current buildings
+- [x] LOD and loading the world in squares, with batched drawing
+- [x] Weather system (snowfall levels, blizzard, whiteout, aurora)
+- [x] Enterable igloos: NPC homes and the Lucky Igloo, with door transitions
+- [x] Vehicles v1: a snowmobile and a sled you can get on and off anywhere
+- [x] Living streets: townsfolk walking about, sleds and snowmobiles on the roads
+- [x] Low graphics setting
+
+### Phase 2R: refine what's built (next; Phase 3 waits)
+- [ ] Steps R1 to R8 in section 10.10
 
 ### Phase 3: story, Heat and the phone
 - [ ] Story chapter 1 (about 5 missions), with in-game cutscenes and mission givers on the map
@@ -283,22 +662,22 @@ afterwards.
 - [ ] Radio: Flurry FM with original lofi tracks and a host who talks about the town
 
 ### Phase 4: hosts, watching, betting
-- [ ] A host for every game at their venue; remove the gates and portals
+- Hosts for every game and removing the gates: moved to Phase 2R (R3, R4)
 - [ ] Play / Watch / Bet menu; spectator camera; shared betting pots
 
 ### Phase 5: money, homes and businesses
-- [ ] Jobs pay Flakes, with daily limits; shops on Market Row
-- [ ] Buy an igloo plot (Sui deed); igloo editor with presets, furniture, colours and lights; visit friends
+- [ ] More jobs and shops (Flakes from work, Igloo Estates and the Powder Garage moved to Phase 2R)
+- [ ] Your igloo as a Sui deed; igloo editor with presets, furniture, colours and lights; visit friends
 - [ ] Buy businesses that earn Flakes while you're away
 - [ ] Outfit shop with real accessories; barber for fur style and dye
 
 ### Phase 6: snowboards and more vehicles
-- [ ] Board shop and board designer; board on your back; ride on any slope; ski lift
-- [ ] Downhill on the mountain, Slopestyle, Avalanche Run (with smart avalanches)
+- [ ] Full board designer (shape, graphic, bindings); ride on any slope (buying boards and the ski lift moved to Phase 2R)
+- [ ] Slopestyle and smart avalanches (Downhill and Avalanche Run moved to Phase 2R)
 - [ ] Dog sled, snowplow and ice boat
 
 ### Phase 7: fights
-- [ ] Brawl Ring: 1v1, 2v2, free-for-all
+- [ ] Brawl Ring: 1v1, 2v2, free-for-all (built on the knockouts from R7)
 - [ ] Snowball Showdown tune-up and the Snow Fort mode
 - [ ] Whiteout Royale on its own map, single player against 49 bots
 
@@ -321,13 +700,20 @@ afterwards.
 
 ---
 
-## 11. Choices I've made (the owner can change any of them)
+## 12. Choices I've made (the owner can change any of them)
 
-1. **Collecting inside games:** the diamonds go from town. Inside Dash and Downhill, picking things up is
-   part of the score, so those become real snowflake shapes rather than disappearing.
-2. **Igloo plots:** there's a limited number on Igloo Hills, so a plot means something; owning one is a
+1. **No collecting anywhere, games included** (changed 2026-11-22): no Flakes lie in town or in any game.
+   A game pays when you finish, on the results card.
+2. **Igloo plots:** there's a limited number in the village's outer ring (12 small, 8 medium, 4 large), so a plot means something; owning one is a
    Sui object.
 3. **Brawl style:** cartoon slapstick (shoves, belly bumps, snow pies), not punches, to fit Lofi's tone.
 4. **Sign-in:** passkey first, zkLogin second.
 5. **Trouble is cartoon mischief, not guns or crime:** snowballs, pranks, borrowed snowmobiles and cocoa
    heists. It keeps the game on Lofi's brand.
+6. **Beaten enemies puff into snow:** dizzy stars, a puff of snow and a loot bag. No blood and no death,
+   so the Wilds stay on brand.
+7. **Sleeping doesn't skip time:** the town clock is shared by everyone. A night in bed gives you
+   "Rested" instead.
+8. **Town snowmobiles stay free to borrow:** the GTA way. The ones you buy are yours: customised and kept
+   in your garage.
+9. **Rogue "cages"** in the voice note is read as **rogue yetis**.
