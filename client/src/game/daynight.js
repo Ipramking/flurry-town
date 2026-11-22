@@ -1,10 +1,11 @@
-// Day/night from UTC: every client computes the same sky with no network sync (contract in plan/README.md).
-// One cycle = 24 real minutes. phase 0 = midnight, 0.25 = sunrise, 0.5 = noon, 0.75 = sunset.
+// Day/night on the world's clock (shared/events.js: real time, one day a real day): every client computes the same
+// sky with no network sync. phase 0 = midnight, 0.25 = sunrise, 0.5 = noon, 0.75 = sunset.
 import * as THREE from 'three';
 import { uniforms } from '../toon.js';
+import { CYCLE_S, phaseAt } from '../../../shared/events.js';
 
-export const CYCLE_SECONDS = 1440;
-export const phaseNow = () => ((Date.now() / 1000) % CYCLE_SECONDS) / CYCLE_SECONDS;
+export const CYCLE_SECONDS = CYCLE_S;
+export const phaseNow = () => phaseAt(Date.now());
 
 const smooth = (a, b, x) => {
   const t = Math.min(Math.max((x - a) / (b - a), 0), 1);

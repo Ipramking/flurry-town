@@ -1,5 +1,5 @@
 // The townsfolk of Flurry Village (R4): where each one lives and works, who stays out at night, who hosts the games,
-// and the organisations they belong to. Their days run on the shared 24-minute clock (shared/events.js), so the
+// and the organisations they belong to. Their days run on the world's clock (shared/events.js: real time), so the
 // server decides where they are and every client sees the same. Their words and jobs are server/src/npcs.js.
 import { SERVICES, HOMES, CABINS, CAMPS, PLAZA_R } from './village.js';
 

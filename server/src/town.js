@@ -72,8 +72,8 @@ const cleanText = (s) => String(s ?? '').replace(/[\u0000-\u001f\u007f<>]/g, '')
 const today = () => new Date().toISOString().slice(0, 10);
 const yesterday = () => new Date(Date.now() - 86400000).toISOString().slice(0, 10);
 const firstSentence = (s) => (s.match(/^.*?[.!?](\s|$)/)?.[0] ?? s).trim().slice(0, 80);
-// the shared sky (same formula as the client): sun elevation from the 24-minute UTC cycle
-const sunUp = () => Math.sin((((Date.now() / 1000) % 1440) / 1440 - 0.25) * Math.PI * 2);
+// the shared sky (same formula as the client): sun elevation on the world's clock (real time)
+const sunUp = () => Math.sin((phaseAt(Date.now()) - 0.25) * Math.PI * 2);
 const GHOST_MS = 45000; // no message for this long: they're gone (the client sends a heartbeat every 10 s)
 const YETI_MOOD = { happy: 'cheer', wave: 'wave', grumpy: 'talk', talk: 'talk', sad: 'idle' };
 
