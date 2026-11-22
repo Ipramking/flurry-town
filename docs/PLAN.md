@@ -1,8 +1,17 @@
 # Flurry Town 2.0: the plan
 
-A big snowy town in the browser. You live there, work for your Flakes, buy and design your own igloo, ride
-snowboards down the mountain, and walk up to the townsfolk to play, watch or bet on their games. Think a
-cosy, snow-themed open world ("GTA in the snow", family friendly), not a menu of mini-games.
+**An open-world game in the style of GTA, set in a snowy yeti town, in the browser.**
+- You roam a big, living town and take story missions and side jobs.
+- You hop on any snowmobile or board, stir up trouble and outrun the Snow Patrol.
+- You earn Flakes, then buy and design your own igloo and businesses.
+- You walk up to the townsfolk to play, watch or bet on their games.
+
+The mini-games are activities inside that world, the way GTA has races and side jobs; they are not the
+whole game.
+
+We take GTA's *kind* of game (open world, missions, vehicles, wanted level, property, radio, phone), never
+its name, characters, map or look. The town, story and yetis are our own. The trouble you cause is cartoon
+mischief (snowballs, pranks, cocoa heists), which keeps it on Lofi's brand.
 
 Written 2026-11-22 from the owner's voice brief. Nothing here is built yet. Each phase ends in a playable
 build that is merged into the owner's copy only when the owner says so.
@@ -35,7 +44,26 @@ the new town.
 
 ---
 
-## 2. The map
+## 2. The GTA-style core
+
+| Pillar | In Flurry Town |
+|---|---|
+| **Open world** | One big seamless town and mountain, free to roam from the first second, with no loading screens outdoors |
+| **Story missions** | A main story told in chapters, with cutscenes played in the game itself. You arrive as a new yeti in town and work your way up from odd jobs to running the place. Mission givers show on the map. Example missions: *The Great Cocoa Heist* (win back Coco's secret recipe from the Blizzard Crew), *Whiteout Getaway*, *The Mayor's Golden Globe* |
+| **Side jobs** | Courier Rush, snowplow driver, ice-block cutter, sled taxi, fishing, lost and found |
+| **Vehicles** | Get on any snowmobile, sled, dog sled, snowplow or ice boat; snowboards and the ski lift too. Hop on someone's parked snowmobile and they chase you |
+| **Heat** (wanted level) | Mischief raises your Heat, shown as 1 to 5 snowflake stars. It comes from hitting townsfolk with snowballs, borrowing vehicles, knocking over snowmen or crashing through stalls. The **Snow Patrol** comes after you on foot, then on snowmobiles. Lose them by breaking line of sight, hiding in an igloo, or changing your look at the barber. Getting caught means a Flakes fine and a walk home from the station |
+| **Living streets** | Besides the named NPCs, townsfolk walk about and snowmobiles and sleds use the roads. They react to you: they duck from snowballs, honk, chase you and gossip about what you did |
+| **Radio** | Stations in every vehicle and in your igloo. Flurry FM plays original lofi beats made for the game, and a host talks about the town: the last Sumo winner, the weather, your Heat |
+| **Phone** | Contacts you can call for missions, texts from NPCs, a GPS route drawn on the road to your waypoint, a camera, Live games and your bank |
+| **Property and businesses** | Buy igloos, and buy businesses (cocoa stand, fishing hut, board rental) that earn Flakes while you're away |
+| **Look and style** | Outfits, fur style and dye at the barber, board designs |
+| **Physics fun** | Slip on ice, tumble when you crash a board or a snowmobile, knock things flying |
+| **Online free roam** | Everyone shares the town, as now: ride together, race, brawl, bet and visit each other's igloos. Story missions are solo first; playing them with friends comes later |
+
+---
+
+## 3. The map
 
 One big town split into districts, with trails between them. Fog and falling snow hide the far edge.
 
@@ -66,7 +94,7 @@ The owner's laptop (UHD 620, about 30 fps today) is the yardstick: every phase i
 
 ---
 
-## 3. Characters (no Blender)
+## 4. Characters (no Blender)
 
 **The new yeti.**
 - Built entirely in code from shapes, with its own skeleton.
@@ -92,7 +120,7 @@ so a beanie sits on the head and moves with it.
 
 ---
 
-## 4. Snow that reacts
+## 5. Snow that reacts
 
 - **Footprints:**
   - yetis leave paw prints, snowmen leave a slide trail and boards leave carve lines;
@@ -113,7 +141,7 @@ so a beanie sits on the head and moves with it.
 
 ---
 
-## 5. NPCs
+## 6. NPCs
 
 - **Notice, pause, offer:** walk up and they turn to you, stop, and show *Talk* or *Walk away*. Talk and
   they wait as long as the chat lasts. Walk away and they carry on with their day.
@@ -143,7 +171,7 @@ token comes later, betting stays on Flakes; betting a real token would make it g
 
 ---
 
-## 6. Money, homes, outfits, boards
+## 7. Money, homes, outfits, boards
 
 - **Earning Flakes:**
   - NPC jobs (lost items, deliveries, lighting lanterns, shovelling paths, cutting ice blocks);
@@ -168,7 +196,7 @@ token comes later, betting stays on Flakes; betting a real token would make it g
 
 ---
 
-## 7. Games
+## 8. Games
 
 What people play in real snowy places, and how each could work here.
 
@@ -210,7 +238,7 @@ The current Dash, Ice Sumo and Snowball Showdown stay. They just move to their h
 
 ---
 
-## 8. Sign-in
+## 9. Sign-in
 
 - **Passkey (first):** sign in with the fingerprint, face or Windows Hello you already use. It makes a Sui
   account with no wallet app and no seed phrase. Sui supports passkey accounts natively, and the Sui
@@ -221,7 +249,7 @@ The current Dash, Ice Sumo and Snowball Showdown stay. They just move to their h
 
 ---
 
-## 9. Build order
+## 10. Build order
 
 Each phase ends with a build the owner can play. Phases are merged into the owner's copy when the owner
 says so. This is more than the five weeks left before the hackathon closes if everything is done well, so
@@ -237,52 +265,63 @@ afterwards.
 - [ ] Outfit sockets plus the first 10 accessories
 - [ ] Measure frame rate on the owner's laptop
 
-### Phase 2: the new town
+### Phase 2: the open world
 - [ ] Ground with real slopes, shared by client and server
-- [ ] Districts and trails; igloo houses replace the current buildings
+- [ ] Districts, roads and trails; igloo houses replace the current buildings
 - [ ] LOD and loading the world in squares, with batched drawing
 - [ ] Weather system (snowfall levels, blizzard, whiteout, aurora)
 - [ ] Enterable igloos: NPC homes and the Lucky Igloo, with door transitions
+- [ ] Vehicles v1: a snowmobile and a sled you can get on and off anywhere
+- [ ] Living streets: townsfolk walking about, sleds and snowmobiles on the roads
 - [ ] Low graphics setting
 
-### Phase 3: hosts, watching, betting
+### Phase 3: story, Heat and the phone
+- [ ] Story chapter 1 (about 5 missions), with in-game cutscenes and mission givers on the map
+- [ ] Heat (wanted level) and the Snow Patrol: chases on foot and by snowmobile, losing them, fines
+- [ ] NPCs notice you, pause, and offer Talk or Walk away; daily routines; they react to mischief; about six more NPCs
+- [ ] Phone v1: contacts, texts, GPS route on the road, Live games, jobs, Flakes balance
+- [ ] Radio: Flurry FM with original lofi tracks and a host who talks about the town
+
+### Phase 4: hosts, watching, betting
 - [ ] A host for every game at their venue; remove the gates and portals
 - [ ] Play / Watch / Bet menu; spectator camera; shared betting pots
-- [ ] NPCs notice you, pause, and offer Talk or Walk away; daily routines; about six more NPCs
-- [ ] Phone v1: map, Live games, jobs, messages, Flakes balance
 
-### Phase 4: money and homes
+### Phase 5: money, homes and businesses
 - [ ] Jobs pay Flakes, with daily limits; shops on Market Row
 - [ ] Buy an igloo plot (Sui deed); igloo editor with presets, furniture, colours and lights; visit friends
-- [ ] Outfit shop with real accessories
+- [ ] Buy businesses that earn Flakes while you're away
+- [ ] Outfit shop with real accessories; barber for fur style and dye
 
-### Phase 5: snowboards
+### Phase 6: snowboards and more vehicles
 - [ ] Board shop and board designer; board on your back; ride on any slope; ski lift
 - [ ] Downhill on the mountain, Slopestyle, Avalanche Run (with smart avalanches)
+- [ ] Dog sled, snowplow and ice boat
 
-### Phase 6: fights
+### Phase 7: fights
 - [ ] Brawl Ring: 1v1, 2v2, free-for-all
 - [ ] Snowball Showdown tune-up and the Snow Fort mode
 - [ ] Whiteout Royale on its own map, single player against 49 bots
 
-### Phase 7: calm things
+### Phase 8: calm things and more story
 - [ ] Ice fishing (fish types, rare catches, sell to the fishmonger)
 - [ ] Snow globes hidden around the map
 - [ ] Stone Slide, Snow Snake, Fox and Geese
+- [ ] Story chapters 2 and 3
 
-### Phase 8: sign-in and polish
+### Phase 9: sign-in and polish
 - [ ] Passkey sign-in, then zkLogin
 - [ ] A polish pass: first minute for a new player, sounds, menus, frame rate
 
 ### Later (when the owner says)
 - [ ] Co-op Avalanche Alarm
+- [ ] Story missions with friends (co-op heists)
 - [ ] Whiteout Royale with real players, Shinny 3v3, Boardercross with more players
 - [ ] Going online: Sui testnet, Walrus testnet, Cloudflare
 - [ ] Demo video and the public repo
 
 ---
 
-## 10. Choices I've made (the owner can change any of them)
+## 11. Choices I've made (the owner can change any of them)
 
 1. **Collecting inside games:** the diamonds go from town. Inside Dash and Downhill, picking things up is
    part of the score, so those become real snowflake shapes rather than disappearing.
@@ -290,3 +329,5 @@ afterwards.
    Sui object.
 3. **Brawl style:** cartoon slapstick (shoves, belly bumps, snow pies), not punches, to fit Lofi's tone.
 4. **Sign-in:** passkey first, zkLogin second.
+5. **Trouble is cartoon mischief, not guns or crime:** snowballs, pranks, borrowed snowmobiles and cocoa
+   heists. It keeps the game on Lofi's brand.
