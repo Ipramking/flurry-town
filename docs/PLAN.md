@@ -472,14 +472,100 @@ No Flakes lie anywhere, inside games included.
 - The town's parked snowmobiles can still be borrowed for free, the GTA way. Taking one inside the fence
   raises Heat once Phase 3 adds it.
 
-### 10.7 Frosty Descent: a mountain run with an end (the endless runner stays)
+### 10.7 Avalanche Dash gets a real chase, and Frosty Descent is new
 
-**Avalanche Dash stays as it is:**
-- the endless runner in the ice canyon, hosted at the Games Hall by Old Bucket;
-- the only change is the money rule: the Flakes in the canyon go, and the run pays at the end by
-  distance, on the same results card as below.
+#### Avalanche Dash: outrun the avalanche and dodge everything in the way
 
-**Frosty Descent is a new game: a mountain run with an end.**
+The endless runner stays, hosted at the Games Hall by Old Bucket. Today the avalanche is mostly a meter
+and a puff of snow: it only shows up after you hit something. In the new version it's always there,
+right behind you, and the whole game is escaping two things at once: the obstacles in front and the
+avalanche behind.
+
+**The avalanche is a real thing chasing you:**
+- A rolling wall of snow at a real distance behind you (the *gap*, in metres). It starts 60 m back.
+- It has its own speed:
+  - when you're faster, the gap grows;
+  - when it's faster, the gap shrinks;
+  - when the gap reaches zero, you're caught.
+- The canyon runs downhill, so you see the snow pouring down the slope after you. It's full of tumbling
+  ice blocks, broken trees and the odd surprised snowman.
+- During the countdown the camera shows the slope above crack and start to slide before you set off.
+
+**You can always see it coming:**
+- **Chase bar** at the top of the screen:
+  - your yeti on one side, the wave on the other, and the gap between them in metres;
+  - it turns from blue to orange to red as the wave closes in.
+- **The camera opens up:** inside about 25 m it rises and pulls back so the wave shows behind you at the
+  bottom of the screen. Inside 10 m the wave fills the bottom of the screen.
+- **Look back:** hold Q for a quick glance back at the wave. Your yeti keeps running, so it's a risk.
+- **You feel it:**
+  - a rumble that grows louder;
+  - screen shake;
+  - frost creeping in at the edges of the screen;
+  - powder blowing past you;
+  - a heartbeat when it's very close.
+- **Breaking away:** the gap number climbs and the rumble fades. Past 50 m a "Breaking away!" banner
+  shows.
+
+**Rush: hold Shift to go faster:**
+- Your yeti dives onto its belly and toboggans head-first, arms out in front, about 40% faster.
+- You visibly pull away: the gap climbs, the wave drops back down the screen, the frost clears.
+- There's a catch, so you can't just hold it forever:
+  - **The Rush meter:** a full meter lasts about 4 seconds and refills in about 8 seconds while you run.
+    Without a limit you could hold Shift all the way and the avalanche could never catch you.
+  - **On your belly you can't jump.** Letting go of Shift pops you back up in a quarter of a second. Press
+    jump while on your belly and you pop up and jump, a fraction later than usual.
+  - **Lane changes are a little slower** on your belly: you skid across.
+  - **You slide under ice arches** without ducking.
+- **Near misses fill the meter:** passing close by an obstacle tops it up a little, which rewards brave
+  play.
+
+**It gets harder as you go** (a banner shows each new stage):
+
+| Stage | From | What's new |
+|---|---|---|
+| 1 Warm-up | 0 m | Ice blocks and logs. The avalanche is slower than you. A hit makes you stumble and slow down |
+| 2 The Gorge | 400 m | Rolling snowballs, crevasses and ice arches. The avalanche speeds up |
+| 3 Snowman Alley | 1,000 m | **Moving snowmen** (below). Icy patches that make lane changes slide |
+| 4 No Second Chances | 1,800 m | **One hit ends the run.** Faster again. Obstacles come in tighter patterns |
+| 5 and on | 2,800 m | Everything speeds up a little more each stage. Every so often the avalanche **surges** ("It's speeding up!") |
+
+**Moving snowmen:**
+- **Drifters** slide slowly from one lane to the next and back.
+- **Hoppers** wobble as a warning, then hop into your lane when you're close.
+- **Snowman walls:** three snowmen across the canyon with one gap that moves.
+- **Rollers** stay as they are: giant snowballs rolling at you.
+
+**How the numbers work:**
+- Your running speed rises from 10 to 21 m/s, as now. Rush adds about 40%.
+- A stumble in stages 1 to 3 slows you for about a second, so the wave gains on you. The avalanche also
+  surges about 10 m closer.
+- The avalanche starts at about 90% of your speed. It catches up with your running speed around stage 3
+  and passes it by stage 4. From then on, only good use of Rush keeps you ahead.
+- Even with perfect Rush use, its speed keeps rising slowly, so every run ends. A good run lasts 3 to 5
+  minutes.
+
+**The end:**
+- You're caught by the wave, hit something in stage 4 or later, or fall into a crevasse.
+- The results card shows:
+  - your distance and your best;
+  - the stage you reached;
+  - your closest call, the smallest gap;
+  - the Flakes earned, by distance (the first run of the day pays double).
+- **No Flakes in the canyon.**
+
+**Kept from today:**
+- the daily canyon everyone runs, from the same seed;
+- the ghost of your best run (it belly-slides too).
+
+**Fair scores:** Rush means your speed now depends on you, so the server re-runs your run from your key
+presses and the day's seed, and checks the distance.
+
+**New animations:** dive onto the belly, the belly slide (with spray and a trail), pop up, pop up and
+jump, stumble, look back over the shoulder, and get swallowed by the wave.
+
+#### Frosty Descent: a mountain run with an end
+
 - Take the ski lift (or ride up) to the Summit Hut at the top of Mount Frosty.
 - Ride down a marked course of about 800 m to 1 km, about a minute and a half, on your own board or skis
   or a lent starter board.
@@ -598,16 +684,21 @@ Each step ends in something to play, in my copy first.
   - Igloo Estates (small, medium, large);
   - the Powder Garage;
   - the prices above.
-- [ ] **R6 Mountain runs:**
+- [ ] **R6 Avalanche Dash chase:**
+  - the avalanche you can see, the chase bar and the camera;
+  - Rush (Shift) with its meter, and the belly-slide animations;
+  - the stages, moving snowmen and one-hit-ends;
+  - pay at the end;
+  - the server re-runs each run.
+- [ ] **R7 Mountain runs:**
   - the ski lift and the Summit Hut;
   - Frosty Descent and Downhill;
-  - Avalanche Dash pays at the end instead of Flakes in the canyon;
   - the Finish Tower and the results card.
-- [ ] **R7 The Wilds:**
+- [ ] **R8 The Wilds:**
   - Warmth;
   - camps, bandits, wolves, rogue snowmen and the rogue yeti;
   - knockouts and loot.
-- [ ] **R8 The check:** animation and physics, and frame rate on the laptop.
+- [ ] **R9 The check:** animation and physics, and frame rate on the laptop.
 
 ### 10.11 More ideas (my suggestions)
 
@@ -658,7 +749,7 @@ afterwards.
 - [x] Low graphics setting
 
 ### Phase 2R: refine what's built (next; Phase 3 waits)
-- [ ] Steps R1 to R8 in section 10.10
+- [ ] Steps R1 to R9 in section 10.10
 
 ### Phase 3: story, Heat and the phone
 - [ ] Story chapter 1 (about 5 missions), with in-game cutscenes and mission givers on the map
@@ -683,7 +774,7 @@ afterwards.
 - [ ] Dog sled, snowplow and ice boat
 
 ### Phase 7: fights
-- [ ] Brawl Ring: 1v1, 2v2, free-for-all (built on the knockouts from R7)
+- [ ] Brawl Ring: 1v1, 2v2, free-for-all (built on the knockouts from R8)
 - [ ] Snowball Showdown tune-up and the Snow Fort mode
 - [ ] Whiteout Royale on its own map, single player against 49 bots
 
