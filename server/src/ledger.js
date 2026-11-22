@@ -6,10 +6,12 @@ import { CHECKPOINTS, FLAKES as RACE_FLAKES, IDEAL, PAR } from '../../shared/rac
 import { ChainWriter, mergeOps } from './chain.js';
 import { Walrus } from './walrus.js';
 import { SKU } from '../../shared/cosmetics.js';
+import { SHOP_SKU } from '../../shared/shop.js';
+import { PLOTS, PLOT_SIZES } from '../../shared/village.js';
 import { SPIN_COST, SPINS_PER_DAY, PRIZES, TOTAL } from '../../shared/lucky.js';
 import { trophyInfo, HELPER_JOBS, FRIENDS } from '../../shared/trophies.js';
 
-export const DAILY_CAP = 300; // Flakes a wallet can earn per UTC day (town + games)
+export const DAILY_CAP = 600; // Flakes a wallet can earn per UTC day from jobs, games and loot (docs/PLAN.md 10.6)
 export const ROOM_CAP = 30;
 const today = () => new Date().toISOString().slice(0, 10);
 const BOARD_SIZE = 20; // places on each on-chain board (chain/publish.mjs opens them with 20)
@@ -102,6 +104,8 @@ export class Ledger extends DurableObject {
     this.sql.exec('CREATE TABLE IF NOT EXISTS chain_log (at INTEGER NOT NULL, digest TEXT, ops INTEGER, error TEXT)');
     // wardrobe: looks each wallet has bought (each is also minted as a Cosmetic object in that wallet)
     this.sql.exec('CREATE TABLE IF NOT EXISTS owned (addr TEXT NOT NULL, sku TEXT NOT NULL, at INTEGER NOT NULL, PRIMARY KEY (addr, sku))');
+    // homes: the plot each wallet has bought in each town room (one each per room; Igloo Estates sells them)
+    this.sql.exec('CREATE TABLE IF NOT EXISTS homes (room TEXT NOT NULL, id INTEGER NOT NULL, addr TEXT NOT NULL, name TEXT, at INTEGER NOT NULL, PRIMARY KEY (room, id))');
     this.sql.exec('CREATE TABLE IF NOT EXISTS trophies (addr TEXT NOT NULL, key TEXT NOT NULL, rank INTEGER NOT NULL DEFAULT 0, at INTEGER NOT NULL, PRIMARY KEY (addr, key))');
     // replays waiting to go to Walrus (then their board post goes on-chain with the blob id)
     this.sql.exec('CREATE TABLE IF NOT EXISTS replay_queue (id INTEGER PRIMARY KEY AUTOINCREMENT, op TEXT NOT NULL, tries INTEGER NOT NULL DEFAULT 0, at INTEGER NOT NULL)');
@@ -569,16 +573,36 @@ export class Ledger extends DurableObject {
     return this.sql.exec('SELECT sku FROM owned WHERE addr = ?', addr).toArray().map((r) => r.sku);
   }
 
-  // buy a look with Flakes: the price leaves the balance, the look is yours, and a Cosmetic is minted to your wallet
+  // buy something with Flakes: the price leaves the balance and it's yours. A look (shared/cosmetics.js) is also
+  // minted to your wallet as a Cosmetic; gear from the Powder Garage (shared/shop.js) stays in the game's records
   async buy(addr, name, sku) {
-    const item = SKU[sku];
+    const look = SKU[sku];
+    const item = look ?? SHOP_SKU[sku];
     if (!item || item.price <= 0) return { ok: false, error: 'That one is not for sale.' };
     if (this.sql.exec('SELECT 1 FROM owned WHERE addr = ? AND sku = ?', addr, sku).toArray().length) return { ok: false, error: 'Already yours!' };
     const paid = await this.spend(addr, item.price, `shop:${sku}`);
     if (!paid.ok) return { ok: false, error: `You need ${item.price} Flakes for that.`, flakes: paid.flakes };
     this.sql.exec('INSERT INTO owned (addr, sku, at) VALUES (?, ?, ?)', addr, sku, Date.now());
-    await this.queueChain({ kind: 'grant', addr, sku });
+    if (look) await this.queueChain({ kind: 'grant', addr, sku });
     return { ok: true, flakes: paid.flakes, owned: await this.owned(addr) };
+  }
+
+  // the homes sold in a town room: [{ id, addr, name }]
+  async homes(room) {
+    return this.sql.exec('SELECT id, addr, name FROM homes WHERE room = ?', room).toArray();
+  }
+
+  // buy a plot from Igloo Estates: one home per wallet per town, each plot sold once
+  async buyHome(room, id, addr, name) {
+    const plot = PLOTS.find((p) => p.id === Number(id));
+    if (!plot) return { ok: false, error: 'There is no such plot.' };
+    const size = PLOT_SIZES[plot.size];
+    if (this.sql.exec('SELECT 1 FROM homes WHERE room = ? AND addr = ?', room, addr).toArray().length) return { ok: false, error: 'You already have an igloo in this town.' };
+    if (this.sql.exec('SELECT 1 FROM homes WHERE room = ? AND id = ?', room, plot.id).toArray().length) return { ok: false, error: 'Someone has just bought that one!' };
+    const paid = await this.spend(addr, size.price, `home:${room}:${plot.id}`);
+    if (!paid.ok) return { ok: false, error: `A ${size.name.toLowerCase()} igloo costs ${size.price.toLocaleString('en-US')} Flakes. Keep working!`, flakes: paid.flakes };
+    this.sql.exec('INSERT INTO homes (room, id, addr, name, at) VALUES (?, ?, ?, ?, ?)', room, plot.id, addr, name, Date.now());
+    return { ok: true, flakes: paid.flakes, id: plot.id, homes: await this.homes(room) };
   }
 
   async pickRoom() {

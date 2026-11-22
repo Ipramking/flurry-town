@@ -72,9 +72,9 @@ export const HOMES = HOME_OWNERS.map(([key, name], i) =>
 
 // ring 3: plots for players, six to a quarter (small, medium, small, large, medium, small)
 export const PLOT_SIZES = {
-  S: { name: 'Small', scale: 1, price: 400, rooms: 1, spots: 6 },
-  M: { name: 'Medium', scale: 1.25, price: 1200, rooms: 2, spots: 14 },
-  L: { name: 'Large', scale: 1.55, price: 3000, rooms: 3, spots: 24 },
+  S: { name: 'Small', scale: 1, price: 400, about: 'a cosy room: your bed, your wardrobe, a stove and an armchair' },
+  M: { name: 'Medium', scale: 1.25, price: 1200, about: 'a bigger igloo, with a table and shelves too' },
+  L: { name: 'Large', scale: 1.55, price: 3000, about: 'the biggest igloo, with the most furniture' },
 };
 const PLOT_PATTERN = [['S', 14], ['M', 25.5], ['S', 37], ['L', 50], ['M', 64.5], ['S', 76]];
 export const PLOTS = [0, 1, 2, 3]

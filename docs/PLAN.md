@@ -679,7 +679,7 @@ Each step ends in something to play, in my copy first.
   - the walking networks;
   - about 14 new townsfolk and the organisations;
   - hosts with game boards.
-- [ ] **R5 Money and shops:**
+- [x] **R5 Money and shops:**
   - Flakes only from work;
   - Igloo Estates (small, medium, large);
   - the Powder Garage;

@@ -241,20 +241,42 @@ export class Vehicles {
     this.traffic = new Map(); // remote id -> a snowmobile under a townsfolk driver
   }
 
-  // a copy of a vehicle's model; snowmobiles get a paint job by id
-  model(kind, id) {
-    return (kind === 'sled' ? this.tpl.sled : this.tpl[`snowmobile:${PAINTS[Math.abs(id) % PAINTS.length]}`]).clone();
+  // a copy of a vehicle's model; snowmobiles get a paint job (their owner's choice, else by id)
+  model(kind, id, paint = null) {
+    if (kind === 'sled') return this.tpl.sled.clone();
+    return this.tpl[`snowmobile:${PAINTS.includes(paint) ? paint : PAINTS[Math.abs(id) % PAINTS.length]}`].clone();
   }
 
-  // [[id, kind, x, z, ry, rider], ...] from the welcome
+  // [[id, kind, x, z, ry, rider, paint, owner], ...] from the welcome
   set(list) {
     for (const v of this.map.values()) this.scene.remove(v.mesh);
     this.map.clear();
-    for (const [id, kind, x, z, ry, rider] of list ?? []) {
-      const mesh = this.model(kind, id);
-      this.scene.add(mesh);
-      this.map.set(id, { id, kind, x, z, ry, rider, mesh, pitch: 0, roll: 0, mark: null });
-    }
+    for (const row of list ?? []) this.add(row);
+  }
+
+  // one more (someone's own snowmobile or sled, parked at their door)
+  add([id, kind, x, z, ry, rider, paint = null, owner = null]) {
+    this.remove(id);
+    const mesh = this.model(kind, id, paint);
+    this.scene.add(mesh);
+    this.map.set(id, { id, kind, x, z, ry, rider, paint, owner, mesh, pitch: 0, roll: 0, mark: null });
+  }
+
+  remove(id) {
+    const v = this.map.get(id);
+    if (!v) return;
+    this.scene.remove(v.mesh);
+    this.map.delete(id);
+  }
+
+  // a new paint job
+  repaint(id, paint) {
+    const v = this.map.get(id);
+    if (!v || v.kind !== 'snowmobile') return;
+    this.scene.remove(v.mesh);
+    v.paint = paint;
+    v.mesh = this.model('snowmobile', id, paint);
+    this.scene.add(v.mesh);
   }
 
   // a 'veh' message: someone got on or off
@@ -269,7 +291,7 @@ export class Vehicles {
   nearFree(p) {
     let best = null;
     for (const v of this.map.values()) {
-      if (v.rider) continue;
+      if (v.rider || (v.owner && v.owner !== this.me)) continue; // someone else's own snowmobile or sled
       const d = Math.hypot(v.x - p.x, v.z - p.z);
       if (d < MOUNT_RANGE && (!best || d < best.d)) best = { v, d };
     }

@@ -6,6 +6,7 @@
 // (outlined, every block joint) and a plain dome for far away, swapped by distance.
 import * as THREE from 'three';
 import { Batcher, M, textTexture } from './world.js';
+import { applyToon } from '../toon.js';
 import { heightAt, HALF } from '../../../shared/worldmap.js';
 import { PLOTS, PLOT_SIZES } from '../../../shared/village.js';
 
@@ -142,6 +143,7 @@ function lot(B, base, p, signs, colliders) {
   board.applyMatrix4(at(base, 0, 1.45, h + 0.35));
   board.userData.outline = 0;
   signs.push(board);
+  p.boardMesh = board; // taken down when the plot is sold
   const bp = V(0, 0, h + 0.3).applyMatrix4(base);
   colliders.push({ type: 'b', x: bp.x, z: bp.z, hw: 0.95, hd: 0.12, ry: p.ry });
 }
@@ -225,7 +227,65 @@ export class Igloos {
     return null;
   }
 
+  // the homes players have bought (Igloo Estates): [[plot id, owner's name, is it yours]]. Each sold plot gets its
+  // igloo (its size), inside its roped-off yard; the for-sale board comes down. Returns the new colliders.
+  setHomes(rows) {
+    this.homes ??= new Map();
+    const added = [];
+    for (const [id, name, mine] of rows ?? []) {
+      const lot = this.lots.find((l) => l.id === id);
+      if (!lot) continue;
+      const had = this.homes.get(id);
+      if (had) {
+        Object.assign(had.ig, { owner: name, mine, title: mine ? 'Your igloo' : `${name}'s igloo` });
+        continue;
+      }
+      const k = lot.size.scale;
+      const ig = { x: lot.x, z: lot.z, ry: lot.ry, id, kind: 'home', key: `plot:${id}`, scale: k, size: lot.size, owner: name, mine, title: mine ? 'Your igloo' : `${name}'s igloo`, room: 'own', mailbox: true, rug: 'Purple', blanket: 'Gold' };
+      const y = heightAt(ig.x, ig.z) - 0.15;
+      const base = M(ig.x, y, ig.z, ig.ry, k);
+      const N = new Batcher(0.025);
+      const F = new Batcher(0);
+      const plates = [];
+      near(N, base, { ...ig, chimneys: this.chimneys, glows: this.glows, plates });
+      far(F, base, ig);
+      ig.door = V(0, 0, R * 0.82 + 0.75).applyMatrix4(base);
+      const cols = [{ type: 'c', x: ig.x, z: ig.z, r: R * 0.97 * k, top: y + R * SQUASH * k }];
+      for (const s of [-1, 1]) {
+        const p = V(s * (TR + 0.05), 0, R * 0.82 + TL / 2 - 0.3).applyMatrix4(base);
+        cols.push({ type: 'b', x: p.x, z: p.z, hw: 0.25 * k, hd: (TL / 2 + 0.3) * k, ry: ig.ry });
+      }
+      this.colliders.push(...cols);
+      added.push(...cols);
+      const nearG = N.build();
+      if (plates.length) nearG.add(...plates);
+      nearG.traverse((o) => o.isMesh && (o.castShadow = o.receiveShadow = true));
+      const farG = F.build();
+      farG.visible = false;
+      applyToon(nearG);
+      applyToon(farG);
+      this.group.add(nearG, farG);
+      this.homes.set(id, { ig, near: nearG, far: farG, isNear: true });
+      this.list.push(ig);
+      // the for-sale board comes down
+      if (lot.boardMesh) {
+        lot.boardMesh.visible = false;
+        const d = this.details.find((q) => q.mesh === lot.boardMesh);
+        if (d) d.off = true;
+      }
+    }
+    return added;
+  }
+
   update(camPos) {
+    for (const h of this.homes?.values() ?? []) {
+      const d = Math.hypot(h.ig.x - camPos.x, h.ig.z - camPos.z);
+      const want = h.isNear ? d < this.nearOut : d < this.nearIn;
+      if (want === h.isNear) continue;
+      h.isNear = want;
+      h.near.visible = want;
+      h.far.visible = !want;
+    }
     for (const s of this.squares) {
       const dx = Math.max(s.x0 - camPos.x, 0, camPos.x - (s.x0 + SQUARE));
       const dz = Math.max(s.z0 - camPos.z, 0, camPos.z - (s.z0 + SQUARE));

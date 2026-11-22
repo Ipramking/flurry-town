@@ -327,3 +327,11 @@ body.nocursor, body.nocursor canvas { cursor: none; }
   .wardrobe { left: auto; right: 18px; width: min(560px, 46vw); transform: translate(0, -47%); }
   .wardrobe.on { transform: translate(0, -50%); }
 }
+
+/* ---- shop counters (Igloo Estates, the Powder Garage): like the wardrobe, but they can be long, so they scroll */
+.wardrobe.shop { max-height: 90vh; overflow-y: auto; }
+.shop .wr-grid { grid-template-columns: repeat(6, 1fr); gap: 6px; }
+.shop .wr-item { padding: 7px 4px 6px; border-radius: 12px; }
+.shop .wr-item .sw { width: 22px; height: 22px; border-width: 2.5px; }
+.shop .wr-item .nm { font-size: 12px; text-align: center; }
+.shop .wr-item .st { font-size: 11px; }

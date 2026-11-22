@@ -47,6 +47,7 @@ import { buildSnowman } from './world/snowman-model.js';
 import { Markers } from './world/markers.js';
 import { Statue } from './world/statue.js';
 import { Wardrobe } from './ui/wardrobe.js';
+import { ShopPanel } from './ui/shops.js';
 import { LuckyWheel } from './ui/lucky.js';
 import { Minimap } from './ui/minimap.js';
 import { TrophyCase } from './ui/trophies.js';
@@ -179,7 +180,7 @@ async function boot() {
   applyGraphics(settings.values.low || P.get('low') === '1');
   hud.el.querySelector('.gear')?.addEventListener('click', () => settings.toggle());
   // mouse look: allowed in town while nothing wants the cursor
-  follow.canLock = () => mode === 'town' && !!player && !dialogue.isOpen && !wardrobe.isOpen && !lucky.isOpen && !trophyCase.isOpen && !settings.isOpen && !hud.chatOpen && !document.querySelector('.welcome');
+  follow.canLock = () => mode === 'town' && !!player && !dialogue.isOpen && !wardrobe.isOpen && !shop?.isOpen && !lucky.isOpen && !trophyCase.isOpen && !settings.isOpen && !hud.chatOpen && !document.querySelector('.welcome');
   let lookTold = false;
   let cursorHidden = false;
   follow.onLock = (on) => {
@@ -263,6 +264,16 @@ async function boot() {
   // the Wardrobe stall: wear free looks, buy premium ones (minted to your wallet)
   let owned = new Set();
   let myFlakes = 0;
+  let myHomes = []; // [[plot id, owner's name, is it yours]] (Igloo Estates)
+  const stored = (k, v) => {
+    try {
+      if (v === undefined) return localStorage.getItem(k);
+      localStorage.setItem(k, v);
+    } catch {
+      /* no storage */
+    }
+    return null;
+  };
   const wearLook = (look, { tell = true } = {}) => {
     prefs = { ...prefs, fur: look.fur, acc: look.acc };
     savePrefs(prefs);
@@ -298,6 +309,26 @@ async function boot() {
       if (mode === 'inside') inside?.mirrorOff();
     },
   });
+  // the shops' counters (Igloo Estates, the Powder Garage); the Outfit Shop's is the wardrobe, with a mirror
+  const shop = new ShopPanel(ui, {
+    onBuy: (sku) => net.send({ t: 'buy', sku }),
+    onBuyHome: (id) => net.send({ t: 'buyHome', id }),
+    onPaint: (color) => {
+      stored('ft.paint', color);
+      net.send({ t: 'paint', color });
+    },
+    onClose: () => {
+      input.enabled = true;
+      input.keys.clear();
+      inside?.shopDone();
+    },
+  });
+  const openShop = (spec) => {
+    if (spec.key === 'outfits') return openWardrobe();
+    input.enabled = false;
+    input.keys.clear();
+    shop.open(spec.key, { flakes: myFlakes, guest: !!me?.guest, owned: [...owned], homes: myHomes, paint: stored('ft.paint') ?? 'Red' });
+  };
   // the wardrobe: in your room at the Snowdrift Inn (and later in your own igloo)
   const openWardrobe = () => {
     input.enabled = false;
@@ -306,11 +337,7 @@ async function boot() {
   };
   // a sleep in your bed: rested (jobs pay more for a while), and you start at the inn next time
   const slept = () => {
-    try {
-      localStorage.setItem('ft.bed', 'inn');
-    } catch {
-      /* no storage: you just start in the plaza */
-    }
+    stored('ft.bed', inside?.spec?.room === 'own' ? 'home' : 'inn'); // you start at this door next time
     if (net.ready) net.send({ t: 'rest' });
     else hud.toast('A good sleep. You start at the inn next time.', 3200);
   };
@@ -355,7 +382,7 @@ async function boot() {
       /* offline: stays town-1 and the connect below fails fast */
     }
     const at = player ? { x: player.root.position.x, z: player.root.position.z } : {};
-    const welcome = await net.connect(`${WS}/ws?room=${room}`, { t: 'hello', token: who.token ?? null, name: who.name, fur: prefs.fur, acc: prefs.acc, ...at });
+    const welcome = await net.connect(`${WS}/ws?room=${room}`, { t: 'hello', token: who.token ?? null, name: who.name, fur: prefs.fur, acc: prefs.acc, paint: stored('ft.paint') ?? 'Red', ...at });
     if (!welcome) {
       hud.setOnline(0, false);
       hud.toast('Town server offline: exploring solo');
@@ -364,9 +391,20 @@ async function boot() {
     for (const p of welcome.players) remotes.add(p);
     for (const n of welcome.npcs ?? []) snowmen.add(n);
     ride.stop();
+    vehicles.me = welcome.you.name;
     vehicles.set(welcome.vehicles);
     owned = new Set(welcome.you.owned ?? []);
     myFlakes = welcome.balance ?? 0;
+    // the igloos players have bought; if you slept in yours last time, you start at its door
+    myHomes = welcome.homes ?? [];
+    town.colliders.push(...igloos.setHomes(myHomes));
+    const myIgloo = igloos.list.find((i) => i.mine && i.door);
+    if (myIgloo && stored('ft.bed') === 'home' && !P.has('at') && player) {
+      const out = Math.atan2(myIgloo.door.x - myIgloo.x, myIgloo.door.z - myIgloo.z);
+      player.root.position.set(myIgloo.door.x + Math.sin(out) * 1.2, groundAt(myIgloo.door.x, myIgloo.door.z), myIgloo.door.z + Math.cos(out) * 1.2);
+      player.root.rotation.y = out;
+      follow.yaw = out + Math.PI;
+    }
     // the server only lets you wear free looks and ones you own: show what it decided
     if (welcome.you.fur && (welcome.you.fur !== prefs.fur || JSON.stringify(welcome.you.acc) !== JSON.stringify(prefs.acc))) wearLook({ fur: welcome.you.fur, acc: welcome.you.acc ?? [] }, { tell: false });
     for (const [name, on] of Object.entries(welcome.events ?? {})) setEvent(name, on, false);
@@ -451,9 +489,31 @@ async function boot() {
   net.on('shop', (m) => {
     owned = new Set(m.owned ?? [...owned]);
     if (typeof m.flakes === 'number') myFlakes = m.flakes;
-    wardrobe.result(m);
+    if (shop.isOpen) shop.result(m, { flakes: myFlakes, owned: [...owned] });
+    else wardrobe.result(m);
     if (m.ok) sound.play('buy');
   });
+  // Igloo Estates: your purchase, and everyone's homes
+  net.on('home', (m) => {
+    if (shop.isOpen) shop.result(m, { flakes: myFlakes, homes: myHomes });
+    if (m.ok) {
+      sound.play('buy');
+      hud.toast(`Plot ${m.id} is yours! Your igloo is up on the Igloo Ring.`, 3500);
+    }
+  });
+  net.on('homes', (m) => {
+    myHomes = m.homes ?? [];
+    town.colliders.push(...igloos.setHomes(myHomes));
+    if (shop.isOpen) shop.result({ t: 'refresh' }, { flakes: myFlakes, homes: myHomes });
+  });
+  // someone's own snowmobile or sled: parked, gone home, repainted
+  net.on('vehadd', (m) => vehicles.add(m.v));
+  net.on('vehdel', (m) => {
+    if (ride.v?.id === m.id) ride.stop();
+    vehicles.remove(m.id);
+  });
+  net.on('vehpaint', (m) => vehicles.repaint(m.id, m.paint));
+  net.on('toast', (m) => hud.toast(String(m.text ?? ''), 2400));
   net.on('bal', (m) => {
     if (typeof m.n === 'number') {
       hud.setFlakes(m.n);
@@ -531,7 +591,7 @@ async function boot() {
     });
   const enterIgloo = async (ig) => {
     if (mode !== 'town' || autoWalk) return;
-    if (!inside) inside = new Interior(renderer, gltf, { ui, onWardrobe: openWardrobe, onRest: slept, say: (text) => hud.toast(text, 3000) });
+    if (!inside) inside = new Interior(renderer, gltf, { ui, onWardrobe: openWardrobe, onRest: slept, onCounter: openShop, say: (text) => hud.toast(text, 3000) });
     // in through the tunnel first, then the room (where you walk on in)
     const pp = player.root.position;
     hud.prompt(null);
@@ -1054,7 +1114,7 @@ async function boot() {
     // signs and name plates too far away to read aren't drawn (each is a draw call of its own)
     for (const list of [town.details, igloos.details]) {
       for (const d of list) {
-        const show = Math.hypot(d.x - camera.position.x, d.z - camera.position.z) < d.far;
+        const show = !d.off && Math.hypot(d.x - camera.position.x, d.z - camera.position.z) < d.far;
         if (d.mesh.visible !== show) d.mesh.visible = show;
       }
     }
@@ -1134,11 +1194,15 @@ async function boot() {
       // townsfolk first (talk, or hold E to rebuild a knocked-over snowman), then the gates
       const sm = snowmen.near(p, 3.2);
       const ym = remotes.nearNpc(p, 3.2);
-      const folk = sm && (!ym || sm.d <= ym.d) ? sm : ym;
+      const near = sm && (!ym || sm.d <= ym.d) ? sm : ym;
+      // a shopkeeper pottering by their own door mustn't block it: whichever is closer, the door or them
+      const door = mode === 'town' && !ride.v ? igloos.doorNear(p) : null;
+      const doorD2 = door ? Math.hypot(p.x - door.door.x, p.z - door.door.z) : Infinity;
+      const folk = near && doorD2 > 1.2 && near.d < doorD2 ? near : null;
       let prompt = null;
       const doorD = Math.hypot(p.x - LUCKY_DOOR.x, p.z - LUCKY_DOOR.z);
       const atDoor = doorD < 2.8 && (!folk || doorD < folk.d); // whichever is closer: the igloo door or a townsfolk
-      const home = mode === 'town' && !folk && !atDoor && !ride.v ? igloos.doorNear(p) : null; // an igloo you can walk into
+      const home = !folk && !atDoor ? door : null; // an igloo you can walk into
       const wheels = mode === 'town' && !ride.v && !folk ? vehicles.nearFree(p) : null; // a snowmobile or sled you can hop on
       if (mode === 'town' && !dialogue.isOpen && !wardrobe.isOpen && !lucky.isOpen && !hud.chatOpen && !settings.isOpen && input.consume('KeyT')) trophyCase.toggle();
       if (mode === 'town' && !dialogue.isOpen && !wardrobe.isOpen && !lucky.isOpen && !hud.chatOpen && !trophyCase.isOpen && input.consume('KeyO')) settings.toggle();
@@ -1182,6 +1246,8 @@ async function boot() {
       } else if (home?.key === 'games') {
         prompt = 'Press E · Games Hall';
         if (input.consume('KeyE') && !hud.chatOpen) openGames();
+      } else if (home?.kind === 'home' && !home.mine) {
+        prompt = `${home.title} · locked`; // only its owner (and, later, their friends) can go in
       } else if (home) {
         prompt = `Press E · Enter ${home.title}`;
         if (input.consume('KeyE') && !hud.chatOpen) enterIgloo(home);

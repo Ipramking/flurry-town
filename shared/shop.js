@@ -1,0 +1,25 @@
+// The Powder Garage's stock (R5): boards, skis, sleds and snowmobiles bought with Flakes, and paint jobs for your
+// snowmobile. Shared by the client (the shop's shelves) and the server (prices, who owns what). Homes are sold by
+// Igloo Estates (shared/village.js: PLOTS and PLOT_SIZES). Flakes come only from work: jobs, missions, finishing
+// games and, later, loot from the Wilds (docs/PLAN.md 10.6). Gear stays in the game's own records for now; outfits
+// are the ones minted to your wallet (shared/cosmetics.js).
+export const GEAR = [
+  { sku: 'gear:board-plank', kind: 'board', name: 'Plank', blurb: 'A starter snowboard. Forgiving and slow.', price: 150, speed: 0.92, grip: 1.0, color: 'Wood' },
+  { sku: 'gear:board-all', kind: 'board', name: 'All-mountain board', blurb: 'Quicker, and it holds an edge.', price: 450, speed: 1.0, grip: 1.1, color: 'Teal' },
+  { sku: 'gear:board-pro', kind: 'board', name: 'Pro board', blurb: 'The fastest board in the shop. Grips like glue.', price: 900, speed: 1.08, grip: 1.25, color: 'Purple' },
+  { sku: 'gear:skis', kind: 'skis', name: 'Skis', blurb: 'Two planks and two poles. Great on the steep stuff.', price: 300, speed: 1.02, grip: 1.15, color: 'Red' },
+  { sku: 'gear:sled', kind: 'sled', name: 'Wooden sled', blurb: 'Your own toboggan, waiting outside your door.', price: 120 },
+  { sku: 'gear:snowmobile', kind: 'snowmobile', name: 'Snowmobile', blurb: 'Your own snowmobile, parked at your door. A big one.', price: 1500 },
+];
+
+// paint jobs for your own snowmobile (the first one comes with it)
+export const PAINT_JOBS = ['Red', 'Jersey', 'Gold', 'Teal', 'Orange', 'Purple'].map((c, i) => ({
+  sku: `paint:${c}`,
+  kind: 'paint',
+  color: c,
+  name: { Red: 'Fire red', Jersey: 'Ocean blue', Gold: 'Gold', Teal: 'Pine green', Orange: 'Sunset orange', Purple: 'Aurora purple' }[c],
+  price: i === 0 ? 0 : 60,
+}));
+
+export const SHOP_SKU = Object.fromEntries([...GEAR, ...PAINT_JOBS].map((g) => [g.sku, g]));
+export const ownsKind = (owned, kind) => [...owned].some((s) => SHOP_SKU[s]?.kind === kind);

@@ -14,8 +14,13 @@ export function doorOf(site, out = 0.8) {
 const service = (key) => SERVICES.find((s) => s.key === key);
 const homeOf = (key) => HOMES.find((h) => h.npc === key);
 
-// a place: { x, z, door (can go inside), area (m to potter about in), label }
-const at = (site, label) => ({ ...doorOf(site), door: true, area: 3.2, label });
+// a place: { x, z, door (can go inside), area (m to potter about in), label }. Someone working at a building stands
+// beside its door, not on the doorstep (so they never block it)
+const at = (site, label) => {
+  const d = doorOf(site, 1.2);
+  const side = 2.6 * (site.scale ?? 1);
+  return { x: d.x + Math.cos(site.ry) * side, z: d.z - Math.sin(site.ry) * side, ry: site.ry, door: true, area: 1.8, label };
+};
 export const PLACES = {
   plaza: { x: 0, z: PLAZA_R - 9, door: false, area: 7, label: 'the plaza' },
   stars: { x: 3, z: 15, door: false, area: 3, label: 'stargazing by the tree' },

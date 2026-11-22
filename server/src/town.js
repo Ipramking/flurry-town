@@ -18,7 +18,9 @@ import { allowedLook } from '../../shared/cosmetics.js';
 import { eventsAt, phaseAt } from '../../shared/events.js';
 import { weatherAt } from '../../shared/weather.js';
 import { plan as dayPlan } from '../../shared/townsfolk.js';
-import { VILLAGE_R } from '../../shared/village.js';
+import { VILLAGE_R, PLOTS, PLOT_SIZES, SERVICES } from '../../shared/village.js';
+import { doorOf } from '../../shared/townsfolk.js';
+import { SHOP_SKU } from '../../shared/shop.js';
 import { SPAWNS, MOUNT_RANGE } from '../../shared/vehicles.js';
 import { ROADS } from '../../shared/worldmap.js';
 
@@ -917,11 +919,16 @@ export class TownRoom extends DurableObject {
       // hop on a free vehicle you're standing by
       const v = this.vehicles.get(Number(m.id));
       if (!v || v.rider || p.v || Math.hypot(v.x - p.x, v.z - p.z) > MOUNT_RANGE + 1.5) return;
+      if (v.owner && v.owner !== p.id) return this.send(ws, { t: 'toast', text: `That's ${v.ownerName}'s ${v.kind}.` });
       v.rider = p.id;
       p.v = v.id;
       this.broadcast({ t: 'veh', id: v.id, rider: p.id, x: r2(v.x), z: r2(v.z), ry: r2(v.ry) });
     } else if (m.t === 'dismount') {
       this.dismount(p, m);
+    } else if (m.t === 'buyHome') {
+      await this.buyHome(ws, p, Number(m.id));
+    } else if (m.t === 'paint') {
+      this.repaint(p, String(m.color));
     } else if (m.t === 'rest') {
       // a night in your own bed (the inn's, for now): rested, so jobs pay a little more for a while
       const now = Date.now();
@@ -1018,6 +1025,15 @@ export class TownRoom extends DurableObject {
     ws.serializeAttachment(this.attachment(p));
     this.startWorld();
     if (!guest) this.ledger().setLook(p.addr, p.name, p.fur, p.acc).catch(() => {});
+    // the homes sold in this town (who lives where), and your own snowmobile and sled at your door
+    if (!this.homes) {
+      try {
+        this.homes = await this.ledger().homes(this.room ?? 'town-1');
+      } catch {
+        this.homes = [];
+      }
+    }
+    if (!guest) this.parkGear(p, String(m.paint ?? 'Red'));
     let balance = 0;
     let trophies = [];
     if (!guest) {
@@ -1037,12 +1053,93 @@ export class TownRoom extends DurableObject {
       events: { ...this.events },
       balance,
       trophies,
-      vehicles: [...this.vehicles.values()].map((v) => [v.id, v.kind, r2(v.x), r2(v.z), r2(v.ry), v.rider]),
+      vehicles: [...this.vehicles.values()].map((v) => this.vehRow(v)),
+      homes: this.homeRows(p),
       room: this.room,
     });
     this.broadcast({ t: 'join', ...this.look(p) }, ws);
     this.ledger().roomCount(this.room, this.players.size).catch(() => {});
     this.pushBoard();
+  }
+
+  // a vehicle for the client: [id, kind, x, z, ry, rider, paint, owner's name]
+  vehRow(v) {
+    return [v.id, v.kind, r2(v.x), r2(v.z), r2(v.ry), v.rider, v.paint ?? null, v.ownerName ?? null];
+  }
+
+  // the homes in this town for one player: [[plot id, owner's name, is it yours]]
+  homeRows(p) {
+    return (this.homes ?? []).map((h) => [h.id, h.name, !!p.addr && h.addr === p.addr]);
+  }
+
+  // where your things are parked: by your igloo's door if you have one here, else by the Snowdrift Inn
+  parkSpot(p, k = 0) {
+    const mine = (this.homes ?? []).find((h) => h.addr === p.addr);
+    const plot = mine && PLOTS.find((q) => q.id === mine.id);
+    const site = plot ? { ...plot, scale: PLOT_SIZES[plot.size].scale } : SERVICES.find((q) => q.key === 'inn');
+    const d = doorOf(site, 2.2);
+    const side = 3.2 + k * 2.4;
+    return { x: d.x + Math.cos(site.ry) * side, z: d.z - Math.sin(site.ry) * side, ry: site.ry + Math.PI / 2 };
+  }
+
+  // your own snowmobile and sled (bought at the Powder Garage): parked for you while you're in town
+  parkGear(p, paint = 'Red') {
+    const kinds = ['snowmobile', 'sled'].filter((k) => p.owned?.has(`gear:${k}`));
+    kinds.forEach((kind, k) => {
+      const id = 5000 + p.id * 2 + (kind === 'sled' ? 1 : 0);
+      if (this.vehicles.has(id)) return;
+      const at = this.parkSpot(p, k);
+      const ok = paint === 'Red' || p.owned.has(`paint:${paint}`);
+      const v = { id, kind, ...at, rider: 0, owner: p.id, ownerName: p.name, paint: kind === 'snowmobile' ? (ok ? paint : 'Red') : null };
+      this.vehicles.set(id, v);
+      this.broadcast({ t: 'vehadd', v: this.vehRow(v) }, p.ws);
+      if (p.ws) this.send(p.ws, { t: 'vehadd', v: this.vehRow(v) });
+    });
+  }
+
+  // a paint job you own goes on your snowmobile
+  repaint(p, color) {
+    if (color !== 'Red' && !p.owned?.has(`paint:${color}`)) return;
+    for (const v of this.vehicles.values()) {
+      if (v.owner !== p.id || v.kind !== 'snowmobile') continue;
+      v.paint = color;
+      this.broadcast({ t: 'vehpaint', id: v.id, paint: color });
+    }
+  }
+
+  // you've left: your own vehicles go home with you
+  unparkGear(p) {
+    for (const [id, v] of this.vehicles) {
+      if (v.owner !== p.id) continue;
+      this.vehicles.delete(id);
+      this.broadcast({ t: 'vehdel', id });
+    }
+  }
+
+  // Igloo Estates: buy a plot (wallets only: a home is yours to keep)
+  async buyHome(ws, p, id) {
+    if (p.guest) return this.send(ws, { t: 'home', ok: false, error: 'Connect a Sui wallet to buy an igloo: a home is yours to keep.' });
+    const now = Date.now();
+    if (now - (p.lastBuy ?? 0) < 800) return;
+    p.lastBuy = now;
+    let r;
+    try {
+      r = await this.ledger().buyHome(this.room ?? 'town-1', id, p.addr, p.name);
+    } catch {
+      r = { ok: false, error: 'Igloo Estates is busy. Try again in a moment.' };
+    }
+    if (r.ok) {
+      this.homes = r.homes;
+      this.send(ws, { t: 'bal', n: r.flakes });
+      for (const q of this.players.values()) if (q.ws) this.send(q.ws, { t: 'homes', homes: this.homeRows(q) });
+      // your vehicles move to your new door
+      for (const v of this.vehicles.values()) {
+        if (v.owner !== p.id || v.rider) continue;
+        Object.assign(v, this.parkSpot(p, v.kind === 'sled' ? 1 : 0));
+        this.broadcast({ t: 'veh', id: v.id, rider: 0, x: r2(v.x), z: r2(v.z), ry: r2(v.ry) });
+      }
+    }
+    this.send(ws, { t: 'home', ok: r.ok, error: r.error, id: r.id });
   }
 
   // Flakes to a player: the Ledger (daily cap) for wallets, the session for guests
@@ -1077,6 +1174,9 @@ export class TownRoom extends DurableObject {
     if (r.ok) {
       p.owned = new Set(r.owned);
       this.send(ws, { t: 'bal', n: r.flakes });
+      const item = SHOP_SKU[sku];
+      if (item?.kind === 'snowmobile' || item?.kind === 'sled') this.parkGear(p);
+      if (item?.kind === 'paint') this.repaint(p, item.color);
     }
     this.send(ws, { t: 'shop', ...r, sku, owned: [...(p.owned ?? [])] });
   }
@@ -1471,6 +1571,7 @@ export class TownRoom extends DurableObject {
     const p = this.byWs(ws);
     if (!p) return;
     this.dismount(p); // leaving on a vehicle parks it where you were
+    this.unparkGear(p);
     this.players.delete(p.id);
     this.quests.delete(p.id);
     for (const s of this.snowmen) s.fixers.delete(p.id);

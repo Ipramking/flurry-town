@@ -184,6 +184,24 @@ const ROOMS = {
     table(g, c, 1.6, 1.3, (x, z) => add(g, new THREE.CylinderGeometry(0.1, 0.08, 0.2, 10), 'Orange', M(x, 0.94, z)), [2.9], 'Purple');
     sign(g, [{ text: 'Snowdrift Inn', size: 110, y: 80 }, { text: 'a free room for every visitor', size: 60, y: 185, color: '#ffd27a' }], M(-2.35, 2.55, -2.95, 0.65), 2.0, 0.6, { w: 1024, h: 300, bg: '#24324f' });
   },
+  // your own igloo (bought from Igloo Estates): your bed, your wardrobe, and more furniture the bigger it is
+  own(g, c, spec) {
+    const size = spec.size?.name ?? 'Small';
+    rug(g, spec.rug ?? 'Purple');
+    stove(g, c, -2.6, -1.7, 0.95);
+    armchair(g, c, -1.0, -0.2, -2.2, 'Teal');
+    bed(g, c, 2.1, -1.9, -0.55, spec.blanket ?? 'Gold', spec.mine ? null : spec.owner);
+    wardrobeCab(g, c, 0.2, -3.55, 0);
+    if (size !== 'Small') {
+      table(g, c, 1.6, 1.3, null, [2.9, 4.4], 'Purple');
+      shelf(g, c, -3.1, 1.2, 1.9, ['Gold', 'Red', 'Teal', 'Ice']);
+    }
+    if (size === 'Large') {
+      armchair(g, c, 2.9, -0.1, -1.4, 'Red');
+      shelf(g, c, 3.2, 0.9, -1.7, ['Pink', 'Lime', 'Orange', 'Cyan', 'Gold', 'Ice']);
+    }
+    sign(g, [{ text: spec.mine ? 'Home sweet igloo' : spec.title, size: 100, y: 128 }], M(-2.35, 2.55, -2.95, 0.65), 2.0, 0.5, { w: 1024, h: 256, bg: '#24324f' });
+  },
   bakery(g, c) {
     rug(g, 'Orange');
     stove(g, c, -2.6, -1.7, 0.95);
@@ -217,11 +235,16 @@ const ROOMS = {
     add(g, new THREE.BoxGeometry(3.0, 1.0, 0.8), 'Wood', M(0, 0.5, -1.6));
     add(g, new THREE.BoxGeometry(3.1, 0.08, 0.9), 'WoodDark', M(0, 1.04, -1.6));
     c.push({ type: 'b', x: 0, z: -1.6, hw: 1.55, hd: 0.45, ry: 0 });
+    // the counter: walk up and see what's on sale
+    SPOTS.push({ kind: 'counter', x: 0, z: -1.6, ry: Math.PI, use: [0, -0.3], label: `${spec.name ?? 'Shop'}: what's for sale?` });
     shelf(g, c, -1.5, -3.25, 0.2);
     shelf(g, c, 1.5, -3.25, -0.2, ['Gold', 'Red', 'Teal', 'Ice']);
-    sign(g, [{ text: spec.name ?? 'Shop', size: 120, y: 90 }, { text: 'opens soon', size: 70, y: 200, color: '#ffd27a' }], M(0, 2.5, -R + 0.9), 2.4, 0.75, { w: 1024, h: 320 });
+    sign(g, [{ text: spec.name ?? 'Shop', size: 120, y: 90 }, { text: OPEN_SHOPS.has(spec.key) ? 'open' : 'opens soon', size: 70, y: 200, color: '#ffd27a' }], M(0, 2.5, -R + 0.9), 2.4, 0.75, { w: 1024, h: 320 });
   },
 };
+
+// the shops with something to sell (the rest open later)
+export const OPEN_SHOPS = new Set(['estates', 'garage', 'outfits']);
 
 // a pretend keyboard that walks you forward (walking yourself in through the door and back out)
 const FORWARD = { axis: () => ({ x: 0, y: 1 }), consume: () => false, running: () => false };
@@ -229,11 +252,12 @@ const MOVE_KEYS = ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'Arro
 const HINT = 'WASD to walk about · <kbd>E</kbd> to use things · <kbd>E</kbd> at the doorway to go back out';
 
 export class Interior {
-  // hooks: onWardrobe() opens the wardrobe; onRest() you slept in your own bed; say(text) a line on screen
-  constructor(renderer, gltf, { ui, onWardrobe = null, onRest = null, say = null }) {
+  // hooks: onWardrobe() opens the wardrobe; onRest() you slept in your own bed; onCounter(spec) a shop's counter;
+  // say(text) a line on screen
+  constructor(renderer, gltf, { ui, onWardrobe = null, onRest = null, onCounter = null, say = null }) {
     this.renderer = renderer;
     this.gltf = gltf;
-    this.hooks = { onWardrobe, onRest, say };
+    this.hooks = { onWardrobe, onRest, onCounter, say };
     this.scene = new THREE.Scene();
     this.scene.background = new THREE.Color(0x1a1f33);
     this.camera = new THREE.PerspectiveCamera(55, innerWidth / innerHeight, 0.05, 50);
@@ -282,6 +306,13 @@ export class Interior {
     this.look = JSON.stringify([prefs.fur, prefs.acc]);
   }
 
+  // a shop's panel closed: step back from the counter
+  shopDone() {
+    this.mirror = false;
+    this.seat = null;
+    this.setHint(HINT);
+  }
+
   // the wardrobe closed: the camera goes back to the room
   mirrorOff() {
     this.mirror = false;
@@ -297,6 +328,7 @@ export class Interior {
   // spec: { kind: 'town' | 'plot' | 'shop', room?, title, owner?, ... }; resolves when you walk back out
   async visit(spec, prefs) {
     await this.blackout(true);
+    this.spec = spec;
     if (this.room) this.scene.remove(this.room);
     this.room = new THREE.Group();
     shell(this.room, this.colliders);
@@ -377,6 +409,16 @@ export class Interior {
       r.rotation.set(0, spot.ry, 0);
       pl.to('warm', { fade: 0.25 });
       this.hooks.say?.('Toasty. The stove warms you right through.');
+    } else if (spot.kind === 'counter') {
+      r.position.set(spot.use[0], 0, spot.use[1]);
+      r.rotation.set(0, spot.ry, 0);
+      pl.to('idle', { fade: 0.2 });
+      if (OPEN_SHOPS.has(this.spec?.key)) {
+        this.seat = { spot, t: 0 };
+        this.mirror = this.spec.key === 'outfits'; // the changing room has a mirror
+        this.hooks.onCounter?.(this.spec);
+      } else this.hooks.say?.(`The ${this.spec?.name ?? 'shop'} opens soon. Come back later!`);
+      if (!this.seat) return;
     } else if (spot.kind === 'wardrobe') {
       this.seat = { spot, t: 0 };
       r.position.set(spot.use[0], 0, spot.use[1]);
