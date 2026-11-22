@@ -1,10 +1,14 @@
-// The minimap (bottom right): north up, the town disc with its paths and landmarks drawn once, then the live dots:
-// townsfolk, other yetis, Flakes (golden ones bigger), your job's target, and you as an arrow.
-import { GATES, WALK_RADIUS, LUCKY_AT } from '../game/world.js';
+// The minimap (bottom right): north up, centred on you, about 70 m round. The whole world is painted once onto a
+// big canvas (snow shaded by height so Mount Frosty reads, the Frozen Lake, the roads, the forest, district names,
+// Old Town's plaza, gates and landmarks); each frame shows the part round you and adds the live dots: townsfolk,
+// other yetis, your job's target (pinned to the rim when it's off the map), and you as an arrow.
+import { GATES, LUCKY_AT } from '../game/world.js';
 import { STATUE_AT } from '../world/statue.js';
+import { HALF, LAKE, ROADS, DISTRICTS, heightAt } from '../../../shared/worldmap.js';
 
-const SIZE = 176; // css px
-const R = 29; // metres from the centre to the rim (the gates sit near it; anything farther is pinned to the rim)
+const SIZE = 176; // css px (the canvas is 2x)
+const R = 70; // metres from you to the rim
+const PPM = 2; // world canvas pixels per metre
 const GATE_ICON = { dash: 'D', race: 'R', snowball: 'A', mystery: '?' };
 
 export class Minimap {
@@ -16,79 +20,92 @@ export class Minimap {
     this.el.appendChild(this.canvas);
     ui.appendChild(this.el);
     this.g = this.canvas.getContext('2d');
-    this.base = this.drawBase();
+    this.world = null; // painted on the first draw (or setTrees), not at load
+    this.trees = [];
     this.t = 0;
   }
 
-  px(x, z) {
-    const k = (SIZE - 10) / R; // canvas px per metre (the canvas is 2x the css size)
-    const d = Math.hypot(x, z);
-    const max = R - 1.2;
-    const s = d > max ? max / d : 1;
-    return [SIZE + x * s * k, SIZE + z * s * k];
+  // the forest, for the green on the map
+  setTrees(trees) {
+    this.trees = trees;
+    this.world = null;
   }
 
-  drawBase() {
+  wx(x) {
+    return (x + HALF) * PPM;
+  }
+
+  paintWorld() {
+    const W = HALF * 2 * PPM;
     const c = document.createElement('canvas');
-    c.width = c.height = SIZE * 2;
+    c.width = c.height = W;
     const g = c.getContext('2d');
-    const [cx, cy] = [SIZE, SIZE];
-    g.save();
+    // snow, shaded by height (8 m cells)
+    const cell = 8;
+    for (let z = -HALF; z < HALF; z += cell) {
+      for (let x = -HALF; x < HALF; x += cell) {
+        const h = heightAt(x + cell / 2, z + cell / 2);
+        const k = Math.max(0, Math.min(1, h / 120));
+        const l = 92 - k * 34;
+        g.fillStyle = `hsl(213, ${30 + k * 12}%, ${l}%)`;
+        g.fillRect(this.wx(x), this.wx(z), cell * PPM + 1, cell * PPM + 1);
+      }
+    }
+    // the lake
     g.beginPath();
-    g.arc(cx, cy, SIZE - 4, 0, Math.PI * 2);
-    g.clip();
-    g.fillStyle = '#16244a';
-    g.fillRect(0, 0, SIZE * 2, SIZE * 2);
-    // the walkable town
-    const k = (SIZE - 10) / R;
-    g.beginPath();
-    g.arc(cx, cy, WALK_RADIUS * k, 0, Math.PI * 2);
-    g.fillStyle = '#dfe9f5';
+    g.arc(this.wx(LAKE.x), this.wx(LAKE.z), LAKE.r * PPM, 0, Math.PI * 2);
+    g.fillStyle = '#8fc8ef';
     g.fill();
-    // paths to the gates and the plaza ring
-    g.strokeStyle = '#b8cce6';
-    g.lineWidth = 9;
+    g.lineWidth = 3;
+    g.strokeStyle = '#5f9fd0';
+    g.stroke();
+    // forest
+    g.fillStyle = '#4f8a78';
+    for (const t of this.trees) g.fillRect(this.wx(t.x) - 2, this.wx(t.z) - 2, 4, 4);
+    // roads
     g.lineCap = 'round';
+    g.lineJoin = 'round';
+    for (const r of ROADS) {
+      g.beginPath();
+      r.pts.forEach(([x, z], i) => (i ? g.lineTo(this.wx(x), this.wx(z)) : g.moveTo(this.wx(x), this.wx(z))));
+      g.lineWidth = r.w * PPM + 4;
+      g.strokeStyle = '#8fa6c7';
+      g.stroke();
+      g.lineWidth = r.w * PPM;
+      g.strokeStyle = '#f4f8fd';
+      g.stroke();
+    }
+    // Old Town: the plaza ring, the paths to the gates, the tree
+    const o = this.wx(0);
+    g.strokeStyle = '#c3d4ea';
+    g.lineWidth = 7 * PPM;
     for (const gt of GATES) {
       g.beginPath();
-      g.moveTo(cx, cy);
-      g.lineTo(...this.px(gt.x, gt.z));
+      g.moveTo(o, o);
+      g.lineTo(this.wx(gt.x), this.wx(gt.z));
       g.stroke();
     }
     g.beginPath();
-    g.arc(cx, cy, 6 * k, 0, Math.PI * 2);
-    g.lineWidth = 7;
-    g.stroke();
-    // the plaza tree
+    g.arc(o, o, 10 * PPM, 0, Math.PI * 2);
+    g.fillStyle = '#c3d4ea';
+    g.fill();
     g.beginPath();
-    g.arc(cx, cy, 3 * k, 0, Math.PI * 2);
+    g.arc(o, o, 3 * PPM, 0, Math.PI * 2);
     g.fillStyle = '#2f6e60';
     g.fill();
     // landmarks
     const label = (x, z, text, bg) => {
-      const [px, py] = this.px(x, z);
+      const px = this.wx(x);
+      const py = this.wx(z);
       g.beginPath();
-      g.arc(px, py, 21, 0, Math.PI * 2);
+      g.arc(px, py, 11, 0, Math.PI * 2);
       g.fillStyle = bg;
       g.fill();
-      g.lineWidth = 4;
+      g.lineWidth = 2.5;
       g.strokeStyle = '#0b1226';
       g.stroke();
       g.fillStyle = '#fff';
-      if (text === 'crown') {
-        g.beginPath();
-        g.moveTo(px - 11, py + 8);
-        g.lineTo(px - 12, py - 7);
-        g.lineTo(px - 5, py - 1);
-        g.lineTo(px, py - 10);
-        g.lineTo(px + 5, py - 1);
-        g.lineTo(px + 12, py - 7);
-        g.lineTo(px + 11, py + 8);
-        g.closePath();
-        g.fill();
-        return;
-      }
-      g.font = '900 23px Nunito, sans-serif';
+      g.font = '900 13px Nunito, sans-serif';
       g.textAlign = 'center';
       g.textBaseline = 'middle';
       g.fillText(text, px, py + 1);
@@ -96,34 +113,51 @@ export class Minimap {
     for (const gt of GATES) label(gt.x * 0.92, gt.z * 0.92, GATE_ICON[gt.id] ?? '•', `#${gt.glow.toString(16).padStart(6, '0')}`);
     label(LUCKY_AT.x, LUCKY_AT.z, '★', '#8657da');
     label(-10.5, 12.5, 'W', '#d9453d');
-    label(STATUE_AT.x, STATUE_AT.z, 'crown', '#c99a24');
-    g.restore();
-    // rim
-    g.beginPath();
-    g.arc(cx, cy, SIZE - 4, 0, Math.PI * 2);
-    g.lineWidth = 7;
-    g.strokeStyle = '#0b1226';
-    g.stroke();
-    // N
-    g.fillStyle = '#7cd8ff';
-    g.font = '900 20px Nunito, sans-serif';
+    label(STATUE_AT.x, STATUE_AT.z, '♛', '#c99a24');
+    // district names
+    g.font = '900 22px Nunito, sans-serif';
     g.textAlign = 'center';
-    g.fillText('N', cx, 24);
+    g.textBaseline = 'middle';
+    g.lineJoin = 'round';
+    for (const d of DISTRICTS) {
+      if (d.id === 'oldtown') continue;
+      g.lineWidth = 6;
+      g.strokeStyle = 'rgba(11,18,38,0.85)';
+      g.strokeText(d.name, this.wx(d.x), this.wx(d.z));
+      g.fillStyle = '#ffd27a';
+      g.fillText(d.name, this.wx(d.x), this.wx(d.z));
+    }
     return c;
   }
 
-  // dots: [{x, z, kind}] kind: player | yeti | snowman | flake | gold | goal | item
+  // dots: [{x, z, kind}] kind: player | yeti | snowman | goal | item
   draw(me, dots, time) {
+    if (!me) return;
+    if (!this.world) this.world = this.paintWorld();
     const g = this.g;
+    const k = (SIZE - 10) / R; // canvas px per metre
     g.clearRect(0, 0, SIZE * 2, SIZE * 2);
-    g.drawImage(this.base, 0, 0);
     g.save();
     g.beginPath();
-    g.arc(SIZE, SIZE, SIZE - 8, 0, Math.PI * 2);
+    g.arc(SIZE, SIZE, SIZE - 4, 0, Math.PI * 2);
     g.clip();
+    g.fillStyle = '#16244a';
+    g.fillRect(0, 0, SIZE * 2, SIZE * 2);
+    // the world round you
+    const span = (SIZE * 2) / k; // metres across the canvas
+    g.drawImage(this.world, this.wx(me.x - span / 2), this.wx(me.z - span / 2), span * PPM, span * PPM, 0, 0, SIZE * 2, SIZE * 2);
+    const px = (x, z) => {
+      let dx = x - me.x;
+      let dz = z - me.z;
+      const d = Math.hypot(dx, dz);
+      const max = R - 2;
+      if (d > max) {
+        dx *= max / d;
+        dz *= max / d;
+      }
+      return [SIZE + dx * k, SIZE + dz * k];
+    };
     const style = {
-      flake: ['#38bdf8', 5],
-      gold: ['#ffcf4a', 9],
       yeti: ['#cfe6ff', 8],
       snowman: ['#ffffff', 8],
       player: ['#2f6bd1', 9],
@@ -131,38 +165,45 @@ export class Minimap {
       goal: ['#ffd27a', 12 + Math.sin(time * 6) * 3],
     };
     for (const d of dots) {
+      const far = Math.hypot(d.x - me.x, d.z - me.z) > R - 2;
+      if (far && d.kind !== 'goal' && d.kind !== 'item') continue; // only the things you're after pin to the rim
       const [color, r] = style[d.kind] ?? style.yeti;
-      const [x, y] = this.px(d.x, d.z);
+      const [x, y] = px(d.x, d.z);
       g.beginPath();
       g.arc(x, y, r, 0, Math.PI * 2);
       g.fillStyle = color;
       g.fill();
-      if (d.kind !== 'flake') {
-        g.lineWidth = 3;
-        g.strokeStyle = '#0b1226';
-        g.stroke();
-      }
-    }
-    // you: an arrow pointing where you face
-    if (me) {
-      const [x, y] = this.px(me.x, me.z);
-      g.save();
-      g.translate(x, y);
-      g.rotate(-me.ry + Math.PI); // yaw 0 faces +z (south, down the map)
-      g.beginPath();
-      g.moveTo(0, -20);
-      g.lineTo(14, 14);
-      g.lineTo(0, 6);
-      g.lineTo(-14, 14);
-      g.closePath();
-      g.fillStyle = '#ffd27a';
-      g.fill();
-      g.lineWidth = 4;
+      g.lineWidth = 3;
       g.strokeStyle = '#0b1226';
       g.stroke();
-      g.restore();
     }
+    // you: an arrow pointing where you face
+    g.save();
+    g.translate(SIZE, SIZE);
+    g.rotate(-me.ry + Math.PI); // yaw 0 faces +z (south, down the map)
+    g.beginPath();
+    g.moveTo(0, -20);
+    g.lineTo(14, 14);
+    g.lineTo(0, 6);
+    g.lineTo(-14, 14);
+    g.closePath();
+    g.fillStyle = '#ffd27a';
+    g.fill();
+    g.lineWidth = 4;
+    g.strokeStyle = '#0b1226';
+    g.stroke();
     g.restore();
+    g.restore();
+    // rim and north
+    g.beginPath();
+    g.arc(SIZE, SIZE, SIZE - 4, 0, Math.PI * 2);
+    g.lineWidth = 7;
+    g.strokeStyle = '#0b1226';
+    g.stroke();
+    g.fillStyle = '#7cd8ff';
+    g.font = '900 20px Nunito, sans-serif';
+    g.textAlign = 'center';
+    g.fillText('N', SIZE, 24);
   }
 
   show(on) {

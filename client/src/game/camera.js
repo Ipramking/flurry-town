@@ -9,6 +9,7 @@ export class FollowCam {
     this.yaw = 0; // 0 = camera behind the player, looking north (-Z)
     this.pitch = 0.24;
     this.dist = 8.2; // the yeti stands about 2.3 m tall
+    this.groundAt = () => 0; // the open world's height map (main.js)
     this.focus = new THREE.Vector3();
     this.mode = 'showcase';
     this.drag = null;
@@ -152,6 +153,8 @@ export class FollowCam {
     );
     if (colliders) this.unblock(desired, colliders);
     this.cam.position.lerp(desired, 1 - Math.exp(-dt * 14));
+    const floor = this.groundAt(this.cam.position.x, this.cam.position.z) + 0.6;
+    if (this.cam.position.y < floor) this.cam.position.y = floor;
     this.cam.lookAt(this.focus.x, this.focus.y + 1.6, this.focus.z);
   }
 }

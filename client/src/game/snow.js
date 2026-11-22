@@ -30,12 +30,14 @@ export class Snowfall {
     this.t += dt;
     const p = this.pos;
     const cx = camera.position.x;
+    const cy = camera.position.y;
     const cz = camera.position.z;
     for (let i = 0; i < this.n; i++) {
       const k = i * 3;
       p[k + 1] -= this.speed[i] * dt * (1 + this.storm * 2.4);
       p[k] += (Math.sin(this.t * 0.7 + this.seed[i]) * 0.25 + this.storm * (5 + Math.sin(this.seed[i]) * 2)) * dt;
-      if (p[k + 1] < 0) p[k + 1] += HEIGHT;
+      if (p[k + 1] < cy - 8) p[k + 1] += HEIGHT;
+      else if (p[k + 1] > cy - 8 + HEIGHT) p[k + 1] -= HEIGHT;
       if (p[k] - cx > SIZE / 2) p[k] -= SIZE;
       else if (p[k] - cx < -SIZE / 2) p[k] += SIZE;
       if (p[k + 2] - cz > SIZE / 2) p[k + 2] -= SIZE;

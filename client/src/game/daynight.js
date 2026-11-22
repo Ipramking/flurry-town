@@ -125,7 +125,7 @@ export class DayNight {
     this.moonDisc.scale.setScalar(30);
     scene.add(this.sunDisc, this.moonDisc);
 
-    scene.fog = new THREE.Fog(0xcfe5fa, 55, 230);
+    scene.fog = new THREE.Fog(0xcfe5fa, 70, 430); // far enough to see Mount Frosty from the plaza
     this.emissives = [];
     this.state = { phase: 0, day: 1, label: 'Day', clock: '12:00' };
   }

@@ -1,9 +1,11 @@
-// The starter town, built in code (owner allowed code-built environments; characters stay in Blender).
+// Old Town, built in code: the plaza, the gates, the cabins, the stalls and the Lucky Igloo, in the middle of the
+// open world (the ground, the mountains and the forest beyond are game/terrain.js and game/forest.js).
 // Static scenery is merged per material (few draw calls) and inked by the toon pipeline.
 import * as THREE from 'three';
 import { flakeGeometry } from './flake-shape.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { mat } from './palette.js';
+import { BOUND } from '../../../shared/worldmap.js';
 
 export const GATES = [
   { id: 'dash', name: 'Avalanche Dash', x: 0, z: -24, ry: 0, theme: 'Ice', glow: 0x7cd8ff, opens: 'M3' },
@@ -11,7 +13,7 @@ export const GATES = [
   { id: 'snowball', name: 'Yeti Arena', x: -24, z: 0, ry: Math.PI / 2, theme: 'Red', glow: 0xff6a5c, opens: 'M6' },
   { id: 'mystery', name: 'Mystery Gate', x: 0, z: 24, ry: Math.PI, theme: 'Purple', glow: 0xb48cff, opens: 'M3' },
 ];
-export const WALK_RADIUS = 44;
+export const WALK_RADIUS = BOUND; // the whole open world
 export const LUCKY_AT = { x: 10.5, z: 12.5 }; // the Lucky Igloo (prize wheel)
 
 function mulberry32(a) {
@@ -110,18 +112,13 @@ export function buildTown({ quality = 'high' } = {}) {
   const colliders = [];
   const T = new Batcher(0.025); // buildings and props
   const F = new Batcher(0.02); // flat ground marks
-  const FAR = new Batcher(0.08); // mountains
 
   // cam: how big it is to the camera ({ crown, tall }); without it the camera assumes a tree (or a lamp, if thin)
   const circle = (x, z, r, cam = null) => colliders.push({ type: 'c', x, z, r, ...(cam ?? {}) });
   const box = (x, z, hw, hd, ry) => colliders.push({ type: 'b', x, z, hw, hd, ry });
   const at = (base, x, y, z, ry = 0, sx = 1, sy = sx, sz = sx, rx = 0, rz = 0) => base.clone().multiply(M(x, y, z, ry, sx, sy, sz, rx, rz));
 
-  // ground, plaza and paths
-  const ground = new THREE.Mesh(new THREE.CircleGeometry(170, 72).rotateX(-Math.PI / 2), mat('Snow'));
-  ground.userData.outline = 0;
-  ground.receiveShadow = true;
-  root.add(ground);
+  // plaza and paths (the ground itself is the open world's terrain)
   const chimneys = [];
   const glows = []; // [x, y, z, colour, size in metres] for the halo sprites
   const glowAt = (v, hex, s) => glows.push([v.x, v.y, v.z, hex, s]);
@@ -308,13 +305,6 @@ export function buildTown({ quality = 'high' } = {}) {
     }
   }
 
-  // snowbank ring marks the edge of town
-  for (let i = 0; i < 70; i++) {
-    const a = (i / 70) * Math.PI * 2;
-    const r = WALK_RADIUS + 1.6 + rnd() * 0.8;
-    T.add(new THREE.SphereGeometry(1, 10, 7), 'Snow', M(Math.cos(a) * r, 0.1, Math.sin(a) * r, rnd() * 6, 1.6 + rnd() * 0.8, 0.55 + rnd() * 0.35, 1.3 + rnd() * 0.6));
-  }
-
   // soft snow drifts so open ground isn't flat (walk-through, no colliders)
   for (let i = 0; i < 34; i++) {
     const a = rnd() * Math.PI * 2;
@@ -342,33 +332,15 @@ export function buildTown({ quality = 'high' } = {}) {
     circle(x, z, s + 0.2, { crown: s + 0.25, tall: s * 1.3 + 0.2 });
   }
 
-  // mountains far away
-  for (let i = 0; i < 16; i++) {
-    const a = (i / 16) * Math.PI * 2 + rnd() * 0.2;
-    const r = 120 + rnd() * 30;
-    const rad = 30 + rnd() * 18;
-    const h = 30 + rnd() * 26; // low enough that the night aurora shows above the ridges
-    const x = Math.cos(a) * r;
-    const z = Math.sin(a) * r;
-    FAR.add(new THREE.ConeGeometry(rad, h, 7), 'Rock', M(x, h / 2, z, rnd() * 3));
-    FAR.add(new THREE.ConeGeometry(rad * 0.42, h * 0.42, 7), 'Snow', M(x, h * 0.79 + 0.5, z, rnd() * 3));
-  }
-
   const town = T.build();
   town.traverse((o) => o.isMesh && (o.castShadow = o.receiveShadow = true));
   const flat = F.build();
   flat.traverse((o) => o.isMesh && (o.receiveShadow = true));
-  root.add(town, flat, FAR.build());
+  root.add(town, flat);
 
-  // pine forest (instanced: three draw calls for every tree)
+  // a few pines inside Old Town (instanced: three draw calls); the forest beyond is game/forest.js
   const trees = [];
-  const nForest = quality === 'low' ? 120 : 280;
-  for (let i = 0; i < nForest; i++) {
-    const a = rnd() * Math.PI * 2;
-    const r = WALK_RADIUS + 4 + rnd() * 32;
-    trees.push([Math.cos(a) * r, Math.sin(a) * r, 0.9 + rnd() * 0.8]);
-  }
-  for (let i = 0; i < 40 && trees.length < nForest + 18; i++) {
+  for (let i = 0; i < 40 && trees.length < 18; i++) {
     const a = rnd() * Math.PI * 2;
     const r = 13 + rnd() * 28;
     const x = Math.cos(a) * r;

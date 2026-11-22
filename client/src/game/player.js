@@ -69,6 +69,7 @@ export class Player {
     this.active = null;
     this.activeName = null;
     this.to('idle', { fade: 0 });
+    this.groundAt = () => 0; // main.js hands over the open world's height map
   }
 
   to(name, opts) {
@@ -110,11 +111,19 @@ export class Player {
       p.x *= WALK_RADIUS / r;
       p.z *= WALK_RADIUS / r;
     }
+    const ground = this.groundAt(p.x, p.z);
+    if (this.onGround) {
+      // walking: follow the ground down slopes (a small drop), walk off anything bigger
+      if (p.y - ground > 0.45) {
+        this.onGround = false;
+        this.vy = 0;
+      } else p.y = ground;
+    }
     if (!this.onGround) {
       this.vy -= GRAVITY * dt;
       p.y += this.vy * dt;
-      if (p.y <= 0) {
-        p.y = 0;
+      if (p.y <= ground) {
+        p.y = ground;
         this.vy = 0;
         this.onGround = true;
       }

@@ -19,6 +19,9 @@ import { DayNight, phaseNow } from './game/daynight.js';
 import { Snowfall } from './game/snow.js';
 import { ChimneySmoke, Glows, Puffs } from './game/fx.js';
 import { Tracks, MARK } from './game/tracks.js';
+import { Terrain } from './game/terrain.js';
+import { Forest } from './game/forest.js';
+import { heightAt, onLake, LAKE } from '../../shared/worldmap.js';
 import { Input } from './game/input.js';
 import { FollowCam } from './game/camera.js';
 import { Player } from './game/player.js';
@@ -101,6 +104,22 @@ async function boot() {
   applyToon(town.root);
   scene.add(town.root);
   dayNight.collectEmissives(town.root);
+  // the open world round Old Town: the ground (near squares detailed, far ones simple) and the forest
+  const terrain = new Terrain();
+  applyToon(terrain.group);
+  terrain.afterToon();
+  scene.add(terrain.group);
+  const forest = new Forest();
+  applyToon(forest.group);
+  scene.add(forest.group);
+  const treeBodies = [];
+  // where feet land: Old Town's raised plaza and paths, the ice on the lake, otherwise the terrain
+  const groundAt = (x, z) => {
+    const t = town.groundAt(x, z);
+    if (t > 0) return t;
+    const h = heightAt(x, z);
+    return onLake(x, z) ? Math.max(h, LAKE.y) : h;
+  };
   const snow = new Snowfall(scene, 1500);
   const smoke = new ChimneySmoke(scene, town.chimneys);
   const glows = new Glows(scene, town.glows);
@@ -109,7 +128,9 @@ async function boot() {
   follow.showcase = SHOWCASE_AT;
   const hud = new Hud(ui);
   const minimap = new Minimap(ui);
+  minimap.setTrees(forest.trees);
   minimap.show(false);
+  follow.groundAt = groundAt;
   const trophyCase = new TrophyCase(ui);
   // settings: mouse look, volumes, shadows (applied now, and live as they change)
   const settings = new Settings(ui, {
@@ -191,13 +212,15 @@ async function boot() {
   // multiplayer: other players + bots, Flakes, chat, live board (the town still works if the server is down)
   const tags = new Tags(ui);
   const remotes = new Remotes(scene, gltf, tags);
+  remotes.groundAt = groundAt;
   const net = new Net();
   // townsfolk: snowmen at their posts (yeti NPCs come through remotes), talk, jobs, snowballs
   const puffs = new Puffs(scene, 260);
   const tracks = new Tracks(scene); // footprints and slide trails in the snow
-  tracks.groundAt = town.groundAt;
+  tracks.groundAt = groundAt;
   let airborne = false;
   const snowmen = new Snowmen(scene, snowGltf, tags, town.colliders);
+  snowmen.groundAt = groundAt;
   const markers = new Markers(scene, puffs);
   const statue = new Statue(scene, gltf); // the Avalanche Dash record holder, in gold
   // the Wardrobe stall: wear free looks, buy premium ones (minted to your wallet)
@@ -622,10 +645,11 @@ async function boot() {
     title?.hide();
     yeti.actions.wave?.stop();
     player = new Player(yeti);
+    player.groundAt = groundAt;
     player.root.position.copy(town.spawn);
     if (P.has('at')) {
       const [x, z] = P.get('at').split(',').map(Number);
-      player.root.position.set(x, 0, z);
+      player.root.position.set(x, groundAt(x, z), z);
     }
     player.root.rotation.y = Math.PI;
     follow.yaw = 0;
@@ -710,7 +734,11 @@ async function boot() {
     }
     if (player && input.enabled && input.pressed.has('KeyM')) hud.toast(sound.toggleMute() ? 'Sound off (M)' : 'Sound on (M)', 1600);
     const wasGround = player?.onGround;
-    if (player) player.update(dt, input, follow.yaw, town.colliders, remotes.bodies());
+    if (player) {
+      // bodies you can't walk through: other yetis, and the tree trunks round you
+      const pp = player.root.position;
+      player.update(dt, input, follow.yaw, town.colliders, remotes.bodies().concat(forest.colliders(pp.x, pp.z, treeBodies)));
+    }
     if (player) {
       // footsteps in the snow, a whoosh on jumps, a thump on landing
       const pp = player.root.position;
@@ -741,6 +769,8 @@ async function boot() {
       sound.setNight(1 - st.day);
     }
     snow.update(dt, camera);
+    terrain.update(camera.position);
+    forest.update(camera.position);
     smoke.update(dt, st.day, time);
     glows.update(st.day);
     if (bloom) {

@@ -14,6 +14,7 @@ export class Snowmen {
     this.tags = tags;
     this.colliders = colliders;
     this.map = new Map();
+    this.groundAt = () => 0; // the open world's height map (main.js)
   }
 
   add({ id, npc, name, role, hat, scarf, x, z, ry, a = 'idle' }) {
@@ -103,11 +104,13 @@ export class Snowmen {
           }
         }
         const k = s1.t > s0.t ? Math.min(1, Math.max(0, (rt - s0.t) / (s1.t - s0.t))) : 1;
-        r.root.position.set(s0.x + (s1.x - s0.x) * k, 0, s0.z + (s1.z - s0.z) * k);
+        const sx = s0.x + (s1.x - s0.x) * k;
+        const sz = s0.z + (s1.z - s0.z) * k;
+        r.root.position.set(sx, this.groundAt(sx, sz), sz);
         let d = s1.ry - r.root.rotation.y;
         d = Math.atan2(Math.sin(d), Math.cos(d));
         r.root.rotation.y += d * Math.min(1, dt * 8);
-        r.tagPos.set(r.root.position.x, 0.1, r.root.position.z);
+        r.tagPos.set(r.root.position.x, r.root.position.y + 0.1, r.root.position.z);
         r.col.x = r.root.position.x;
         r.col.z = r.root.position.z;
         if (s1.moving !== r.moving) {

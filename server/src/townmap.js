@@ -1,7 +1,9 @@
+import { BOUND } from '../../shared/worldmap.js';
+
 // Server-side knowledge of the town layout (must match client/src/game/world.js):
 // a walk graph for bots (plaza ring + the four gate paths) and places where Flakes can appear.
 // Coordinates are metres, x east, z south; gates at (0,-24) north, (24,0) east, (-24,0) west, (0,24) south.
-export const WALK_RADIUS = 44;
+export const WALK_RADIUS = BOUND; // the whole open world (shared/worldmap.js)
 
 const ring = [];
 for (let k = 0; k < 8; k++) {

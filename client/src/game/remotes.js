@@ -66,6 +66,7 @@ export class Tags {
 
 export class Remotes {
   constructor(scene, gltf, tags) {
+    this.groundAt = () => 0; // the open world's height map (main.js)
     this.scene = scene;
     this.gltf = gltf;
     this.tags = tags;
@@ -184,7 +185,9 @@ export class Remotes {
       }
       const k = s1.t > s0.t ? Math.min(1, Math.max(0, (rt - s0.t) / (s1.t - s0.t))) : 1;
       const root = r.yeti.root;
-      root.position.set(s0.x + (s1.x - s0.x) * k, 0, s0.z + (s1.z - s0.z) * k);
+      const rx = s0.x + (s1.x - s0.x) * k;
+      const rz = s0.z + (s1.z - s0.z) * k;
+      root.position.set(rx, this.groundAt(rx, rz), rz);
       root.rotation.y = lerpAngle(s0.ry, s1.ry, k);
       const speed = s1.t > s0.t ? Math.hypot(s1.x - s0.x, s1.z - s0.z) / ((s1.t - s0.t) / 1000) : 0;
       if (s1.a === 'walk') r.anim.to('walk', { timeScale: Math.max(0.6, speed / 1.5) });
