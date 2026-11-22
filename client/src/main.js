@@ -254,12 +254,12 @@ async function boot() {
   tracks.groundAt = groundAt;
   let airborne = false;
   let rideCam = null; // the camera distance to go back to after a ride
+  const AUTO_FORWARD = { axis: () => ({ x: 0, y: 1 }), consume: () => false, running: () => false }; // walking yourself a few steps
   const snowmen = new Snowmen(scene, snowGltf, tags, town.colliders);
   snowmen.groundAt = groundAt;
   const markers = new Markers(scene, puffs);
   const statue = new Statue(scene, gltf); // the Avalanche Dash record holder, in gold
   // the Wardrobe stall: wear free looks, buy premium ones (minted to your wallet)
-  const WARDROBE_AT = { x: -10.5, z: 12.5 };
   let owned = new Set();
   let myFlakes = 0;
   const wearLook = (look, { tell = true } = {}) => {
@@ -267,6 +267,7 @@ async function boot() {
     savePrefs(prefs);
     tintFur(yeti.root, `#${look.fur}`);
     dress(yeti.root, look.acc);
+    inside?.restyle(prefs);
     if (tell && net.ready) net.send({ t: 'look', fur: look.fur, acc: look.acc });
   };
   // the Lucky Igloo: a prize wheel drawn on Sui (wallets only)
@@ -293,8 +294,25 @@ async function boot() {
       // the camera goes back where it was before the mirror
       if (mirror) Object.assign(follow, mirror);
       mirror = null;
+      if (mode === 'inside') inside?.mirrorOff();
     },
   });
+  // the wardrobe: in your room at the Snowdrift Inn (and later in your own igloo)
+  const openWardrobe = () => {
+    input.enabled = false;
+    input.keys.clear();
+    wardrobe.open({ look: { fur: prefs.fur, acc: prefs.acc ?? [] }, owned, flakes: myFlakes, guest: !!me?.guest });
+  };
+  // a sleep in your bed: rested (jobs pay more for a while), and you start at the inn next time
+  const slept = () => {
+    try {
+      localStorage.setItem('ft.bed', 'inn');
+    } catch {
+      /* no storage: you just start in the plaza */
+    }
+    if (net.ready) net.send({ t: 'rest' });
+    else hud.toast('A good sleep. You start at the inn next time.', 3200);
+  };
   let mirror = null; // the camera before the Wardrobe turned it round to face you
   const dialogue = new Dialogue(ui, {
     onChoose: (npc, c) => {
@@ -420,6 +438,9 @@ async function boot() {
       hud.toast(v.kind === 'sled' ? 'On the sled: steer with A D, S to brake, find a slope! F to get off' : 'On the snowmobile: W to go, S to brake, A D to steer. F to get off', 3200);
     }
   });
+  net.on('rested', (m) => {
+    hud.toast(m.bonus ? `Well rested! Jobs pay ${Math.round(m.bonus * 100)}% more for ${Math.round(m.mins)} minutes. You'll start at the inn next time.` : 'A good sleep. You start at the inn next time.', 4500);
+  });
   net.on('spun', (m) => {
     if (typeof m.spinsLeft === 'number') spinsLeft = m.spinsLeft;
     lucky.result(m);
@@ -501,12 +522,24 @@ async function boot() {
   let mode = 'town';
   let me = null;
   // inside an igloo: its own little scene, like a mini-game (game/interior.js)
+  // your yeti walks itself a few steps: { yaw: the way it walks, t: for how long }
+  let autoWalk = null;
+  const walkFor = (yaw, t) =>
+    new Promise((done) => {
+      autoWalk = { yaw, t, done };
+    });
   const enterIgloo = async (ig) => {
-    if (mode !== 'town') return;
-    if (!inside) inside = new Interior(renderer, gltf, { ui });
+    if (mode !== 'town' || autoWalk) return;
+    if (!inside) inside = new Interior(renderer, gltf, { ui, onWardrobe: openWardrobe, onRest: slept, say: (text) => hud.toast(text, 3000) });
+    // in through the tunnel first, then the room (where you walk on in)
+    const pp = player.root.position;
+    hud.prompt(null);
+    input.keys.clear();
+    await walkFor(Math.atan2(ig.x - pp.x, ig.z - pp.z), 0.6);
+    // everyone else: you've gone in (you're not left standing at the door)
+    if (net.ready) net.send({ t: 'move', x: pp.x, z: pp.z, ry: player.root.rotation.y, a: 'inside' });
     mode = 'inside';
     input.keys.clear();
-    hud.prompt(null);
     hud.el.style.display = 'none';
     tags.layer.style.display = 'none';
     await inside.visit(ig, prefs);
@@ -515,6 +548,14 @@ async function boot() {
     tags.layer.style.display = '';
     input.keys.clear();
     clock.update();
+    // out of the door and a couple of steps away from it, with the camera behind you
+    if (ig.door) {
+      const out = Math.atan2(ig.door.x - ig.x, ig.door.z - ig.z);
+      player.root.position.set(ig.door.x - Math.sin(out) * 0.8, groundAt(ig.door.x, ig.door.z), ig.door.z - Math.cos(out) * 0.8);
+      player.root.rotation.y = out;
+      follow.yaw = out + Math.PI;
+      walkFor(out, 0.6);
+    }
   };
   const OPEN = new Set(['dash', 'race', 'mystery', 'snowball']); // the west gate is the Yeti Arena (Ice Sumo)
   const enterGame = async (gateId) => {
@@ -655,6 +696,9 @@ async function boot() {
     get quest() {
       return quest;
     },
+    get inside() {
+      return inside;
+    },
     get dialogueOpen() {
       return dialogue.isOpen;
     },
@@ -692,10 +736,10 @@ async function boot() {
     el.innerHTML = `<h2>Welcome to Flurry Town!</h2>
       <ul>
         <li><b>WASD</b> to walk, <b>Shift</b> to run, <b>Space</b> to jump, <b>1–6</b> to emote, <b>Enter</b> to chat</li>
-        <li>Grab the glowing <b>Flakes</b>. Talk to townsfolk with <b>E</b>: they have jobs, and they remember you</li>
+        <li>Earn <b>Flakes</b> by working: talk to townsfolk with <b>E</b>. They have jobs, and they remember you</li>
         <li><b>Click</b> the world and move the mouse to look around (<b>Esc</b> frees the cursor), <b>wheel</b> to zoom</li>
         <li>Gates: north <b>Avalanche Dash</b>, east <b>Snow Race</b>, west <b>Yeti Arena</b>, south <b>Mystery</b></li>
-        <li>South-east of the plaza: the <b>Lucky Igloo</b>. South-west: the <b>Wardrobe</b>. The map is bottom right</li>
+        <li>South-east of the plaza: the <b>Lucky Igloo</b>. Your free room (bed and wardrobe) is at the <b>Snowdrift Inn</b>. The map is bottom right</li>
         <li><b>T</b> shows your trophies: earn them in the games and around town, minted to your wallet</li>
       </ul>
       <button class="btn primary">Let's go! <kbd>Enter</kbd></button>`;
@@ -732,6 +776,20 @@ async function boot() {
     }
     player.root.rotation.y = Math.PI;
     follow.yaw = 0;
+    let bed = null;
+    try {
+      bed = localStorage.getItem('ft.bed');
+    } catch {
+      /* no storage */
+    }
+    const innIg = bed === 'inn' && !P.has('at') ? igloos.list.find((i) => i.inn && i.door) : null;
+    if (innIg) {
+      // you slept at the inn: you wake up outside its door
+      const out = Math.atan2(innIg.door.x - innIg.x, innIg.door.z - innIg.z);
+      player.root.position.set(innIg.door.x + Math.sin(out) * 1.2, groundAt(innIg.door.x, innIg.door.z), innIg.door.z + Math.cos(out) * 1.2);
+      player.root.rotation.y = out;
+      follow.yaw = out + Math.PI;
+    }
     follow.follow(player.root.position);
     camera.position.set(player.root.position.x, 4, player.root.position.z + 8);
     input.enabled = true;
@@ -918,6 +976,14 @@ async function boot() {
             follow.yaw += dy * (1 - Math.exp(-dt * (1.2 + spd * 0.28)));
           }
         }
+      } else if (autoWalk) {
+        autoWalk.t -= dt;
+        player.update(dt, AUTO_FORWARD, autoWalk.yaw + Math.PI, town.colliders, null);
+        if (autoWalk.t <= 0) {
+          const { done } = autoWalk;
+          autoWalk = null;
+          done();
+        }
       } else {
         // a long frame walks in two halves (no stepping through things)
         const bodies = remotes.bodies().concat(forest.colliders(pp.x, pp.z, treeBodies), vehicles.bodies());
@@ -1085,16 +1151,6 @@ async function boot() {
       } else if (near) {
         prompt = open ? `Press E · ${near.name}` : `${near.name} · opening soon`;
         if (open && input.consume('KeyE') && !hud.chatOpen) enterGame(near.id === 'snowball' ? 'arena' : near.id);
-      } else if (!wardrobe.isOpen && Math.hypot(p.x - WARDROBE_AT.x, p.z - WARDROBE_AT.z) < 4.3) {
-        prompt = 'Press E · Wardrobe';
-        if (input.consume('KeyE') && !hud.chatOpen) {
-          input.enabled = false;
-          input.keys.clear();
-          // a mirror: the camera swings round to your front and closes in, so you see each look as you try it
-          mirror = { yaw: follow.yaw, pitch: follow.pitch, dist: follow.dist };
-          Object.assign(follow, { yaw: player.root.rotation.y, pitch: 0.12, dist: 4.2 });
-          wardrobe.open({ look: { fur: prefs.fur, acc: prefs.acc ?? [] }, owned, flakes: myFlakes, guest: !!me?.guest });
-        }
       }
       hud.prompt(prompt);
       hud.stats(showStats ? `${window.__fps} fps · ${renderer.info.render.calls} draws · ${Math.round(renderer.info.render.triangles / 1000)}k tris · ${useBloom ? 'bloom' : 'no bloom'}` : '');

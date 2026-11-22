@@ -192,14 +192,15 @@ export class Remotes {
       const speed = s1.t > s0.t ? Math.hypot(s1.x - s0.x, s1.z - s0.z) / ((s1.t - s0.t) / 1000) : 0;
       if (s1.a === 'walk') r.anim.to('walk', { timeScale: Math.max(0.6, speed / 1.5) });
       else if (s1.a === 'run') r.anim.to('run', { timeScale: Math.max(0.8, speed / 3.4) });
-      else r.anim.to(s1.a, { once: ['jump', 'throw', 'mount', 'dismount', 'sitdown', 'standup'].includes(s1.a) });
+      else if (s1.a !== 'inside') r.anim.to(s1.a, { once: ['jump', 'throw', 'mount', 'dismount', 'sitdown', 'standup', 'chairsit', 'chairup'].includes(s1.a) });
+      r.inside = s1.a === 'inside'; // in an igloo: not out here at its door
 
       // someone walking right past the camera would fill the screen: hide them while they're that close
       const dc = Math.hypot(camera.position.x - root.position.x, camera.position.y - root.position.y - 1, camera.position.z - root.position.z);
-      const show = r.lod !== 'far' && dc > 1.5;
+      const show = r.lod !== 'far' && dc > 1.5 && !r.inside;
       if (root.visible !== show) root.visible = show;
       if (r.lod !== 'far') r.yeti.mixer.update(dt);
-      if (r.tagged || r.tag.until) this.tags.place(r.tag, root.position, camera, now, w, h, 26);
+      if ((r.tagged || r.tag.until) && !r.inside) this.tags.place(r.tag, root.position, camera, now, w, h, 26);
       else r.tag.el.style.display = 'none';
     }
   }
@@ -209,7 +210,7 @@ export class Remotes {
     const out = (this._bodies ??= []);
     out.length = 0;
     for (const r of this.map.values()) {
-      if (r.lod === 'far') continue;
+      if (r.lod === 'far' || r.inside) continue;
       r.body.x = r.yeti.root.position.x;
       r.body.z = r.yeti.root.position.z;
       out.push(r.body);

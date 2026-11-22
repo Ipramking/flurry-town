@@ -58,6 +58,11 @@ const sunUp = () => Math.sin((((Date.now() / 1000) % 1440) / 1440 - 0.25) * Math
 const GHOST_MS = 45000; // no message for this long: they're gone (the client sends a heartbeat every 10 s)
 const YETI_MOOD = { happy: 'cheer', wave: 'wave', grumpy: 'talk', talk: 'talk', sad: 'idle' };
 
+// sleeping in your bed: jobs pay this much more (0.2 = 20%) for this long, at most once every so often
+const REST_BONUS = 0.2;
+const REST_FOR = 10 * 60 * 1000;
+const REST_EVERY = 20 * 60 * 1000;
+
 // the animations of someone sat on a vehicle (their moves carry the vehicle with them)
 const SEATED = new Set(['ride', 'rideidle', 'sled', 'sledidle']);
 
@@ -383,7 +388,7 @@ export class TownRoom extends DurableObject {
     for (const b of this.bots) out.push(b);
     for (const w of this.walkers ?? []) out.push(w);
     for (const s of this.snowmen) if (!s.down) out.push(s);
-    for (const p of this.players.values()) out.push(p);
+    for (const p of this.players.values()) if (p.a !== 'inside') out.push(p); // someone in an igloo isn't at its door
     for (const v of this.vehicles.values()) if (!v.rider) out.push(v);
     return out;
   }
@@ -627,6 +632,14 @@ export class TownRoom extends DurableObject {
       this.broadcast({ t: 'veh', id: v.id, rider: p.id, x: r2(v.x), z: r2(v.z), ry: r2(v.ry) });
     } else if (m.t === 'dismount') {
       this.dismount(p, m);
+    } else if (m.t === 'rest') {
+      // a night in your own bed (the inn's, for now): rested, so jobs pay a little more for a while
+      const now = Date.now();
+      if (p.a === 'inside' && now - (p.restAt ?? 0) > REST_EVERY) {
+        p.restAt = now;
+        p.restedUntil = now + REST_FOR;
+        this.send(ws, { t: 'rested', bonus: REST_BONUS, mins: REST_FOR / 60000 });
+      } else this.send(ws, { t: 'rested', bonus: 0, mins: 0 });
     } else if (m.t === 'horn') {
       // a snowmobile's horn: everyone nearby hears it (at most a few a second)
       if (!p.v || p.hornAt > Date.now() - 400) return;
@@ -1013,7 +1026,8 @@ export class TownRoom extends DurableObject {
       }
       this.quests.delete(p.id);
       for (const id of q.items.keys()) this.send(ws, { t: 'item', id, on: 0 });
-      const credited = await this.reward(ws, p, q.job.reward * (this.events.aurora ? 2 : 1), `npc:${q.giver}`);
+      const rested = (p.restedUntil ?? 0) > Date.now() ? 1 + REST_BONUS : 1;
+      const credited = await this.reward(ws, p, Math.round(q.job.reward * (this.events.aurora ? 2 : 1) * rested), `npc:${q.giver}`);
       if (p.guest) (p.jobsDone ??= new Set()).add(q.giver);
       else this.ledger().setNpcJob(p.addr, q.giver, today(), q.job.kind, true).catch(() => {});
       const r = await this.npcEvent(q.giver, p, 'mission', q.job.title);

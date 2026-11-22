@@ -2,7 +2,7 @@
 // big canvas (snow shaded by height so Mount Frosty reads, the Frozen Lake, the roads, the forest, district names,
 // Old Town's plaza, gates and landmarks); each frame shows the part round you and adds the live dots: townsfolk,
 // other yetis, your job's target (pinned to the rim when it's off the map), and you as an arrow.
-import { GATES, LUCKY_AT } from '../game/world.js';
+import { GATES, LUCKY_AT, TOWN_IGLOOS } from '../game/world.js';
 import { STATUE_AT } from '../world/statue.js';
 import { HALF, LAKE, ROADS, DISTRICTS, heightAt } from '../../../shared/worldmap.js';
 
@@ -105,14 +105,15 @@ export class Minimap {
       g.strokeStyle = '#0b1226';
       g.stroke();
       g.fillStyle = '#fff';
-      g.font = '900 13px Nunito, sans-serif';
+      g.font = `900 ${text.length > 1 ? 10 : 13}px Nunito, sans-serif`;
       g.textAlign = 'center';
       g.textBaseline = 'middle';
       g.fillText(text, px, py + 1);
     };
     for (const gt of GATES) label(gt.x * 0.92, gt.z * 0.92, GATE_ICON[gt.id] ?? '•', `#${gt.glow.toString(16).padStart(6, '0')}`);
     label(LUCKY_AT.x, LUCKY_AT.z, '★', '#8657da');
-    label(-10.5, 12.5, 'W', '#d9453d');
+    const inn = TOWN_IGLOOS.find((i) => i.inn);
+    if (inn) label(inn.x, inn.z, 'Inn', '#d9453d');
     label(STATUE_AT.x, STATUE_AT.z, '♛', '#c99a24');
     // district names
     g.font = '900 22px Nunito, sans-serif';

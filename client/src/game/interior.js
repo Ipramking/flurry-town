@@ -1,11 +1,14 @@
-// Inside an igloo (Phase 2): press E at a door and you're in a warm round room with your own yeti to walk about:
-// ice-block walls, a rug, a stove with a fire, a lantern, a window, and furniture to suit whose igloo it is
-// (the townsfolk's homes, Mochi's bakery, the Coding HQ's desks and screens, a bare plot with a for-sale board, a
-// shop with a counter). A room camera frames you; E at the doorway takes you back out. Works like the mini-games:
-// its own scene, drawn instead of the town while you're in.
+// Inside an igloo (Phase 2, refined in R2): press E at a door and your yeti walks in, through the doorway and on into
+// the middle of a warm round room: ice-block walls, a rug, a stove with a fire, a lantern, a window, and furniture to
+// suit whose igloo it is (the townsfolk's homes, Mochi's bakery, the Coding HQ's desks and screens, the Snowdrift Inn's
+// room for visitors, a bare plot with a for-sale board, a shop with a counter).
+// The furniture is for using: walk up and press E to sit on a chair, warm your hands at the stove, open the wardrobe
+// (the inn and your own home), or sleep in the bed (only yours: wake up rested, and you start there next time).
+// A room camera frames you; E at the doorway walks you back out. Works like the mini-games: its own scene, drawn
+// instead of the town while you're in.
 import * as THREE from 'three';
-import { applyToon } from '../toon.js';
-import { makeYeti } from './yeti.js';
+import { applyToon, tintFur } from '../toon.js';
+import { makeYeti, dress } from './yeti.js';
 import { Player } from './player.js';
 import { M, textTexture } from './world.js';
 import { mat } from './palette.js';
@@ -70,6 +73,12 @@ function shell(g, colliders) {
   colliders.length = 0;
 }
 
+// a point in front of a piece of furniture (its local +z), in the room
+const front = (x, z, ry, d) => [x + Math.sin(ry) * d, z + Math.cos(ry) * d];
+
+// spots: the things in a room you can use (filled by the room builders; in room units, scaled with the room)
+let SPOTS = [];
+
 function stove(g, colliders, x, z, ry) {
   const b = M(x, 0, z, ry);
   const at = (px, py, pz) => b.clone().multiply(M(px, py, pz));
@@ -77,6 +86,44 @@ function stove(g, colliders, x, z, ry) {
   add(g, new THREE.BoxGeometry(0.6, 0.4, 0.05), 'EmitWarm', at(0, 0.45, 0.41), 0);
   add(g, new THREE.CylinderGeometry(0.12, 0.12, H, 8), 'RockDark', at(0, 0.9 + H / 2 - 0.5, -0.15));
   colliders.push({ type: 'c', x, z, r: 0.75 });
+  SPOTS.push({ kind: 'warm', x, z, ry: ry + Math.PI, use: front(x, z, ry, 1.25), label: 'Warm up by the stove' });
+}
+
+// a chair facing ry (its back behind the sitter), with a cushion
+function chair(g, colliders, x, z, ry, cushion = 'Red', wood = 'Wood') {
+  const b = M(x, 0, z, ry);
+  const at = (px, py, pz) => b.clone().multiply(M(px, py, pz));
+  add(g, new THREE.BoxGeometry(0.62, 0.07, 0.6), wood, at(0, 0.34, 0));
+  add(g, new THREE.BoxGeometry(0.56, 0.06, 0.52), cushion, at(0, 0.4, 0.02));
+  for (const [lx, lz] of [[-0.26, -0.24], [0.26, -0.24], [-0.26, 0.24], [0.26, 0.24]]) add(g, new THREE.BoxGeometry(0.06, 0.34, 0.06), 'WoodDark', at(lx, 0.17, lz));
+  add(g, new THREE.BoxGeometry(0.62, 0.6, 0.07), wood, at(0, 0.67, -0.28));
+  colliders.push({ type: 'c', x, z, r: 0.34 });
+  SPOTS.push({ kind: 'sit', x, z, ry, use: front(x, z, ry, 0.62), label: 'Sit down' });
+}
+
+// a deep armchair, padded all round
+function armchair(g, colliders, x, z, ry, color = 'Teal') {
+  const b = M(x, 0, z, ry);
+  const at = (px, py, pz) => b.clone().multiply(M(px, py, pz));
+  add(g, new THREE.BoxGeometry(0.9, 0.36, 0.8), color, at(0, 0.18, 0));
+  add(g, new THREE.BoxGeometry(0.66, 0.08, 0.66), 'Snow', at(0, 0.4, 0.05));
+  add(g, new THREE.BoxGeometry(0.9, 0.62, 0.18), color, at(0, 0.6, -0.33));
+  for (const sx of [-0.4, 0.4]) add(g, new THREE.BoxGeometry(0.14, 0.26, 0.76), color, at(sx, 0.5, 0.0));
+  colliders.push({ type: 'c', x, z, r: 0.46 });
+  SPOTS.push({ kind: 'sit', x, z, ry, use: front(x, z, ry, 0.72), label: 'Sit in the armchair' });
+}
+
+// a tall wardrobe with two doors, a mirror on one; ry is the way its doors face
+function wardrobeCab(g, colliders, x, z, ry) {
+  const b = M(x, 0, z, ry);
+  const at = (px, py, pz) => b.clone().multiply(M(px, py, pz));
+  add(g, new THREE.BoxGeometry(1.4, 2.2, 0.6), 'Wood', at(0, 1.1, 0));
+  add(g, new THREE.BoxGeometry(1.5, 0.1, 0.66), 'WoodDark', at(0, 2.24, 0));
+  for (const sx of [-0.34, 0.34]) add(g, new THREE.BoxGeometry(0.62, 1.9, 0.04), 'WoodDark', at(sx, 1.1, 0.31));
+  add(g, new THREE.BoxGeometry(0.42, 1.3, 0.02), 'Ice', at(-0.34, 1.2, 0.335), 0);
+  for (const sx of [-0.06, 0.06]) add(g, new THREE.SphereGeometry(0.04, 8, 6), 'Gold', at(sx, 1.1, 0.35), 0);
+  colliders.push({ type: 'b', x, z, hw: 0.72, hd: 0.34, ry });
+  SPOTS.push({ kind: 'wardrobe', x, z, ry: ry + Math.PI, use: front(x, z, ry, 1.1), label: 'Open the wardrobe' });
 }
 
 function rug(g, color = 'Red') {
@@ -84,19 +131,27 @@ function rug(g, color = 'Red') {
   add(g, new THREE.RingGeometry(1.2, 1.32, 32).rotateX(-Math.PI / 2), 'Gold', M(0, 0.025, 0.2), 0);
 }
 
-function bed(g, colliders, x, z, ry, blanket = 'Teal') {
+// a bed along its local x (pillow at -x); spec.mine: you may sleep in it
+function bed(g, colliders, x, z, ry, blanket = 'Teal', owner = null) {
   const b = M(x, 0, z, ry);
   const at = (px, py, pz) => b.clone().multiply(M(px, py, pz));
   add(g, new THREE.BoxGeometry(2.3, 0.35, 1.3), 'Wood', at(0, 0.18, 0));
   add(g, new THREE.BoxGeometry(2.0, 0.22, 1.22), blanket, at(0.12, 0.45, 0));
   add(g, new THREE.BoxGeometry(0.5, 0.2, 0.9), 'Snow', at(-0.85, 0.5, 0));
   colliders.push({ type: 'b', x, z, hw: 1.2, hd: 0.7, ry });
+  // you use it from its long side (local +z)
+  SPOTS.push({ kind: 'sleep', x, z, ry: ry + Math.PI, bedRy: ry, use: front(x, z, ry, 1.25), owner, label: owner ? `${owner}'s bed` : 'Sleep' });
 }
 
-function table(g, colliders, x, z, extras) {
+// a round table with chairs round it (angles in radians round the table)
+function table(g, colliders, x, z, extras, seats = [0.6, 2.6], cushion = 'Red') {
   add(g, new THREE.CylinderGeometry(0.7, 0.7, 0.08, 20), 'Wood', M(x, 0.8, z));
   add(g, new THREE.CylinderGeometry(0.1, 0.16, 0.8, 8), 'WoodDark', M(x, 0.4, z));
-  for (const a of [0.6, 2.6]) add(g, new THREE.CylinderGeometry(0.25, 0.22, 0.5, 10), 'Wood', M(x + Math.cos(a) * 1.0, 0.25, z + Math.sin(a) * 1.0));
+  for (const a of seats) {
+    const cx = x + Math.cos(a) * 1.12;
+    const cz = z + Math.sin(a) * 1.12;
+    chair(g, colliders, cx, cz, Math.atan2(x - cx, z - cz), cushion);
+  }
   extras?.(x, z);
   colliders.push({ type: 'c', x, z, r: 0.8 });
 }
@@ -115,9 +170,19 @@ const ROOMS = {
   home(g, c, spec) {
     rug(g, spec.rug ?? 'Red');
     stove(g, c, -2.6, -1.7, 0.95);
-    bed(g, c, 2.1, -1.9, -0.55, spec.blanket);
-    table(g, c, -0.9, 1.4);
+    bed(g, c, 2.1, -1.9, -0.55, spec.blanket, spec.owner ?? 'Somebody');
+    table(g, c, -0.9, 1.4, null, [0.6, 2.6], spec.rug ?? 'Red');
     shelf(g, c, 0.4, -3.4, 0);
+  },
+  // the Snowdrift Inn's room for visitors: yours to use (a bed to sleep in, the wardrobe, an armchair by the stove)
+  inn(g, c, spec) {
+    rug(g, 'Purple');
+    stove(g, c, -2.6, -1.7, 0.95);
+    armchair(g, c, -1.0, -0.2, -2.2, 'Teal');
+    bed(g, c, 2.1, -1.9, -0.55, 'Gold', spec.owner ?? null);
+    wardrobeCab(g, c, 0.2, -3.55, 0);
+    table(g, c, 1.6, 1.3, (x, z) => add(g, new THREE.CylinderGeometry(0.1, 0.08, 0.2, 10), 'Orange', M(x, 0.94, z)), [2.9], 'Purple');
+    sign(g, [{ text: 'Snowdrift Inn', size: 110, y: 80 }, { text: 'a free room for every visitor', size: 60, y: 185, color: '#ffd27a' }], M(-2.35, 2.55, -2.95, 0.65), 2.0, 0.6, { w: 1024, h: 300, bg: '#24324f' });
   },
   bakery(g, c) {
     rug(g, 'Orange');
@@ -125,8 +190,8 @@ const ROOMS = {
     stove(g, c, -1.1, -3.3, 0.3);
     table(g, c, 0.8, 0.2, (x, z) => {
       for (let i = 0; i < 6; i++) add(g, new THREE.SphereGeometry(0.13, 10, 8).scale(1, 0.7, 1), 'Orange', M(x + Math.cos(i) * 0.4, 0.9, z + Math.sin(i) * 0.4));
-    });
-    bed(g, c, 2.3, -1.6, -0.6, 'Pink');
+    }, [1.2, 2.9, 4.6], 'Orange');
+    bed(g, c, 2.3, -1.6, -0.6, 'Pink', 'Mochi');
   },
   hq(g, c) {
     rug(g, 'Cyan');
@@ -138,6 +203,8 @@ const ROOMS = {
       add(g, new THREE.BoxGeometry(0.9, 0.55, 0.06), 'Ink', at(0, 1.18, -0.2));
       add(g, new THREE.PlaneGeometry(0.8, 0.45), 'EmitCyan', at(0, 1.18, -0.165), 0);
       c.push({ type: 'b', x, z, hw: 0.8, hd: 0.4, ry });
+      const [cx, cz] = front(x, z, ry, 0.85);
+      chair(g, c, cx, cz, ry + Math.PI, 'Cyan', 'WoodDark');
     }
     stove(g, c, -1.4, 2.4, 2.4);
   },
@@ -156,10 +223,17 @@ const ROOMS = {
   },
 };
 
+// a pretend keyboard that walks you forward (walking yourself in through the door and back out)
+const FORWARD = { axis: () => ({ x: 0, y: 1 }), consume: () => false, running: () => false };
+const MOVE_KEYS = ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'];
+const HINT = 'WASD to walk about · <kbd>E</kbd> to use things · <kbd>E</kbd> at the doorway to go back out';
+
 export class Interior {
-  constructor(renderer, gltf, { ui }) {
+  // hooks: onWardrobe() opens the wardrobe; onRest() you slept in your own bed; say(text) a line on screen
+  constructor(renderer, gltf, { ui, onWardrobe = null, onRest = null, say = null }) {
     this.renderer = renderer;
     this.gltf = gltf;
+    this.hooks = { onWardrobe, onRest, say };
     this.scene = new THREE.Scene();
     this.scene.background = new THREE.Color(0x1a1f33);
     this.camera = new THREE.PerspectiveCamera(55, innerWidth / innerHeight, 0.05, 50);
@@ -172,6 +246,7 @@ export class Interior {
     this.scene.add(this.fire);
     this.room = null;
     this.colliders = [];
+    this.spots = [];
     this.active = false;
     this.ui = document.createElement('div');
     this.ui.className = 'interior-label';
@@ -180,6 +255,13 @@ export class Interior {
     this.fade = document.createElement('div');
     this.fade.className = 'scene-fade';
     ui.appendChild(this.fade);
+    this.zzz = new THREE.Group(); // little Zs floating up while you sleep
+    for (let i = 0; i < 3; i++) {
+      const z = new THREE.Mesh(new THREE.PlaneGeometry(0.34, 0.34), new THREE.MeshBasicMaterial({ map: textTexture('z', { size: 220, w: 256, h: 256, fg: '#ffffff', bg: 'rgba(0,0,0,0)' }), transparent: true, depthWrite: false }));
+      this.zzz.add(z);
+    }
+    this.zzz.visible = false;
+    this.scene.add(this.zzz);
   }
 
   resize() {
@@ -192,16 +274,38 @@ export class Interior {
     await new Promise((r) => setTimeout(r, 260));
   }
 
-  // spec: { kind: 'town' | 'plot' | 'shop', room?, title, ... }; resolves when you walk back out
+  // the wardrobe changed your look: your yeti in here wears it too
+  restyle(prefs) {
+    if (!this.yeti) return;
+    tintFur(this.yeti.root, `#${prefs.fur}`);
+    dress(this.yeti.root, prefs.acc ?? []);
+    this.look = JSON.stringify([prefs.fur, prefs.acc]);
+  }
+
+  // the wardrobe closed: the camera goes back to the room
+  mirrorOff() {
+    this.mirror = false;
+    this.stand();
+  }
+
+  setHint(text) {
+    if (this.hintText === text) return;
+    this.hintText = text;
+    this.ui.querySelector('span').innerHTML = text;
+  }
+
+  // spec: { kind: 'town' | 'plot' | 'shop', room?, title, owner?, ... }; resolves when you walk back out
   async visit(spec, prefs) {
     await this.blackout(true);
     if (this.room) this.scene.remove(this.room);
     this.room = new THREE.Group();
     shell(this.room, this.colliders);
+    SPOTS = [];
     (ROOMS[spec.room] ?? ROOMS.home)(this.room, this.colliders, spec);
     applyToon(this.room);
     this.room.scale.setScalar(S);
     for (const c of this.colliders) for (const k of ['x', 'z', 'r', 'hw', 'hd']) if (c[k] !== undefined) c[k] *= S;
+    this.spots = SPOTS.map((p) => ({ ...p, x: p.x * S, z: p.z * S, use: [p.use[0] * S, p.use[1] * S] }));
     this.scene.add(this.room);
     const look = JSON.stringify([prefs.fur, prefs.acc]);
     if (!this.yeti || this.look !== look) {
@@ -211,10 +315,19 @@ export class Interior {
       this.scene.add(this.yeti.root);
       this.player = new Player(this.yeti);
     }
-    this.player.root.position.set(0, 0, DOOR - 1.8);
-    this.player.root.rotation.y = Math.PI;
+    // in through the doorway, and on into the room by yourself
+    this.player.root.position.set(0, 0, DOOR - 0.5);
+    this.player.root.rotation.set(0, Math.PI, 0);
     this.player.vel.set(0, 0, 0);
-    this.ui.innerHTML = `<b>${spec.title}</b><span>WASD to walk about · <kbd>E</kbd> at the doorway to go back out</span>`;
+    this.player.to('walk', { fade: 0 });
+    this.walkIn = 2.6;
+    this.walkOut = 0;
+    this.seat = null;
+    this.mirror = false;
+    this.zzz.visible = false;
+    this.ui.innerHTML = `<b>${spec.title}</b><span></span>`;
+    this.hintText = null;
+    this.setHint(HINT);
     this.ui.style.display = '';
     this.active = true;
     this.resize();
@@ -229,31 +342,184 @@ export class Interior {
     await this.blackout(true);
     this.active = false;
     this.ui.style.display = 'none';
+    this.zzz.visible = false;
     this.leaving = false;
     this.done?.();
     setTimeout(() => this.blackout(false), 30);
   }
 
-  update(dt, input) {
-    const p = this.player.root.position;
-    if (input && dt > 0) {
-      // walk about: the camera looks in from the doorway, so "forward" is into the room
-      this.player.update(dt, input, 0, this.colliders);
-      const d = Math.hypot(p.x, p.z);
-      if (d > ROAM) {
-        p.x *= ROAM / d;
-        p.z *= ROAM / d;
-      }
-      const atDoor = p.z > DOOR - 2.3 && Math.abs(p.x) < 1.6;
-      this.ui.classList.toggle('door', atDoor);
-      if (atDoor && input.consume('KeyE')) this.leave();
-      if (input.consume('Escape')) this.leave();
+  // the thing you're by, if any
+  nearSpot(p) {
+    let best = null;
+    for (const s of this.spots) {
+      const d = Math.hypot(p.x - s.use[0], p.z - s.use[1]);
+      if (d < 1.15 && (!best || d < best.d)) best = { s, d };
     }
-    // the room camera: up by the doorway, leaning in after you
-    const cx = p.x * 0.5;
-    const cz = Math.min(R * S - 0.5, p.z + 5.2);
-    this.camera.position.lerp(new THREE.Vector3(cx, 4.4, cz), dt > 0 ? 1 - Math.exp(-dt * 5) : 1);
-    this.camera.lookAt(p.x, 1.1, p.z - 1.2);
+    return best?.s ?? null;
+  }
+
+  // use it: sit, warm up, open the wardrobe, sleep
+  async use(spot) {
+    const pl = this.player;
+    const r = pl.root;
+    pl.vel.set(0, 0, 0);
+    if (spot.kind === 'sleep' && spot.owner) {
+      this.hooks.say?.(`That's ${spot.owner}'s bed! Sleep in your own (the Snowdrift Inn has one for you).`);
+      return;
+    }
+    if (spot.kind === 'sit') {
+      this.seat = { spot, t: 0, from: [r.position.x, r.position.z] };
+      r.rotation.set(0, spot.ry, 0);
+      pl.to('chairsit', { once: true, fade: 0.08 });
+    } else if (spot.kind === 'warm') {
+      this.seat = { spot, t: 0 };
+      r.position.set(spot.use[0], 0, spot.use[1]);
+      r.rotation.set(0, spot.ry, 0);
+      pl.to('warm', { fade: 0.25 });
+      this.hooks.say?.('Toasty. The stove warms you right through.');
+    } else if (spot.kind === 'wardrobe') {
+      this.seat = { spot, t: 0 };
+      r.position.set(spot.use[0], 0, spot.use[1]);
+      r.rotation.set(0, spot.ry + Math.PI, 0); // turned round to face you, as in a mirror
+      pl.to('idle', { fade: 0.2 });
+      this.mirror = true;
+      this.hooks.onWardrobe?.();
+    } else if (spot.kind === 'sleep') {
+      // a quick dim while you climb in, then you're lying on your back with your head on the pillow
+      this.seat = { spot, t: 0, sleeping: true, rested: false };
+      this.fade.classList.add('on');
+      await new Promise((res) => setTimeout(res, 260));
+      const head = spot.bedRy; // the pillow is at the bed's local -x
+      const hx = -Math.cos(head);
+      const hz = Math.sin(head);
+      const yaw = Math.atan2(-hx, -hz); // the yeti's head (its local up, laid back) points at the pillow
+      r.rotation.set(-Math.PI / 2, yaw, 0, 'YXZ');
+      r.position.set(spot.x - hx * 1.05, 0.62 * S - 0.18, spot.z - hz * 1.05);
+      pl.to('sleep', { fade: 0 });
+      this.zzz.visible = true;
+      this.fade.classList.remove('on');
+    }
+    this.setHint('Any move key or <kbd>E</kbd> to get up');
+  }
+
+  // get up again
+  async stand() {
+    const seat = this.seat;
+    if (!seat) return;
+    const pl = this.player;
+    const r = pl.root;
+    if (seat.sleeping) {
+      this.fade.classList.add('on');
+      await new Promise((res) => setTimeout(res, 260));
+      r.rotation.set(0, seat.spot.ry, 0, 'XYZ');
+      r.position.set(seat.spot.use[0], 0, seat.spot.use[1]);
+      pl.to('idle', { fade: 0 });
+      this.zzz.visible = false;
+      this.fade.classList.remove('on');
+      this.seat = null;
+    } else if (seat.spot.kind === 'sit') {
+      this.seat = { ...seat, up: 0 };
+      pl.to('chairup', { once: true, fade: 0.08 });
+      return;
+    } else {
+      pl.to('idle', { fade: 0.2 });
+      this.seat = null;
+    }
+    this.setHint(HINT);
+  }
+
+  update(dt, input) {
+    const pl = this.player;
+    const p = pl.root.position;
+    const seat = this.seat;
+    if (input && dt > 0) {
+      if (this.walkIn > 0) {
+        // walking yourself in: straight on into the middle of the room
+        this.walkIn -= dt;
+        pl.update(dt, FORWARD, 0, this.colliders);
+        if (p.z < 1.2) this.walkIn = 0;
+      } else if (this.walkOut > 0) {
+        this.walkOut -= dt;
+        pl.update(dt, FORWARD, Math.PI, this.colliders);
+        if (this.walkOut <= 0) this.leave();
+      } else if (seat) {
+        seat.t += dt;
+        if (seat.up !== undefined) {
+          // getting up off a chair: stepping forward off it
+          seat.up += dt;
+          const k = Math.min(1, seat.up / 0.5);
+          p.x = seat.spot.x + (seat.spot.use[0] - seat.spot.x) * k;
+          p.z = seat.spot.z + (seat.spot.use[1] - seat.spot.z) * k;
+          pl.yeti.mixer.update(dt);
+          if (k >= 1) {
+            this.seat = null;
+            pl.to('idle', { fade: 0.15 });
+            this.setHint(HINT);
+          }
+        } else {
+          if (seat.spot.kind === 'sit') {
+            // sitting down: onto the chair
+            const k = Math.min(1, seat.t / 0.45);
+            p.x = seat.from[0] + (seat.spot.x - seat.from[0]) * k;
+            p.z = seat.from[1] + (seat.spot.z - seat.from[1]) * k;
+            if (seat.t > 0.55 && pl.activeName === 'chairsit') pl.to('chair', { fade: 0.15 });
+          }
+          if (seat.sleeping && !seat.rested && seat.t > 4) {
+            seat.rested = true;
+            this.hooks.onRest?.();
+          }
+          pl.yeti.mixer.update(dt);
+          const moved = MOVE_KEYS.some((k) => input.keys.has(k));
+          if (!this.mirror && (moved || input.consume('KeyE') || input.consume('Escape'))) this.stand();
+        }
+      } else {
+        // walk about: the camera looks in from the doorway, so "forward" is into the room
+        pl.update(dt, input, 0, this.colliders);
+        const d = Math.hypot(p.x, p.z);
+        if (d > ROAM) {
+          p.x *= ROAM / d;
+          p.z *= ROAM / d;
+        }
+        const atDoor = p.z > DOOR - 2.3 && Math.abs(p.x) < 1.6;
+        const spot = atDoor ? null : this.nearSpot(p);
+        this.ui.classList.toggle('door', atDoor || !!spot);
+        this.setHint(atDoor ? '<kbd>E</kbd> · Go back out' : spot ? `<kbd>E</kbd> · ${spot.label}` : HINT);
+        if (input.consume('KeyE')) {
+          if (atDoor) {
+            // out you go: turn to the door and walk through it
+            this.walkOut = 0.5;
+            pl.root.rotation.y = 0;
+          } else if (spot) this.use(spot);
+        }
+        if (input.consume('Escape')) this.leave();
+      }
+    }
+    // the Zs drift up off the pillow
+    if (this.zzz.visible) {
+      const t = performance.now() / 1000;
+      const head = (this._head ??= new THREE.Vector3());
+      pl.yeti.root.getObjectByName('head')?.getWorldPosition(head);
+      this.zzz.children.forEach((z, i) => {
+        const k = (t * 0.45 + i / 3) % 1;
+        z.position.set(head.x + k * 0.5, head.y + 0.4 + k * 1.1, head.z);
+        z.scale.setScalar(0.6 + k * 0.7);
+        z.material.opacity = 1 - k;
+        z.quaternion.copy(this.camera.quaternion);
+      });
+    }
+    if (this.mirror) {
+      // the wardrobe's mirror: the camera in front of you, so you see each look as you try it
+      const ry = pl.root.rotation.y;
+      const want = new THREE.Vector3(p.x + Math.sin(ry) * 3.2, 1.7, p.z + Math.cos(ry) * 3.2);
+      this.camera.position.lerp(want, dt > 0 ? 1 - Math.exp(-dt * 6) : 1);
+      this.camera.lookAt(p.x, 1.3, p.z);
+    } else {
+      // the room camera: up by the doorway, leaning in after you
+      const cx = p.x * 0.5;
+      const cz = Math.min(R * S - 0.5, p.z + 5.2);
+      this.camera.position.lerp(new THREE.Vector3(cx, 4.4, cz), dt > 0 ? 1 - Math.exp(-dt * 5) : 1);
+      this.camera.lookAt(p.x, 1.1, p.z - 1.2);
+    }
     this.fire.intensity = 20 + Math.sin(performance.now() / 90) * 2.2 + Math.sin(performance.now() / 37) * 1.1;
   }
 }

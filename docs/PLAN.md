@@ -664,7 +664,7 @@ Each step ends in something to play, in my copy first.
   - the driving model, the camera and fixed-step physics;
   - the new snowmobile and sled;
   - the snowboard check.
-- [ ] **R2 Igloos:**
+- [x] **R2 Igloos:**
   - walk straight in;
   - sit, sleep and the stove;
   - the wardrobe at home and the inn room;

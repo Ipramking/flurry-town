@@ -19,14 +19,15 @@ export const LUCKY_AT = { x: 10.5, z: 12.5 }; // the Lucky Igloo (prize wheel)
 // Old Town's igloos, round the plaza with their doors facing it: the townsfolk's homes, the Coding HQ, and a
 // visitors' igloo anyone can sit in
 const HOMES = {
-  30: { title: "Mochi's igloo", room: 'bakery' },
-  60: { title: "Biscuit's igloo", room: 'home', rug: 'Pink', blanket: 'Purple' },
-  120: { title: "Juniper's igloo", room: 'home', rug: 'Lime', blanket: 'Teal' },
-  150: { title: "Sleet's igloo", room: 'home', rug: 'Cyan', blanket: 'Ice' },
-  210: { title: "Frosty's igloo", room: 'home', rug: 'Orange', blanket: 'Red' },
+  30: { title: "Mochi's igloo", room: 'bakery', owner: 'Mochi' },
+  60: { title: "Biscuit's igloo", room: 'home', rug: 'Pink', blanket: 'Purple', owner: 'Biscuit' },
+  120: { title: "Juniper's igloo", room: 'home', rug: 'Lime', blanket: 'Teal', owner: 'Juniper' },
+  150: { title: "Sleet's igloo", room: 'home', rug: 'Cyan', blanket: 'Ice', owner: 'Sleet' },
+  210: { title: "Frosty's igloo", room: 'home', rug: 'Orange', blanket: 'Red', owner: 'Frosty' },
   240: { title: 'Coding HQ', room: 'hq', blocks: 'Glacier', sign: 'Coding HQ' },
-  300: { title: "Pebble's igloo", room: 'home', rug: 'Gold', blanket: 'Teal' },
-  330: { title: "Visitors' igloo", room: 'home', rug: 'Purple', blanket: 'Gold' },
+  300: { title: "Pebble's igloo", room: 'home', rug: 'Gold', blanket: 'Teal', owner: 'Pebble' },
+  // a free room for every visitor: a bed to sleep in and the wardrobe (until you buy an igloo of your own)
+  330: { title: 'Snowdrift Inn', room: 'inn', sign: 'Snowdrift Inn', inn: true },
 };
 export const TOWN_IGLOOS = [30, 60, 120, 150, 210, 240, 300, 330].map((deg) => {
   const a = (deg * Math.PI) / 180;
@@ -245,16 +246,7 @@ export function buildTown({ quality = 'high' } = {}) {
   root.add(board);
   circle(9.5, -13.5, 2.3, { crown: 2.3, tall: 4 });
 
-  // wardrobe stall
-  const wbBase = M(-10.5, 0, 12.5, Math.atan2(10.5, -12.5));
-  T.add(new THREE.BoxGeometry(3.4, 1.1, 1.2), 'Wood', at(wbBase, 0, 0.55, 0));
-  for (const [sx, sz] of [[-1.6, -0.5], [1.6, -0.5], [-1.6, 0.6], [1.6, 0.6]]) T.add(new THREE.BoxGeometry(0.14, 2.8, 0.14), 'WoodDark', at(wbBase, sx, 1.4, sz));
-  for (let i = 0; i < 6; i++) T.add(new THREE.BoxGeometry(0.62, 0.12, 1.9), i % 2 ? 'Snow' : 'Red', at(wbBase, -1.55 + i * 0.62, 2.85, 0.15, 0, 1, 1, 1, -0.25));
-  const wsign = new THREE.Mesh(new THREE.PlaneGeometry(2.6, 0.62), new THREE.MeshStandardMaterial({ name: 'Sign', map: textTexture('Wardrobe', { size: 120 }) }));
-  wsign.applyMatrix4(at(wbBase, 0, 1.35, 0.62));
-  wsign.userData.outline = 0;
-  root.add(wsign);
-  box(-10.5, 12.5, 1.8, 0.9, Math.atan2(10.5, -12.5));
+  // (the wardrobe stall is gone: the wardrobe is in your room at the Snowdrift Inn, and later in your own igloo)
 
   // the Lucky Igloo: a snow-block dome with a prize wheel over the door and string lights (glow at night)
   const lgBase = M(LUCKY_AT.x, 0, LUCKY_AT.z, Math.atan2(-LUCKY_AT.x, -LUCKY_AT.z));

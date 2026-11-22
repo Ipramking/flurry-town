@@ -482,6 +482,20 @@ const MOUNT_LIFT = {
   ...sym({ upper_arm: [-1.0, 0, 0.3], forearm: [-0.4, 0, 0] }),
 };
 // a squat on the way down onto a sled
+// sat on a chair: feet on the floor, hands resting on the knees, breathing, glancing about now and then
+function chairPose(t) {
+  const p = t * TAU;
+  return {
+    hipsPos: [0, 0.6 + 0.005 * S(2 * p), -0.08],
+    hips: [-0.06, 0, 0],
+    chest: [0.12 + 0.02 * S(2 * p), 0.05 * S(p), 0],
+    neck: [0, 0, 0],
+    head: [-0.06, 0.32 * S(p) * Math.abs(S(p)), 0],
+    jaw: [0, 0, 0],
+    ...sym({ thigh: [-1.5, 0, 0.14], shin: [1.45, 0, 0], foot: [0.05, 0, -0.1], upper_arm: [-0.55, 0, 0.3], forearm: [-0.85, 0, 0], hand: [0.25, 0, 0] }),
+  };
+}
+
 const SQUAT = { hipsPos: [0, 0.6, -0.1], chest: [0.45, 0, 0], head: [-0.35, 0, 0], ...sym({ thigh: [-1.3, 0, 0.12], shin: [1.7, 0, 0], foot: [-0.4, 0, 0], upper_arm: [-0.5, 0, 0.35], forearm: [-0.3, 0, 0] }) };
 
 const run = (t) => {
@@ -757,6 +771,45 @@ const CLIPS = [
   ['dismount', 0.6, keys([[0, ridePose(0)], [0.5, { ...MOUNT_LIFT, ...sym({}), thigh_L: [-1.55, 0, 0.75], shin_L: [1.3, 0, 0], thigh_R: [0.1, 0, -0.05], shin_R: [0.2, 0, 0] }], [1, {}]]), false],
   // sitting down onto a sled, and getting up off it
   ['sitdown', 0.6, keys([[0, {}], [0.5, SQUAT], [1, sledPose(0)]]), false],
+  // a chair: sitting down onto it, sat (looping), and getting up
+  ['chairsit', 0.55, keys([[0, {}], [0.5, { ...SQUAT, hipsPos: [0, 0.68, -0.05] }], [1, chairPose(0)]]), false],
+  ['chair', 6.0, chairPose, true],
+  ['chairup', 0.5, keys([[0, chairPose(0)], [0.45, { ...SQUAT, hipsPos: [0, 0.7, -0.05] }], [1, {}]]), false],
+  // asleep on your back (the whole body is laid down by the code that puts you in bed): slow breaths, head to one side
+  [
+    'sleep',
+    4.5,
+    (t) => {
+      const b = S(t * TAU);
+      return {
+        hipsPos: [0, HIPS_Y, 0],
+        hips: [0, 0, 0],
+        chest: [-0.04 + 0.035 * b, 0, 0],
+        neck: [0, 0, 0],
+        head: [0.08, 0.38, 0.08],
+        jaw: [0.05 + 0.02 * b, 0, 0],
+        ...sym({ upper_arm: [0.05, 0, 0.3], forearm: [-0.3, 0, 0], hand: [0, 0, 0], thigh: [0, 0, 0.06], shin: [0.1, 0, 0], foot: [0.35, 0, 0] }),
+      };
+    },
+    true,
+  ],
+  // warming your hands at a stove: palms out to the heat, rubbing them
+  [
+    'warm',
+    1.6,
+    (t) => {
+      const p = t * TAU;
+      return {
+        ...stand(S(p)),
+        chest: [0.14, 0, 0],
+        head: [-0.05, 0.05 * S(p), 0],
+        upper_arm_L: [-1.1 + 0.07 * S(2 * p), 0, 0.3],
+        upper_arm_R: [-1.1 - 0.07 * S(2 * p), 0, -0.3],
+        ...sym({ forearm: [-0.4, 0, 0], hand: [0.5, 0, 0] }),
+      };
+    },
+    true,
+  ],
   ['standup', 0.55, keys([[0, sledPose(0)], [0.45, SQUAT], [1, {}]]), false],
   [
     // a grab in the air: knees tucked, the front hand reaching for the board's edge
@@ -858,10 +911,11 @@ const MOODS = {
   surprised: { brow: 0.03, tilt: 0.05, lid: -0.3, jaw: 0.3 },
   hurt: { brow: -0.008, tilt: 0.3, lid: 2.0, jaw: 0.25 },
   grumpy: { brow: -0.014, tilt: -0.38, lid: 0.75, jaw: 0 },
+  asleep: { brow: -0.002, tilt: 0.05, lid: 2.0, jaw: 0.03 },
   sleepy: { brow: -0.004, tilt: 0.1, lid: 1.35, jaw: 0 },
   focus: { brow: -0.008, tilt: -0.22, lid: 0.5, jaw: 0 },
 };
-const CLIP_MOOD = { wave: 'happy', cheer: 'joy', dance: 'happy', hit: 'hurt', sit: 'sleepy', jump: 'surprised', throw: 'focus', board: 'focus', slide: 'joy', grab: 'joy', run: 'focus', talk: 'happy' };
+const CLIP_MOOD = { sleep: 'asleep', warm: 'happy', chair: 'happy', wave: 'happy', cheer: 'joy', dance: 'happy', hit: 'hurt', sit: 'sleepy', jump: 'surprised', throw: 'focus', board: 'focus', slide: 'joy', grab: 'joy', run: 'focus', talk: 'happy' };
 const X_AXIS = V(1, 0, 0);
 const Z_AXIS = V(0, 0, 1);
 const _fq = new THREE.Quaternion();
