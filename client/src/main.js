@@ -15,6 +15,7 @@ import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { applyToon, uniforms, tintFur } from './toon.js';
 import { buildTown, TOWN_IGLOOS } from './game/world.js';
+import { HOSTS } from '../../shared/townsfolk.js';
 import { DayNight, phaseNow } from './game/daynight.js';
 import { Snowfall } from './game/snow.js';
 import { ChimneySmoke, Glows, Puffs } from './game/fx.js';
@@ -558,13 +559,13 @@ async function boot() {
     }
   };
   // the Games Hall (ring 1 of Flurry Village): every game is played from here now (the gates are gone)
-  const openGames = () => {
+  const openGames = (host = null) => {
     input.enabled = false;
     input.keys.clear();
     dialogue.open({
       npc: 'games',
-      name: 'Games Hall',
-      line: 'Welcome to the Games Hall! What are we playing?',
+      name: host ? `${host} · Games Hall` : 'Games Hall',
+      line: host === 'Old Bucket' ? 'Eh? A game, is it? Pick one, young yeti.' : 'Welcome to the Games Hall! What are we playing?',
       choices: [
         ['dash', 'Avalanche Dash (outrun the avalanche)'],
         ['race', 'Snow Race (downhill on a board)'],
@@ -1169,6 +1170,11 @@ async function boot() {
           lastFix = now;
           net.send({ t: 'fix', npc: folk.npc });
         }
+      } else if (folk && HOSTS.has(folk.npc)) {
+        // the Games Hall's hosts: their board of games
+        prompt = `Press E · Games with ${folk.name}`;
+        fixK = 0;
+        if (input.consume('KeyE') && !hud.chatOpen) openGames(folk.name);
       } else if (folk) {
         prompt = `Press E · Talk to ${folk.name}`;
         fixK = 0;

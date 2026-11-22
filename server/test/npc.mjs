@@ -43,7 +43,7 @@ await until(() => welcome);
 const send = (m) => ws.send(JSON.stringify(m));
 const snow = Object.fromEntries((welcome.npcs ?? []).map((n) => [n.npc, n]));
 ok(Object.keys(snow).length === 4, `4 snowmen at their posts (${Object.keys(snow).join(', ')})`);
-ok(welcome.players.filter((p) => p.npc).length === 6, '6 yeti townsfolk with names and roles');
+ok(welcome.players.filter((p) => p.npc).length >= 19, `${welcome.players.filter((p) => p.npc).length} yeti townsfolk with names and roles`);
 
 let pos = { x: 0, z: 7 };
 let ry = 0;
@@ -149,7 +149,7 @@ const bots = welcome.players.filter((p) => p.npc);
 let target = null;
 for (let tries = 0; tries < 40 && !target; tries++) {
   const near = (last?.p ?? [])
-    .filter(([id]) => bots.some((b) => b.id === id))
+    .filter(([id, , , , a]) => bots.some((b) => b.id === id) && a !== 'inside') // indoors: not out here
     .map(([id, x, z]) => ({ id, x, z, d: Math.hypot(x - pos.x, z - pos.z) }))
     .sort((a, b) => a.d - b.d)[0];
   if (!near) {

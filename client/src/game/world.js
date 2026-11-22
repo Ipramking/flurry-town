@@ -160,7 +160,7 @@ export function buildTown({ quality = 'high' } = {}) {
   circle(-4.4, -16.4, 1.3, { crown: 1.4, tall: 4.2 });
   // the snowman townsfolk's home posts: they keep trees and drifts off the spot while the town is laid out, then
   // go (the snowmen wander now, and their bodies are colliders that move with them: world/snowmen.js)
-  for (const [x, z] of [[7.6, 6.9], [-9.3, -2.4], [5.4, -16.2], [-5.6, 16.5]]) circle(x, z, 0.9, { post: true });
+  for (const [x, z] of [[7.6, 6.9], [-9.3, -2.4], [-24.85, -10.55], [-5.6, 16.5]]) circle(x, z, 0.9, { post: true });
   // benches: round the tree, and in pairs round the plaza's edge
   const bench = (x, z, ry) => {
     const base = M(x, 0, z, ry);

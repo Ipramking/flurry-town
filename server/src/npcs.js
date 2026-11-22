@@ -7,13 +7,28 @@ import { FLAKE_SPOTS, LAMP_SPOTS } from './townmap.js';
 export const NPCS = [
   { key: 'frosty', name: 'Frosty', kind: 'yeti', role: 'lost & found', about: "I lose things. Lots of things.", tic: 'Oh!', jobs: ['lost'], voice: 'cheerful and scatterbrained, always losing mittens' },
   { key: 'mochi', name: 'Mochi', kind: 'yeti', role: 'baker', about: "I bake the best snow buns in town.", tic: 'Oh, sweetie!', jobs: ['cocoa'], voice: 'warm and motherly, talks about baking' },
-  { key: 'pebble', name: 'Pebble', kind: 'yeti', role: 'future champion', about: "I'm going to be a champion one day!", tic: 'Whoa!', jobs: ['dash'], voice: 'an excitable little yeti who idolises the top scorers' },
+  { key: 'pebble', name: 'Pebble', kind: 'yeti', role: 'Games Hall host', about: "I'm going to be a champion one day!", tic: 'Whoa!', jobs: ['dash'], voice: 'an excitable little yeti who idolises the top scorers' },
   { key: 'juniper', name: 'Juniper', kind: 'yeti', role: 'forest keeper', about: "I look after the forest.", tic: 'Mm.', jobs: ['lost'], voice: 'calm and poetic, loves the trees and the aurora' },
   { key: 'sleet', name: 'Sleet', kind: 'yeti', role: 'grump', about: "I complain. Professionally.", tic: 'Hmph.', jobs: ['cocoa'], voice: 'dry and sarcastic but secretly kind' },
   { key: 'biscuit', name: 'Biscuit', kind: 'yeti', role: 'gossip', about: "I know everyone's business. Everyone's.", tic: 'Psst!', jobs: ['lost'], voice: "nosy, knows everyone's business" },
+  // new in Flurry Village (R4): the shopkeepers, the Snow Patrol, the mayor, the doctor, the post, and three who
+  // live out past the fence
+  { key: 'nana', name: 'Nana Quilt', kind: 'yeti', fur: 'e58bd3', acc: ['scarf'], role: 'innkeeper', about: 'I keep the Snowdrift Inn warm for visitors.', tic: 'Oh, dearie.', jobs: ['cocoa'], voice: 'a cosy grandmother who fusses over every guest' },
+  { key: 'doc', name: 'Doc Cozy', kind: 'yeti', fur: 'eef3fa', acc: ['goggles'], role: 'doctor', about: 'I patch up yetis who get too cold.', tic: 'Hmm, let me see.', jobs: ['lost'], voice: 'gentle and precise, prescribes hot cocoa for everything' },
+  { key: 'postie', name: 'Postie', kind: 'yeti', fur: '38bdf8', acc: ['backpack'], role: 'post office', about: 'Letters, parcels, gossip: I deliver it all.', tic: 'Special delivery!', jobs: ['lost'], voice: 'brisk and cheerful, always in a hurry' },
+  { key: 'mayor', name: 'Mayor Plume', kind: 'yeti', fur: 'f4c84a', acc: ['beanie'], role: 'mayor', about: 'I run Flurry Village. Mostly from my armchair.', tic: 'Ahem!', jobs: ['lanterns'], voice: 'grand and a little vain, loves a speech' },
+  { key: 'hailey', name: 'Chief Hailey', kind: 'yeti', fur: '5c6c88', acc: ['shades'], role: 'Snow Patrol chief', about: 'I keep the peace in Flurry Village.', tic: 'Stay frosty.', jobs: ['lost'], voice: 'firm but fair, a stickler for the rules' },
+  { key: 'brr', name: 'Officer Brr', kind: 'yeti', fur: '8657da', acc: ['earmuffs'], role: 'Snow Patrol (night beat)', about: 'Night beat. Somebody has to.', tic: 'Brrr.', jobs: ['lanterns'], voice: 'sleepy and dutiful, loves the quiet of the night' },
+  { key: 'velvet', name: 'Velvet', kind: 'yeti', fur: 'e8761c', acc: ['scarf'], role: 'outfit shop', about: 'Fashion is just fur with ambition, darling.', tic: 'Darling!', jobs: ['lost'], voice: 'dramatic and stylish, compliments everyone' },
+  { key: 'sprocket', name: 'Sprocket', kind: 'yeti', fur: '1da78c', acc: ['goggles'], role: 'Powder Garage', about: 'If it slides, I can fix it.', tic: 'Vroom!', jobs: ['dash'], voice: 'an energetic mechanic who loves speed' },
+  { key: 'mortimer', name: 'Mortimer', kind: 'yeti', fur: '5c6c88', acc: ['bandana'], role: 'Igloo Estates', about: 'Every yeti deserves an igloo. For a price.', tic: 'Splendid!', jobs: ['lost'], voice: 'a smooth estate agent who loves a good deal' },
+  { key: 'gill', name: 'Gill', kind: 'yeti', fur: '38bdf8', acc: ['beanie'], role: 'fishmonger', about: 'Freshest fish on the Frozen Lake.', tic: 'Fresh!', jobs: ['cocoa'], voice: 'salty and funny, tells tall fishing tales' },
+  { key: 'tundra', name: 'Tundra', kind: 'yeti', fur: '5c6c88', acc: ['backpack'], role: 'trapper (Campfire Flats)', about: 'I live out past the fence. Quieter there.', tic: 'Hm.', jobs: ['lost'], voice: 'gruff and short-spoken, knows the wilds' },
+  { key: 'moss', name: 'Old Moss', kind: 'yeti', fur: '1da78c', acc: [], role: 'hermit (Pine Woods)', about: 'The woods talk, if you listen.', tic: 'Shh.', jobs: ['lost'], voice: 'a mysterious old hermit who speaks in riddles' },
+  { key: 'fern', name: 'Ranger Fern', kind: 'yeti', fur: '1da78c', acc: ['earmuffs'], role: 'ranger', about: 'I watch the woods and the mountain.', tic: 'Heads up!', jobs: ['lost'], voice: 'outdoorsy and alert, warns everyone about avalanches' },
   { key: 'sirflake', name: 'Sir Flake', kind: 'snowman', hat: 'tophat', scarf: 'd9453d', at: [7.6, 6.9, -2.31], role: 'town crier', about: "I am the town crier, and I announce the records!", tic: 'Hear ye!', jobs: ['dash'], voice: 'a pompous town crier who announces records' },
   { key: 'coco', name: 'Coco', kind: 'snowman', hat: 'beanie', scarf: '38bdf8', at: [-9.3, -2.4, 1.32], role: 'cocoa stand', about: "I run the cocoa stand!", tic: 'Hiii!', jobs: ['cocoa'], voice: 'bubbly and obsessed with hot cocoa' },
-  { key: 'bucket', name: 'Old Bucket', kind: 'snowman', hat: 'bucket', scarf: '8ce04f', at: [5.4, -16.2, -0.3], role: 'Dash gatekeeper', about: "I guard the Avalanche gate. Have done for years.", tic: 'Eh?', jobs: ['dash'], voice: 'a very old snowman who has seen many avalanches' },
+  { key: 'bucket', name: 'Old Bucket', kind: 'snowman', hat: 'bucket', scarf: '8ce04f', at: [-24.85, -10.55, 1.169], role: 'Games Hall host', about: "I run the Games Hall with young Pebble. Seen many an avalanche, I have.", tic: 'Eh?', jobs: ['dash'], voice: 'a very old snowman who has seen many avalanches and now runs the Games Hall' },
   { key: 'muffin', name: 'Muffin', kind: 'snowman', hat: 'earmuffs', scarf: 'e58bd3', at: [-5.6, 16.5, 2.8], role: 'lamplighter', about: "I light the lanterns... when I'm brave enough.", tic: 'Oh! Um...', jobs: ['lanterns', 'lost'], voice: 'shy and a little afraid of the dark' },
 ];
 export const NPC = Object.fromEntries(NPCS.map((n) => [n.key, n]));
@@ -104,7 +119,7 @@ export function jobFor(npc, who, day, { night = false } = {}) {
   }
   if (kind === 'cocoa') {
     if (npc.key === 'coco') {
-      const to = choose(NPCS.filter((n) => n.key !== 'coco'), who, day, 'to');
+      const to = choose(NPCS.filter((n) => n.key !== 'coco' && !['tundra', 'moss', 'fern'].includes(n.key)), who, day, 'to'); // someone in the village
       return { kind, title: `Take hot cocoa to ${to.name}`, item: 'hot cocoa', to: to.key, from: 'coco', reward: 10, limitMs: 120000 };
     }
     return { kind, title: `Bring ${npc.name} hot cocoa from Coco`, item: 'hot cocoa', to: npc.key, from: 'coco', reward: 10, limitMs: 120000 };

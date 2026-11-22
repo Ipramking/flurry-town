@@ -673,7 +673,7 @@ Each step ends in something to play, in my copy first.
   - the round fenced village with its rings, gates, shops and plots;
   - the game gates removed;
   - the Outskirts.
-- [ ] **R4 Townsfolk:**
+- [x] **R4 Townsfolk:**
   - homes, jobs and routines;
   - shelter from weather and at night;
   - the walking networks;
