@@ -104,6 +104,11 @@ export class Player {
     const p = this.root.position;
     p.x += this.vel.x * dt;
     p.z += this.vel.z * dt;
+    // a strong wind leans on you (heavy snow, the blizzard)
+    if (this.wind && this.onGround) {
+      p.x += this.wind.x * dt;
+      p.z += this.wind.z * dt;
+    }
     collide(p, colliders);
     if (bodies) collide(p, bodies);
     const r = Math.hypot(p.x, p.z);

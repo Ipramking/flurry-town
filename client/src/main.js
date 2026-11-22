@@ -24,6 +24,7 @@ import { Forest } from './game/forest.js';
 import { Igloos } from './game/igloos.js';
 import { Interior } from './game/interior.js';
 import { heightAt, onLake, LAKE } from '../../shared/worldmap.js';
+import { weatherAt, weatherOf } from '../../shared/weather.js';
 import { Input } from './game/input.js';
 import { FollowCam } from './game/camera.js';
 import { Player } from './game/player.js';
@@ -781,14 +782,22 @@ async function boot() {
     else yeti.mixer.update(dt);
     follow.update(dt, player?.root.position, time, town.colliders);
     const focus = player ? player.root.position : SHOWCASE_AT;
-    storm += ((events.blizzard ? 1 : 0) - storm) * Math.min(1, dt * 0.5);
+    // the weather: everyone's sky agrees (shared clock); it eases in, never snaps
+    const wx = P.get('weather') ? weatherOf(P.get('weather')) : weatherAt(Date.now());
+    const ease = Math.min(1, dt * 0.5);
+    storm += ((events.blizzard ? 1 : wx.storm) - storm) * ease;
     snow.storm = storm;
+    snow.density += (wx.snow - snow.density) * ease;
+    snow.wind = { x: wx.wx, z: wx.wz, speed: wx.wind };
     dayNight.storm = storm;
+    dayNight.cloud += (wx.cloud - dayNight.cloud) * ease;
+    if (player) player.wind = wx.wind > 0.6 ? { x: wx.wx * (wx.wind - 0.6) * 1.6, z: wx.wz * (wx.wind - 0.6) * 1.6 } : null;
     if (Math.abs(storm - (lastWind ?? -1)) > 0.02) {
       lastWind = storm;
       sound.wind(storm);
     }
     const st = dayNight.update(forcedPhase ?? phaseNow(), camera, focus, time);
+    st.weather = events.blizzard ? 'Blizzard' : wx.label;
     musicT -= dt;
     if (musicT <= 0) {
       musicT = 1;

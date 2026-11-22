@@ -84,8 +84,12 @@ export class Hud {
   update(st) {
     if (st.label !== this.lastLabel) {
       this.q('.time .ico').innerHTML = st.label === 'Night' ? ICONS.moon : ICONS.sun;
-      this.q('.time .label').textContent = st.label;
       this.lastLabel = st.label;
+    }
+    const text = st.weather ? `${st.label} · ${st.weather}` : st.label;
+    if (text !== this.lastText) {
+      this.q('.time .label').textContent = text;
+      this.lastText = text;
     }
     this.q('.time .clock').textContent = st.clock;
   }
