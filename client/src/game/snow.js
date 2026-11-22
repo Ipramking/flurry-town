@@ -1,6 +1,7 @@
 // Falling snow around the camera. Flakes live in world space and wrap when they leave the box,
-// so walking through the snowfall looks right (they don't travel with you).
+// so walking through the snowfall looks right (they don't travel with you). Each one is a real six-armed flake.
 import * as THREE from 'three';
+import { flakeTexture } from './flake-shape.js';
 
 const SIZE = 50;
 const HEIGHT = 24;
@@ -18,15 +19,7 @@ export class Snowfall {
     }
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.BufferAttribute(this.pos, 3));
-    const c = document.createElement('canvas');
-    c.width = c.height = 32;
-    const x = c.getContext('2d');
-    const grd = x.createRadialGradient(16, 16, 1, 16, 16, 16);
-    grd.addColorStop(0, 'rgba(255,255,255,1)');
-    grd.addColorStop(1, 'rgba(255,255,255,0)');
-    x.fillStyle = grd;
-    x.fillRect(0, 0, 32, 32);
-    this.points = new THREE.Points(g, new THREE.PointsMaterial({ size: 0.09, map: new THREE.CanvasTexture(c), transparent: true, depthWrite: false, opacity: 0.9 }));
+    this.points = new THREE.Points(g, new THREE.PointsMaterial({ size: 0.14, map: flakeTexture(), transparent: true, depthWrite: false, opacity: 0.95 }));
     this.points.frustumCulled = false;
     scene.add(this.points);
     this.t = 0;
@@ -49,6 +42,6 @@ export class Snowfall {
       else if (p[k + 2] - cz < -SIZE / 2) p[k + 2] += SIZE;
     }
     this.points.geometry.attributes.position.needsUpdate = true;
-    this.points.material.size = 0.09 + this.storm * 0.17;
+    this.points.material.size = 0.14 + this.storm * 0.14;
   }
 }

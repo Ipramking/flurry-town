@@ -216,9 +216,16 @@ export function applyToon(root, { outline = true, thicknessScale = 1 } = {}) {
   }
 }
 
-// runtime fur tint (colour variants): pass a hex colour
+// runtime fur tint (colour variants): pass a hex colour. The belly patch (FurLight) follows: a paler shade of the
+// fur, or a cool shade on fur that is already near white.
 export function tintFur(root, hex) {
+  const fur = new THREE.Color(hex);
+  const hsl = {};
+  fur.getHSL(hsl);
+  const light = hsl.l > 0.85 ? new THREE.Color(0xdde8f6) : fur.clone().lerp(new THREE.Color(0xffffff), 0.45);
   root.traverse((o) => {
-    if (o.isMesh && o.material?.name === 'Fur') o.material.color.set(hex);
+    if (!o.isMesh) return;
+    if (o.material?.name === 'Fur') o.material.color.copy(fur);
+    else if (o.material?.name === 'FurLight') o.material.color.copy(light);
   });
 }

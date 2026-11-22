@@ -21,7 +21,7 @@ export class Title {
     this.el.innerHTML = `
       <div class="title-card">
         <h1 class="logo">Flurry <span>Town</span></h1>
-        <p class="tag">A cozy yeti town on Sui. Hang out, play mini-games, collect Flakes.</p>
+        <p class="tag">A cozy yeti town on Sui. Hang out, play mini-games, earn Flakes.</p>
         <div class="pick">
           <div class="pick-label">Your yeti</div>
           <div class="swatches">${FREE_FURS.map((c) => `<button class="sw" data-c="${c}" style="--c:#${c}" aria-label="Fur #${c}"></button>`).join('')}</div>

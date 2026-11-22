@@ -1,7 +1,7 @@
 // World events on the shared 24-minute clock (the same maths as the sky), so every player and every room agrees
 // without any syncing:
-// - Aurora Hour: about 2 minutes in the deepest part of every night. The aurora blazes and golden Flakes fall.
-// - Blizzard: about 2 minutes around midday on roughly every third day. Whiteout, wind, Flakes respawn fast.
+// - Aurora Hour: about 2 minutes in the deepest part of every night. The aurora blazes and every job pays double.
+// - Blizzard: about 2 minutes around midday on roughly every third day. Whiteout and wind.
 export const CYCLE_S = 1440;
 export const AURORA = [0.905, 0.988];
 export const BLIZZARD = [0.4, 0.48];

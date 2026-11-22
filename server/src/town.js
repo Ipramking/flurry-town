@@ -7,7 +7,7 @@
 //   npc{npc,name,line,choices,mood} quest{...} item{id,kind,x,z,on} na{id,a}(snowman anim) hit{by,id} fix{npc,k}
 import { DurableObject } from 'cloudflare:workers';
 import { readToken } from './auth.js';
-import { WAYPOINTS, EDGES, FLAKE_SPOTS, FURS, ACCS, EMOTES, ANIMS, WALK_RADIUS } from './townmap.js';
+import { WAYPOINTS, EDGES, STATIC_OBSTACLES, FURS, ACCS, EMOTES, ANIMS, WALK_RADIUS } from './townmap.js';
 import {
   NPCS, NPC, TALK_RANGE, TAKE_RANGE, greeting, gossip, jobFor, offerLine, progressLine, readyLine, doneLine, HURT_LINES,
   REBUILT_LINES, GIFT_LINES, line, memoryText, digestText, relationship,
@@ -18,10 +18,20 @@ import { allowedLook } from '../../shared/cosmetics.js';
 import { eventsAt } from '../../shared/events.js';
 
 const TICK_MS = 100;
-const ACTIVE_FLAKES = 18;
 const BOT_SPEED = 1.8;
+const SNOW_SPEED = 0.7; // snowmen slide slowly
+const YETI_R = 0.5; // body radii for bumping
+const SNOW_R = 0.6;
+const PLAYER_R = 0.45;
+const BUMP_LINES = ['Oof!', 'Hey, watch it!', 'Whoa there!', 'Mind the fur!', 'Easy, easy!'];
+// turn angle a toward b by at most step (radians)
+function turnTo(a, b, step) {
+  const d = Math.atan2(Math.sin(b - a), Math.cos(b - a));
+  return a + Math.max(-step, Math.min(step, d));
+}
+// how far each snowman wanders from its post (m): the crier roams the plaza, Coco keeps to her stand
+const ROAM = { sirflake: 4, coco: 1.2, bucket: 2, muffin: 3.5 };
 const MAX_SPEED = 9; // m/s, generous: running is 4.6
-const COLLECT_RANGE = 2.6;
 const THROW_RANGE = 9;
 const FIX_NEEDED = 3; // seconds of hands-on work to rebuild a snowman (helpers add up)
 
@@ -43,12 +53,10 @@ export class TownRoom extends DurableObject {
     this.players = new Map(); // id -> player (ws attached in memory)
     this.bots = [];
     this.snowmen = [];
-    this.flakes = new Map(); // id -> {x, z}
-    this.pending = []; // flake respawn times
+    this._bodies = [];
     this.quests = new Map(); // player id -> active job
     this.guestStanding = new Map(); // `${npc}|${playerId}` -> standing (guests are remembered for the session only)
     this.nextId = 1;
-    this.nextFlake = 1;
     this.nextItem = 1;
     this.room = 'town-1';
     this.timer = null;
@@ -81,24 +89,20 @@ export class TownRoom extends DurableObject {
     return new Response(null, { status: 101, webSocket: client });
   }
 
-  // ---- world: townsfolk + flakes run only while someone is connected
+  // ---- world: the townsfolk run only while someone is connected (Flakes are earned by work, never picked up)
   startWorld() {
     if (!this.bots.length) {
       NPCS.filter((n) => n.kind === 'yeti').forEach((n, i) => {
         const node = (i * 3) % WAYPOINTS.length;
         const [x, z] = WAYPOINTS[node];
-        this.bots.push({ id: 1000 + i, npc: n.key, name: n.name, bot: true, fur: FURS[(i + 1) % FURS.length], acc: i % 2 ? [ACCS[i % ACCS.length]] : [], x, z, ry: 0, a: 'idle', node, target: pick(EDGES[node]), wait: rand(0, 3), waitAnim: 'idle', busyUntil: 0 });
+        this.bots.push({ id: 1000 + i, npc: n.key, name: n.name, bot: true, fur: FURS[(i + 1) % FURS.length], acc: i % 3 === 2 ? [] : [ACCS[i % ACCS.length]], x, z, ry: 0, a: 'idle', node, target: pick(EDGES[node]), wait: rand(0, 3), waitAnim: 'idle', busyUntil: 0 });
       });
     }
     if (!this.snowmen.length) {
       NPCS.filter((n) => n.kind === 'snowman').forEach((n, i) => {
         const [x, z, ry] = n.at;
-        this.snowmen.push({ id: 2000 + i, npc: n.key, name: n.name, hat: n.hat, scarf: n.scarf, x, z, ry, a: 'idle', down: false, fix: 0, fixers: new Set(), until: 0, then: 'idle' });
+        this.snowmen.push({ id: 2000 + i, npc: n.key, name: n.name, hat: n.hat, scarf: n.scarf, x, z, ry, a: 'idle', down: false, fix: 0, fixers: new Set(), until: 0, then: 'idle', home: [x, z, ry], wait: rand(2, 6), tx: x, tz: z, moving: false });
       });
-    }
-    if (!this.flakes.size) {
-      const spots = [...FLAKE_SPOTS].sort(() => Math.random() - 0.5).slice(0, ACTIVE_FLAKES);
-      for (const [x, z] of spots) this.flakes.set(this.nextFlake++, { x, z });
     }
     if (!this.timer) this.timer = setInterval(() => this.tick(), TICK_MS);
   }
@@ -116,17 +120,13 @@ export class TownRoom extends DurableObject {
     const dt = Math.min(0.3, (now - (this.lastTick ?? now - TICK_MS)) / 1000);
     this.lastTick = now;
     for (const b of this.bots) this.stepBot(b, dt, now);
+    this.separate(now);
     for (const s of this.snowmen) {
       if (s.until && now > s.until) {
         s.until = 0;
         this.snowAnim(s, s.down ? 'down' : s.then);
       }
-    }
-    for (let i = this.pending.length - 1; i >= 0; i--) {
-      if (this.pending[i] <= now) {
-        this.pending.splice(i, 1);
-        this.spawnFlake();
-      }
+      this.stepSnowman(s, dt, now);
     }
     if (++this.ticks % 20 === 0) this.prefetchMemories();
     if (this.ticks % 10 === 0) this.checkEvents();
@@ -134,6 +134,7 @@ export class TownRoom extends DurableObject {
     const p = [];
     for (const q of this.players.values()) p.push([q.id, r2(q.x), r2(q.z), r2(q.ry), q.a]);
     for (const b of this.bots) p.push([b.id, r2(b.x), r2(b.z), r2(b.ry), b.a]);
+    for (const s of this.snowmen) p.push([s.id, r2(s.x), r2(s.z), r2(s.ry), s.moving ? 'slide' : s.a]);
     this.broadcast({ t: 's', p });
     if (now - this.boardAt > 8000) {
       this.boardAt = now;
@@ -141,42 +142,244 @@ export class TownRoom extends DurableObject {
     }
   }
 
-  stepBot(b, dt, now) {
+  // Townsfolk yetis walk like people, not trains: each has its own pace and a favourite side of the path, aims a
+  // little off the waypoints, takes corners in a curve instead of stopping, turns at a limited rate, keeps to the
+  // right of anyone coming the other way, and steers clear of everyone (yetis, snowmen, players) and of the
+  // plaza's fixed things. Bodies don't overlap: a bump pushes them apart, and a player charging into one knocks it
+  // back with a stagger. Sometimes two that meet stop for a chat.
+  stepBot(b, dt, now, again = false) {
+    b.speed ??= rand(1.35, 1.95);
+    b.lane ??= rand(-0.7, 0.7);
+    b.vx ??= 0;
+    b.vz ??= 0;
+    b.kx ??= 0;
+    b.kz ??= 0;
+    // a knock slides out on the snow
+    if (!again && (b.kx || b.kz)) {
+      b.x += b.kx * dt;
+      b.z += b.kz * dt;
+      const f = Math.exp(-dt * 3.5);
+      b.kx *= f;
+      b.kz *= f;
+      if (Math.hypot(b.kx, b.kz) < 0.05) b.kx = b.kz = 0;
+    }
+    const stop = () => {
+      b.vx = 0;
+      b.vz = 0;
+    };
     // in a conversation: stay put and face them (until they say bye, walk off, or 20 s pass)
     if (b.talkUntil > now) {
       const p = [...this.players.values()].find((q) => q.id === b.talkingTo);
       if (!p || Math.hypot(p.x - b.x, p.z - b.z) > TALK_RANGE + 3) b.talkUntil = 0;
       else {
-        b.ry = Math.atan2(p.x - b.x, p.z - b.z);
+        b.ry = turnTo(b.ry, Math.atan2(p.x - b.x, p.z - b.z), dt * 8);
         if (b.busyUntil <= now) b.a = 'idle';
       }
     }
-    if (b.busyUntil > now) {
-      b.a = b.busyAnim; // talking with someone (or reeling from a snowball)
-      return;
+    if (b.chatWith && (b.chatUntil < now || !this.bots.includes(b.chatWith))) b.chatWith = null;
+    if (b.chatWith) {
+      b.ry = turnTo(b.ry, Math.atan2(b.chatWith.x - b.x, b.chatWith.z - b.z), dt * 6);
+      b.a = 'talk';
+      return stop();
     }
-    if (b.talkUntil > now) return;
+    if (b.busyUntil > now) {
+      b.a = b.busyAnim; // talking with someone (or reeling from a snowball or a bump)
+      return stop();
+    }
+    if (b.talkUntil > now) return stop();
     if (b.wait > 0) {
       b.wait -= dt;
       b.a = b.waitAnim;
-      return;
+      return stop();
     }
-    const [tx, tz] = WAYPOINTS[b.target];
+    // the point to head for: the next waypoint, shifted sideways onto this yeti's side of the path
+    const [wx, wz] = WAYPOINTS[b.target];
+    const [px, pz] = WAYPOINTS[b.node];
+    let ex = wx - px;
+    let ez = wz - pz;
+    const el = Math.hypot(ex, ez) || 1;
+    ex /= el;
+    ez /= el;
+    const tx = wx + ez * b.lane;
+    const tz = wz - ex * b.lane;
     const dx = tx - b.x;
     const dz = tz - b.z;
     const d = Math.hypot(dx, dz);
-    if (d < 0.15) {
+    if (d < 1.1) {
+      // corner in a curve: pick the next leg now (no going straight back), sometimes stop for a moment
+      const prev = b.node;
       b.node = b.target;
-      b.target = pick(EDGES[b.node]);
-      b.wait = rand(0.5, 5);
-      b.waitAnim = Math.random() < 0.35 ? pick(EMOTES) : 'idle';
+      const ahead = EDGES[b.node].filter((n) => n !== prev);
+      b.target = pick(ahead.length ? ahead : EDGES[b.node]);
+      if (Math.random() < 0.3) {
+        b.wait = rand(1.5, 5);
+        b.waitAnim = Math.random() < 0.45 ? pick(EMOTES) : 'idle';
+      }
+      if (Math.random() < 0.25) b.lane = rand(-0.7, 0.7);
+      return again ? undefined : this.stepBot(b, dt, now, true); // carry straight on into the next leg
+    }
+    // steering: toward the target, away from bodies and fixed things, and to the right of anyone ahead
+    const fx = Math.sin(b.ry);
+    const fz = Math.cos(b.ry);
+    let ax = (dx / d) * b.speed;
+    let az = (dz / d) * b.speed;
+    for (const o of this.bodies()) {
+      if (o === b) continue;
+      const ox = b.x - o.x;
+      const oz = b.z - o.z;
+      const od = Math.hypot(ox, oz);
+      if (od > 3 || od < 1e-4) continue;
+      if (od < 1.6) {
+        const w = ((1.6 - od) / 1.6) * 2.2;
+        ax += (ox / od) * w;
+        az += (oz / od) * w;
+      }
+      // someone ahead and close to my line: keep right
+      const along = -(ox * fx + oz * fz);
+      const across = Math.abs(-ox * fz + oz * fx);
+      if (along > 0 && along < 3 && across < 1.1) {
+        const w = (1 - along / 3) * 1.3;
+        ax += -Math.cos(b.ry) * w;
+        az += Math.sin(b.ry) * w;
+        // two yetis meeting head on: now and then they stop for a chat
+        if (o.bot && !o.chatWith && !b.chatWith && along < 1.8 && Math.random() < 0.004 * (dt / 0.1) && !o.talkUntil && !b.talkUntil) {
+          const until = now + rand(3000, 6000);
+          b.chatWith = o;
+          o.chatWith = b;
+          b.chatUntil = o.chatUntil = until;
+        }
+      }
+    }
+    for (const [sx, sz, sr] of STATIC_OBSTACLES) {
+      const ox = b.x - sx;
+      const oz = b.z - sz;
+      const od = Math.hypot(ox, oz);
+      const reach = sr + 0.9;
+      if (od < reach && od > 1e-4) {
+        const w = ((reach - od) / 0.9) * 2;
+        ax += (ox / od) * w;
+        az += (oz / od) * w;
+      }
+    }
+    // turn at a limited rate and ease the speed: no snapping round, no instant starts
+    const want = Math.atan2(ax, az);
+    const turned = turnTo(Math.atan2(b.vx, b.vz) || b.ry, want, dt * 3.2);
+    const cur = Math.hypot(b.vx, b.vz);
+    const target = Math.min(b.speed * 1.15, Math.hypot(ax, az)) * (0.85 + 0.15 * Math.sin(now / 1700 + b.id));
+    const sp = cur + (target - cur) * Math.min(1, dt * 3);
+    b.vx = Math.sin(turned) * sp;
+    b.vz = Math.cos(turned) * sp;
+    b.x += b.vx * dt;
+    b.z += b.vz * dt;
+    if (sp > 0.2) b.ry = turnTo(b.ry, turned, dt * 7);
+    b.a = sp > 0.3 ? 'walk' : 'idle';
+  }
+
+  // everyone with a body in the town: yetis, standing snowmen, players
+  bodies() {
+    const out = this._bodies;
+    out.length = 0;
+    for (const b of this.bots) out.push(b);
+    for (const s of this.snowmen) if (!s.down) out.push(s);
+    for (const p of this.players.values()) out.push(p);
+    return out;
+  }
+
+  // bodies don't overlap: push townsfolk apart (players move themselves; a player charging in knocks a yeti back)
+  separate(now) {
+    const all = this.bodies();
+    for (let i = 0; i < all.length; i++) {
+      const a = all[i];
+      for (let j = i + 1; j < all.length; j++) {
+        const c = all[j];
+        const ra = a.bot ? YETI_R : a.hat !== undefined ? SNOW_R : PLAYER_R;
+        const rc = c.bot ? YETI_R : c.hat !== undefined ? SNOW_R : PLAYER_R;
+        const dx = c.x - a.x;
+        const dz = c.z - a.z;
+        const d = Math.hypot(dx, dz);
+        const min = ra + rc;
+        if (d >= min) continue;
+        const nx = d > 1e-4 ? dx / d : 1;
+        const nz = d > 1e-4 ? dz / d : 0;
+        const over = min - (d || 0);
+        const aNpc = !!(a.bot || a.hat !== undefined);
+        const cNpc = !!(c.bot || c.hat !== undefined);
+        if (aNpc && cNpc) {
+          a.x -= nx * over * 0.5;
+          a.z -= nz * over * 0.5;
+          c.x += nx * over * 0.5;
+          c.z += nz * over * 0.5;
+          continue;
+        }
+        // one of them is a player: only the townsfolk moves
+        const npc = aNpc ? a : c;
+        const pl = aNpc ? c : a;
+        const s = aNpc ? -1 : 1; // direction from the player to the npc
+        npc.x += nx * s * over;
+        npc.z += nz * s * over;
+        const hit = (pl.vx ?? 0) * nx * s + (pl.vz ?? 0) * nz * s; // how fast the player is coming at them
+        if (npc.bot && hit > 3 && !(npc.bumpedAt > now - 1500)) {
+          npc.bumpedAt = now;
+          npc.kx = nx * s * hit * 0.8;
+          npc.kz = nz * s * hit * 0.8;
+          npc.busyUntil = now + 700;
+          npc.busyAnim = 'hit';
+          npc.chatWith = null;
+          if (Math.random() < 0.5) this.broadcast({ t: 'chat', id: npc.id, text: pick(BUMP_LINES) });
+        }
+      }
+    }
+  }
+
+  // snowmen slide about near their posts: pick a spot, glide there, rest a while. Talking holds them (facing you);
+  // knocked over, rebuilding or mid-reaction, they stay put.
+  stepSnowman(s, dt, now) {
+    s.moving = false;
+    if (s.down || s.until > now || s.a === 'knocked' || s.a === 'rebuild') return;
+    if (s.talkUntil > now) {
+      const p = [...this.players.values()].find((q) => q.id === s.talkingTo);
+      if (!p || Math.hypot(p.x - s.x, p.z - s.z) > TALK_RANGE + 3) s.talkUntil = 0;
+      else {
+        s.ry = Math.atan2(p.x - s.x, p.z - s.z);
+        return;
+      }
+    }
+    if (s.wait > 0) {
+      s.wait -= dt;
+      if (s.wait <= 0) {
+        const r = ROAM[s.npc] ?? 2;
+        const a = rand(0, Math.PI * 2);
+        const d = rand(0.3, 1) * r;
+        s.tx = s.home[0] + Math.cos(a) * d;
+        s.tz = s.home[1] + Math.sin(a) * d;
+      }
       return;
     }
-    const step = Math.min(d, BOT_SPEED * dt);
-    b.x += (dx / d) * step;
-    b.z += (dz / d) * step;
-    b.ry = Math.atan2(dx, dz);
-    b.a = 'walk';
+    const dx = s.tx - s.x;
+    const dz = s.tz - s.z;
+    const d = Math.hypot(dx, dz);
+    if (d < 0.1) {
+      s.wait = rand(4, 10);
+      return;
+    }
+    let ax = dx / d;
+    let az = dz / d;
+    for (const o of this.bodies()) {
+      if (o === s) continue;
+      const ox = s.x - o.x;
+      const oz = s.z - o.z;
+      const od = Math.hypot(ox, oz);
+      if (od < 1.8 && od > 1e-4) {
+        ax += (ox / od) * ((1.8 - od) / 1.8) * 2;
+        az += (oz / od) * ((1.8 - od) / 1.8) * 2;
+      }
+    }
+    const want = Math.atan2(ax, az);
+    s.ry = turnTo(s.ry, want, dt * 2.5);
+    const step = Math.min(d, SNOW_SPEED * dt);
+    s.x += Math.sin(s.ry) * step;
+    s.z += Math.cos(s.ry) * step;
+    s.moving = true;
   }
 
   // ---- world events on the shared clock (shared/events.js): every room agrees without syncing
@@ -184,28 +387,13 @@ export class TownRoom extends DurableObject {
     const ev = { ...eventsAt(Date.now()), ...this.forced };
     if (ev.aurora !== this.events.aurora) {
       this.events.aurora = ev.aurora;
-      if (ev.aurora) {
-        // golden Flakes (worth 5) fall in free spots
-        const taken = [...this.flakes.values()];
-        const free = FLAKE_SPOTS.filter(([x, z]) => !taken.some((f) => f.x === x && f.z === z)).sort(() => Math.random() - 0.5).slice(0, 7);
-        for (const [x, z] of free) {
-          const id = this.nextFlake++;
-          this.flakes.set(id, { x, z, gold: true });
-          this.broadcast({ t: 'f', id, x, z, on: 1, g: 1 });
-        }
-        this.npcSay('sirflake', 'Hear ye! Aurora Hour! Golden Flakes are falling all over town!', 'happy');
-      } else {
-        for (const [id, f] of this.flakes) {
-          if (!f.gold) continue;
-          this.flakes.delete(id);
-          this.broadcast({ t: 'f', id, on: 0 });
-        }
-      }
+      // while the aurora is up, every job in town pays double
+      if (ev.aurora) this.npcSay('sirflake', 'Hear ye! Aurora Hour! Every job in town pays double!', 'happy');
       this.broadcast({ t: 'event', name: 'aurora', on: ev.aurora ? 1 : 0 });
     }
     if (ev.blizzard !== this.events.blizzard) {
       this.events.blizzard = ev.blizzard;
-      if (ev.blizzard) this.npcSay('sleet', 'Hmph. A blizzard. Of course. At least the Flakes come quicker.', 'grumpy');
+      if (ev.blizzard) this.npcSay('sleet', 'Hmph. A blizzard. Of course. Stay near the fires.', 'grumpy');
       this.broadcast({ t: 'event', name: 'blizzard', on: ev.blizzard ? 1 : 0 });
     }
   }
@@ -243,15 +431,6 @@ export class TownRoom extends DurableObject {
     }
     s.until = ms ? Date.now() + ms : 0;
     s.then = then;
-  }
-
-  spawnFlake() {
-    const taken = [...this.flakes.values()];
-    const free = FLAKE_SPOTS.filter(([x, z]) => !taken.some((f) => f.x === x && f.z === z));
-    const [x, z] = pick(free.length ? free : FLAKE_SPOTS);
-    const id = this.nextFlake++;
-    this.flakes.set(id, { x, z });
-    this.broadcast({ t: 'f', id, x, z, on: 1 });
   }
 
   async pushBoard() {
@@ -324,6 +503,8 @@ export class TownRoom extends DurableObject {
       if (dist / dtm > MAX_SPEED && dist > 1.5) return; // teleport/speed hack: ignore
       const r = Math.hypot(x, z);
       const k = r > WALK_RADIUS + 1 ? (WALK_RADIUS + 1) / r : 1;
+      p.vx = (x * k - p.x) / dtm;
+      p.vz = (z * k - p.z) / dtm;
       p.x = x * k;
       p.z = z * k;
       p.ry = Number(m.ry) || 0;
@@ -342,20 +523,18 @@ export class TownRoom extends DurableObject {
       ws.serializeAttachment(this.attachment(p));
       this.broadcast({ t: 'look', id: p.id, fur: p.fur, acc: p.acc });
       if (!p.guest) this.ledger().setLook(p.addr, p.name, p.fur, p.acc).catch(() => {});
-    } else if (m.t === 'collect') {
-      await this.collect(ws, p, Number(m.id));
     } else if (m.t === 'talk') {
       await this.talk(ws, p, String(m.npc));
     } else if (m.t === 'choose') {
       const ent = this.npcEnt(String(m.npc));
       if (String(m.c) === 'bye') {
-        if (ent?.bot && ent.talkingTo === p.id) ent.talkUntil = 0; // goodbye: off they go
+        if (ent && ent.talkingTo === p.id) ent.talkUntil = 0; // goodbye: off they go
       } else this.hold(ent, p);
       await this.choose(ws, p, String(m.npc), String(m.c));
     } else if (m.t === 'bye') {
-      // the dialogue closed: the yeti can wander again
+      // the dialogue closed: the yeti (or snowman) can wander again
       const ent = this.npcEnt(String(m.npc));
-      if (ent?.bot && ent.talkingTo === p.id) ent.talkUntil = 0;
+      if (ent && ent.talkingTo === p.id) ent.talkUntil = 0;
     } else if (m.t === 'take') {
       await this.take(ws, p, Number(m.id));
     } else if (m.t === 'throw') {
@@ -430,7 +609,6 @@ export class TownRoom extends DurableObject {
       you: { name: p.name, guest, fur: p.fur, acc: p.acc, owned: [...p.owned] },
       players: [...this.players.values()].filter((q) => q.id !== id).map((q) => this.look(q)).concat(this.bots.map((b) => this.look(b))),
       npcs: this.snowmen.map((s) => ({ id: s.id, npc: s.npc, name: s.name, role: NPC[s.npc].role, hat: s.hat, scarf: s.scarf, x: s.x, z: s.z, ry: s.ry, a: s.a })),
-      flakes: [...this.flakes].map(([fid, f]) => [fid, f.x, f.z, f.gold ? 1 : 0]),
       events: { ...this.events },
       balance,
       trophies,
@@ -439,17 +617,6 @@ export class TownRoom extends DurableObject {
     this.broadcast({ t: 'join', ...this.look(p) }, ws);
     this.ledger().roomCount(this.room, this.players.size).catch(() => {});
     this.pushBoard();
-  }
-
-  async collect(ws, p, id) {
-    const f = this.flakes.get(id);
-    if (!f) return;
-    if (Math.hypot(f.x - p.x, f.z - p.z) > COLLECT_RANGE) return; // must actually be there
-    this.flakes.delete(id);
-    this.broadcast({ t: 'f', id, on: 0, by: p.id });
-    if (f.gold) return this.reward(ws, p, 5, 'aurora'); // golden Flakes don't come back until the next Aurora Hour
-    this.pending.push(Date.now() + (this.events.blizzard ? rand(4000, 9000) : rand(25000, 50000)));
-    await this.reward(ws, p, 1, 'town');
   }
 
   // Flakes to a player: the Ledger (daily cap) for wallets, the session for guests
@@ -621,7 +788,7 @@ export class TownRoom extends DurableObject {
 
   // a yeti you're talking to stays with you while the dialogue is open
   hold(ent, p) {
-    if (!ent?.bot) return;
+    if (!ent) return;
     ent.talkingTo = p.id;
     ent.talkUntil = Date.now() + 20000;
   }
@@ -723,7 +890,7 @@ export class TownRoom extends DurableObject {
       }
       this.quests.delete(p.id);
       for (const id of q.items.keys()) this.send(ws, { t: 'item', id, on: 0 });
-      const credited = await this.reward(ws, p, q.job.reward, `npc:${q.giver}`);
+      const credited = await this.reward(ws, p, q.job.reward * (this.events.aurora ? 2 : 1), `npc:${q.giver}`);
       if (p.guest) (p.jobsDone ??= new Set()).add(q.giver);
       else this.ledger().setNpcJob(p.addr, q.giver, today(), q.job.kind, true).catch(() => {});
       const r = await this.npcEvent(q.giver, p, 'mission', q.job.title);

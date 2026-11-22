@@ -6,7 +6,7 @@ import { mat } from '../game/palette.js';
 import { makeYeti } from '../game/yeti.js';
 
 export const STATUE_AT = { x: -6.3, z: -9.0 };
-const GOLD = { Fur: 0xf2c445, Skin: 0xd09a22, SkinLight: 0xe5b843, EyeWhite: 0xffeeb0, Ink: 0x4a3208, Jersey: 0xd8a52a, Red: 0xc98d1c };
+const GOLD = { Fur: 0xf2c445, FurLight: 0xf7d872, Face: 0xd09a22, Muzzle: 0xe5b843, InkMouth: 0x4a3208, Skin: 0xd09a22, SkinLight: 0xe5b843, EyeWhite: 0xffeeb0, Ink: 0x4a3208, Jersey: 0xd8a52a, Red: 0xc98d1c };
 
 function plaqueCanvas() {
   const c = document.createElement('canvas');

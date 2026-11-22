@@ -8,7 +8,7 @@ export class FollowCam {
     this.cam = camera;
     this.yaw = 0; // 0 = camera behind the player, looking north (-Z)
     this.pitch = 0.24;
-    this.dist = 7.5;
+    this.dist = 8.2; // the yeti stands about 2.3 m tall
     this.focus = new THREE.Vector3();
     this.mode = 'showcase';
     this.drag = null;
@@ -128,7 +128,7 @@ export class FollowCam {
       desired.x = fx + dx * k;
       desired.z = fz + dz * k;
       // slide in along the line of sight, so it comes down too (not into an awning or a roof overhead)
-      const fy = this.focus.y + 1.35;
+      const fy = this.focus.y + 1.6;
       desired.y = fy + (desired.y - fy) * k;
     }
   }
@@ -147,11 +147,11 @@ export class FollowCam {
     const cp = Math.cos(this.pitch);
     const desired = new THREE.Vector3(
       this.focus.x + Math.sin(this.yaw) * cp * this.dist,
-      this.focus.y + 1.4 + Math.sin(this.pitch) * this.dist,
+      this.focus.y + 1.65 + Math.sin(this.pitch) * this.dist,
       this.focus.z + Math.cos(this.yaw) * cp * this.dist,
     );
     if (colliders) this.unblock(desired, colliders);
     this.cam.position.lerp(desired, 1 - Math.exp(-dt * 14));
-    this.cam.lookAt(this.focus.x, this.focus.y + 1.35, this.focus.z);
+    this.cam.lookAt(this.focus.x, this.focus.y + 1.6, this.focus.z);
   }
 }

@@ -41,9 +41,10 @@ export class Snowmen {
     const actions = {};
     for (const clip of this.gltf.animations) actions[clip.name] = mixer.clipAction(clip);
     const anim = new Animator({ root, mixer, actions });
-    const rec = { id, npc, name, role, root, mixer, anim, a: null, down: false, tag: this.tags.make(`${name} · ${role}`, { bot: true }), pos: root.position, tagPos: new THREE.Vector3(x, 0.4, z) };
+    const col = { type: 'c', x, z, r: 0.62 };
+    const rec = { id, npc, name, role, root, mixer, anim, a: null, down: false, tag: this.tags.make(`${name} · ${role}`, { bot: true }), pos: root.position, tagPos: new THREE.Vector3(x, 0.1, z), col, buf: [], moving: false };
     this.map.set(id, rec);
-    this.colliders.push({ type: 'c', x, z, r: 0.62 });
+    this.colliders.push(col);
     this.setAnim(id, a);
   }
 
@@ -52,7 +53,17 @@ export class Snowmen {
     if (!r || r.a === a) return;
     r.a = a;
     r.down = a === 'knocked' || a === 'down';
-    r.anim.to(a, { fade: a === 'down' ? 0 : 0.2, once: ONCE.has(a) });
+    if (!r.moving || r.down) r.anim.to(a, { fade: a === 'down' ? 0 : 0.2, once: ONCE.has(a) });
+  }
+
+  // positions from the server's snapshots (ids it doesn't know are other entities)
+  snapshot(list, now) {
+    for (const [id, x, z, ry, a] of list) {
+      const r = this.map.get(id);
+      if (!r) continue;
+      r.buf.push({ t: now, x, z, ry, moving: a === 'slide' });
+      if (r.buf.length > 8) r.buf.shift();
+    }
   }
 
   chat(id, text, now) {
@@ -78,7 +89,32 @@ export class Snowmen {
   }
 
   update(dt, camera, now, w, h) {
+    const rt = now - 130;
     for (const r of this.map.values()) {
+      const b = r.buf;
+      if (b.length) {
+        let s0 = b[0];
+        let s1 = b[b.length - 1];
+        for (let i = 0; i < b.length - 1; i++) {
+          if (b[i].t <= rt && b[i + 1].t >= rt) {
+            s0 = b[i];
+            s1 = b[i + 1];
+            break;
+          }
+        }
+        const k = s1.t > s0.t ? Math.min(1, Math.max(0, (rt - s0.t) / (s1.t - s0.t))) : 1;
+        r.root.position.set(s0.x + (s1.x - s0.x) * k, 0, s0.z + (s1.z - s0.z) * k);
+        let d = s1.ry - r.root.rotation.y;
+        d = Math.atan2(Math.sin(d), Math.cos(d));
+        r.root.rotation.y += d * Math.min(1, dt * 8);
+        r.tagPos.set(r.root.position.x, 0.1, r.root.position.z);
+        r.col.x = r.root.position.x;
+        r.col.z = r.root.position.z;
+        if (s1.moving !== r.moving) {
+          r.moving = s1.moving;
+          if (!r.down) r.anim.to(r.moving ? 'slide' : r.a ?? 'idle', { fade: 0.3 });
+        }
+      }
       const d = camera.position.distanceTo(r.pos);
       if (d < 60) r.mixer.update(dt);
       // right up against the camera it would fill the screen: hide it for that moment

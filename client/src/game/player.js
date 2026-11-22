@@ -77,7 +77,8 @@ export class Player {
     this.activeName = this.anim.name;
   }
 
-  update(dt, input, camYaw, colliders) {
+  // colliders: the town's fixed things; bodies: other yetis right now (you can't walk through them)
+  update(dt, input, camYaw, colliders, bodies = null) {
     const { x, y } = input.axis();
     const mag = Math.min(1, Math.hypot(x, y));
     for (const [code, clip] of EMOTE_KEYS) {
@@ -103,6 +104,7 @@ export class Player {
     p.x += this.vel.x * dt;
     p.z += this.vel.z * dt;
     collide(p, colliders);
+    if (bodies) collide(p, bodies);
     const r = Math.hypot(p.x, p.z);
     if (r > WALK_RADIUS) {
       p.x *= WALK_RADIUS / r;

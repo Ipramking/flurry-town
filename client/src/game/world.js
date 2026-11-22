@@ -1,6 +1,7 @@
 // The starter town, built in code (owner allowed code-built environments; characters stay in Blender).
 // Static scenery is merged per material (few draw calls) and inked by the toon pipeline.
 import * as THREE from 'three';
+import { flakeGeometry } from './flake-shape.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { mat } from './palette.js';
 
@@ -136,7 +137,7 @@ export function buildTown({ quality = 'high' } = {}) {
     T.add(new THREE.ConeGeometry(r, h, 10), 'Pine', M(0, y, 0));
     T.add(new THREE.ConeGeometry(r * 0.42, h * 0.32, 10), 'Snow', M(0, y + h * 0.36, 0));
   });
-  T.add(new THREE.OctahedronGeometry(0.42), 'EmitWarm', M(0, 7.65, 0, 0, 1, 1.25, 1));
+  T.add(flakeGeometry(0.55, 0.08), 'EmitWarm', M(0, 7.7, 0, 0, 1, 1, 1)); // a golden snowflake on top
   glowAt(V(0, 7.65, 0), 0xffd27a, 3.2);
   const LAYERS = [[3.0, 2.8, 2.2], [2.4, 2.5, 3.8], [1.8, 2.2, 5.2]];
   for (let i = 0; i < 24; i++) {
@@ -151,7 +152,9 @@ export function buildTown({ quality = 'high' } = {}) {
 
   // the champion's statue stands here (world/statue.js); keep drifts and trees off the spot
   circle(-6.3, -9.0, 1.3, { crown: 1.4, tall: 4.2 });
-  for (const [x, z] of [[7.6, 6.9], [-9.3, -2.4], [5.4, -16.2], [-5.6, 16.5]]) circle(x, z, 0.9, { crown: 0.95, tall: 2.3 }); // snowman townsfolk posts
+  // the snowman townsfolk's home posts: they keep trees and drifts off the spot while the town is laid out, then
+  // go (the snowmen wander now, and their bodies are colliders that move with them: world/snowmen.js)
+  for (const [x, z] of [[7.6, 6.9], [-9.3, -2.4], [5.4, -16.2], [-5.6, 16.5]]) circle(x, z, 0.9, { post: true });
   // benches round the plaza (the snowmen beside them are townsfolk now: world/snowmen.js)
   for (const a of [0.55, 2.1, 3.7, 5.3]) {
     const x = Math.cos(a) * 8.2;
@@ -409,5 +412,20 @@ export function buildTown({ quality = 'high' } = {}) {
   });
   root.add(...parts);
 
-  return { root, colliders, gates: GATES, portals, chimneys, glows, spawn: V(0, 0, 7), boardTex };
+  for (let i = colliders.length - 1; i >= 0; i--) if (colliders[i].post) colliders.splice(i, 1);
+
+  // the top of the ground at (x, z): the plaza disc and the gate paths sit a few centimetres proud of the snow
+  const groundAt = (x, z) => {
+    if (x * x + z * z < 10 * 10) return 0.06;
+    for (const g of GATES) {
+      const d = V(g.x, 0, g.z).normalize();
+      const dx = x - d.x * 16;
+      const dz = z - d.z * 16;
+      const lx = dx * Math.cos(g.ry) - dz * Math.sin(g.ry);
+      const lz = dx * Math.sin(g.ry) + dz * Math.cos(g.ry);
+      if (Math.abs(lx) < 1.7 && Math.abs(lz) < 6.3) return 0.055;
+    }
+    return 0;
+  };
+  return { root, colliders, gates: GATES, portals, chimneys, glows, spawn: V(0, 0, 7), boardTex, groundAt };
 }

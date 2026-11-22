@@ -40,7 +40,7 @@ for (const [dx, dz] of AXES) {
 
 export const BOT_NAMES = ['Frosty', 'Mochi', 'Pebble', 'Juniper', 'Sleet', 'Biscuit'];
 export const FURS = ['eef3fa', 'e8761c', '8657da', '1da78c', 'e58bd3', '38bdf8', 'f4c84a', '5c6c88'];
-export const ACCS = ['headset', 'bandana', 'halo', 'jersey'];
+export const ACCS = ['beanie', 'scarf', 'goggles', 'headset', 'earmuffs', 'backpack', 'shades', 'bandana']; // the townsfolk yetis wear these
 export const EMOTES = ['wave', 'cheer', 'dance', 'sit', 'talk'];
 export const ANIMS = new Set(['idle', 'walk', 'run', 'jump', 'wave', 'cheer', 'dance', 'sit', 'throw', 'board', 'talk', 'slide', 'hit', 'grab']);
 
@@ -49,3 +49,15 @@ export const LAMP_SPOTS = [];
 for (const [dx, dz] of AXES) {
   for (const t of [12.5, 19]) for (const s of [-1, 1]) LAMP_SPOTS.push([dx * t - dz * s * 2.5, dz * t + dx * s * 2.5]);
 }
+
+// fixed things the townsfolk steer around, [x, z, radius] (mirrors the colliders in client/src/game/world.js)
+export const STATIC_OBSTACLES = [
+  [0, 0, 3.0], // the plaza tree
+  [-6.3, -9.0, 1.3], // the champion's statue
+  [9.5, -13.5, 2.3], // the board sign
+  [10.5, 12.5, 2.7], // the Lucky Igloo
+  ...[0.55, 2.1, 3.7, 5.3].map((a) => [Math.cos(a) * 8.2, Math.sin(a) * 8.2, 1.2]), // benches
+  ...LAMP_SPOTS.map(([x, z]) => [x, z, 0.3]),
+  // gate pillars, 2.6 m either side of each gate
+  ...[[0, -24, 0], [24, 0, -Math.PI / 2], [-24, 0, Math.PI / 2], [0, 24, Math.PI]].flatMap(([x, z, ry]) => [-1, 1].map((s) => [x + s * 2.6 * Math.cos(ry), z - s * 2.6 * Math.sin(ry), 0.8])),
+];

@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 
 export const PALETTE = {
-  Fur: 0xeef3fa, Skin: 0x4b86c8, SkinLight: 0x86b6e6, EyeWhite: 0xf6f9ff, Ink: 0x0b1226,
+  Fur: 0xeef3fa, FurLight: 0xdde8f6, Face: 0x6b86d4, Muzzle: 0xb4c7f1, InkMouth: 0x3b1838, Skin: 0x4b86c8, SkinLight: 0x86b6e6, EyeWhite: 0xf6f9ff, Ink: 0x0b1226,
   Snow: 0xeaf2fb, Snowball: 0xeaf2fb, SnowShade: 0xbcd0e8, Ice: 0x7cc3f0, IceDeep: 0x2d6eb4,
   Glacier: 0xa8d3f2, GlacierDeep: 0x6b9fd4, Frost: 0xdcedfa,
   Rock: 0x5c6c88, RockDark: 0x2c3752, Pine: 0x2f6e60, PineDark: 0x1f4b49,
@@ -15,7 +15,7 @@ export const PALETTE = {
 
 // fur colours offered in the wardrobe (owner: "Flakes" buys more later)
 export const FUR_SWATCHES = ['eef3fa', 'e8761c', '8657da', '1da78c', 'e58bd3', '38bdf8', 'f4c84a', '5c6c88'];
-export const ACCESSORIES = ['headset', 'bandana', 'halo', 'jersey'];
+export const ACCESSORIES = ['headset', 'bandana', 'halo', 'jersey', 'beanie', 'scarf', 'goggles', 'earmuffs', 'backpack', 'shades'];
 
 export function mat(name, extra = {}) {
   const color = PALETTE[name] ?? 0xffffff;

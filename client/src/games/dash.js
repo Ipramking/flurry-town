@@ -6,6 +6,7 @@
 // Rendering: every prop is an instanced pool (one draw call per material plus its ink hull), so the whole canyon
 // costs about 40 draw calls however many chunks are on screen.
 import * as THREE from 'three';
+import { flakeGeometry } from '../game/flake-shape.js';
 import { applyToon } from '../toon.js';
 import { mat } from '../game/palette.js';
 import { makeYeti, Animator } from '../game/yeti.js';
@@ -201,7 +202,7 @@ export class AvalancheDash {
         [new THREE.SphereGeometry(0.12, 6, 4), 'RockDark', T(-0.62, -0.3, 0.55)],
         [new THREE.CylinderGeometry(0.04, 0.05, 0.8, 5).rotateZ(1.1), 'WoodDark', T(-0.3, 0.8, -0.35)],
       ]), 24, 0.028),
-      flake: new Pool(S, [[new THREE.OctahedronGeometry(0.26, 0).scale(1, 1.5, 1), 'EmitCyan']], 260, 0, { shadow: false }),
+      flake: new Pool(S, [[flakeGeometry(0.3, 0.06), 'EmitCyan']], 260, 0, { shadow: false }),
     };
     this.dayNight.collectEmissives(this.pools.flake.group);
 

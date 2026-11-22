@@ -10,7 +10,7 @@ const FAR = 32;
 const DRAW_MAX = 16; // crowd cap: beyond the nearest 16, yetis are hidden (and skip animation)
 const TAG_MAX = 10;
 const DELAY = 130;
-const DETAIL_PARTS = new Set(['Yeti_Detail', 'Yeti_FurTorso']);
+const DETAIL_PARTS = new Set(['Yeti_Detail', 'Yeti_FurTorso', 'Yeti_Torso_Fur']); // the shag on the back
 
 // which exported part ("Yeti_Main", "Yeti_Detail", "Acc_Halo"...) an object belongs to
 function partOf(o) {
@@ -53,7 +53,7 @@ export class Tags {
       tag.el.classList.remove('talking');
     }
     const d = camera.position.distanceTo(pos);
-    v.set(pos.x, pos.y + 2.25, pos.z).project(camera);
+    v.set(pos.x, pos.y + 2.55, pos.z).project(camera);
     if (v.z > 1 || d > maxDist) {
       tag.el.style.display = 'none';
       return;
@@ -84,11 +84,11 @@ export class Remotes {
       if (!o.isMesh) return;
       const part = partOf(o);
       const isHull = o.name.endsWith('_ink');
-      const keepHull = isHull && part === 'Yeti_Main' && o.parent?.material?.name === 'Fur';
+      const keepHull = isHull && (part === 'Yeti_Main' || part === 'Yeti_Fur') && o.parent?.material?.name === 'Fur';
       if (DETAIL_PARTS.has(part) || (isHull && !keepHull)) detail.push(o);
     });
     const tag = this.tags.make(npc ? `${name} · ${role}` : bot ? `${name} · bot` : name, { bot });
-    this.map.set(id, { id, name, bot, npc, acc, yeti, anim, detail, tag, buf: [], lod: 'near' });
+    this.map.set(id, { id, name, bot, npc, acc, yeti, anim, detail, tag, buf: [], lod: 'near', body: { type: 'c', x: 0, z: 0, r: 0.5 } });
   }
 
   remove(id) {
@@ -199,6 +199,19 @@ export class Remotes {
       if (r.tagged || r.tag.until) this.tags.place(r.tag, root.position, camera, now, w, h, 26);
       else r.tag.el.style.display = 'none';
     }
+  }
+
+  // the other yetis as round bodies, so the local player bumps into them instead of walking through
+  bodies() {
+    const out = (this._bodies ??= []);
+    out.length = 0;
+    for (const r of this.map.values()) {
+      if (r.lod === 'far') continue;
+      r.body.x = r.yeti.root.position.x;
+      r.body.z = r.yeti.root.position.z;
+      out.push(r.body);
+    }
+    return out;
   }
 
   get count() {

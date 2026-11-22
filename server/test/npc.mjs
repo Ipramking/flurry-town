@@ -57,6 +57,24 @@ async function walkTo(x, z, stop = 1.2) {
     await sleep(100);
   }
 }
+// snowmen wander now: follow one to where it is (the latest state snapshot), not where it started
+const at = (id, fallback) => {
+  const e = last?.p.find((q) => q[0] === id);
+  return e ? { x: e[1], z: e[2] } : fallback;
+};
+async function chase(id, fallback, stop) {
+  for (let i = 0; i < 300; i++) {
+    const p = at(id, fallback);
+    const d = Math.hypot(p.x - pos.x, p.z - pos.z);
+    if (d <= stop) return p;
+    const s = Math.min(0.75, d - stop + 0.05);
+    ry = Math.atan2(p.x - pos.x, p.z - pos.z);
+    pos = { x: pos.x + ((p.x - pos.x) / d) * s, z: pos.z + ((p.z - pos.z) / d) * s };
+    send({ t: 'move', x: pos.x, z: pos.z, ry, a: 'run' });
+    await sleep(100);
+  }
+  return at(id, fallback);
+}
 const since = () => inbox.length;
 const next = async (t, from, pred = () => true, ms = 6000) => until(() => inbox.slice(from).find((m) => m.t === t && pred(m)), ms);
 async function talk(npc) {
@@ -72,7 +90,7 @@ async function choose(npc, c) {
 
 // ---- first meeting and a full job with Muffin
 const muffin = snow.muffin;
-await walkTo(muffin.x, muffin.z, 1.6);
+await chase(muffin.id, muffin, 1.6);
 const hi = await talk('muffin');
 ok(!!hi && hi.mood === 'wave', `first meeting: "${hi?.line}"`);
 const ids = (hi?.choices ?? []).map((c) => c[0]);
@@ -91,7 +109,7 @@ for (const it of items) {
   send({ t: 'take', id: it.id });
   ok(!!(await next('item', n, (m) => m.id === it.id && m.on === 0)), `picked up ${it.kind} at (${it.x.toFixed(1)}, ${it.z.toFixed(1)})`);
 }
-await walkTo(muffin.x, muffin.z, 1.6);
+await chase(muffin.id, muffin, 1.6);
 const back = await talk('muffin');
 ok(back?.choices.some((c) => c[0] === 'turnin'), 'back at Muffin: can hand it in');
 ok(['lantern', 'cocoa', '?'].some((w) => (back?.line ?? '').toLowerCase().includes(w)), `and she notices first: "${back?.line}"`);
@@ -106,15 +124,15 @@ ok(!!again && again.mood !== 'wave' && !again.choices.some((c) => c[0] === 'job'
 
 // ---- knock Sir Flake over, then rebuild him
 const flake = snow.sirflake;
-await walkTo(flake.x, flake.z, 4);
-ry = Math.atan2(flake.x - pos.x, flake.z - pos.z);
+const fp = await chase(flake.id, flake, 4);
+ry = Math.atan2(fp.x - pos.x, fp.z - pos.z);
 send({ t: 'move', x: pos.x, z: pos.z, ry, a: 'throw' });
 await sleep(120);
 const n2 = since();
 send({ t: 'throw', ry });
 ok(!!(await next('hit', n2, (m) => m.id === flake.id)), 'snowball hits Sir Flake');
 ok(!!(await next('na', n2, (m) => m.id === flake.id && m.a === 'knocked')), 'Sir Flake topples over');
-await walkTo(flake.x, flake.z, 1.8);
+await chase(flake.id, flake, 1.8);
 const down = await talk('sirflake');
 ok(/knocked over/i.test(down?.line ?? ''), `while down: "${down?.line}"`);
 const n3 = since();

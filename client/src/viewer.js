@@ -1,4 +1,5 @@
-// Character viewer: loads a GLB, applies the toon look, plays clips, fixed screenshot cameras.
+// Character viewer: the code-built yeti (model=code, the default; code-lod1; snowman) or a GLB path, with the toon
+// look, clips and fixed screenshot cameras.
 // URL params: model, anim, view, time, outline, thickness, breakup, fur (hex tint), acc (comma list), lineup=1, w, h
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
@@ -6,6 +7,8 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { clone as cloneSkinned } from 'three/addons/utils/SkeletonUtils.js';
 import { applyToon, tintFur, uniforms } from './toon.js';
 import { makeLights } from './lighting.js';
+import { buildYeti, attachFace } from './game/yeti-model.js';
+import { buildSnowman } from './world/snowman-model.js';
 
 const P = new URLSearchParams(location.search);
 const W = +P.get('w') || 480;
@@ -45,16 +48,16 @@ function blobAt(x, z) {
   return blob;
 }
 
-// character faces +Z (glTF), ~1.85 m tall, feet at y = 0
+// character faces +Z, feet at y = 0; the code yeti stands about 2.25 m to the top of its crest
 const VIEWS = {
-  front: { pos: [0, 1.0, 5.6], target: [0, 0.93, 0] },
-  threeq: { pos: [-3.4, 1.7, 4.5], target: [0, 0.93, 0] },
-  side: { pos: [5.6, 1.0, 0], target: [0, 0.93, 0] },
-  back: { pos: [0, 1.0, -5.6], target: [0, 0.93, 0] },
-  face: { pos: [-0.5, 1.62, 1.9], target: [0, 1.5, 0.15], fov: 22 },
-  top: { pos: [0, 6.0, 1.5], target: [0, 0.9, 0] },
-  orbit: { pos: [-3.4, 1.7, 4.5], target: [0, 0.93, 0] },
-  lineup: { pos: [0, 1.45, 9.2], target: [0, 1.0, 0], fov: 26 },
+  front: { pos: [0, 1.25, 6.9], target: [0, 1.12, 0] },
+  threeq: { pos: [-4.2, 2.0, 5.5], target: [0, 1.12, 0] },
+  side: { pos: [6.9, 1.25, 0], target: [0, 1.12, 0] },
+  back: { pos: [0, 1.25, -6.9], target: [0, 1.12, 0] },
+  face: { pos: [-0.55, 2.0, 2.2], target: [0, 1.92, 0.2], fov: 22 },
+  top: { pos: [0, 7.0, 1.8], target: [0, 1.0, 0] },
+  orbit: { pos: [-4.2, 2.0, 5.5], target: [0, 1.12, 0] },
+  lineup: { pos: [0, 1.7, 11], target: [0, 1.15, 0], fov: 26 },
 };
 const v = VIEWS[view] ?? VIEWS.threeq;
 const camera = new THREE.PerspectiveCamera(v.fov ?? 28, W / H, 0.05, 100);
@@ -76,6 +79,8 @@ function dress(root, acc) {
   });
   const furTorso = root.getObjectByName('Yeti_FurTorso');
   if (furTorso) furTorso.visible = !want.has('jersey');
+  const crest = root.getObjectByName('Yeti_Crest');
+  if (crest) crest.visible = !want.has('beanie');
 }
 
 const outline = P.get('outline') !== '0';
@@ -90,6 +95,11 @@ function makeYeti(gltf, { fur, acc = [], clip = anim, t0 = 0 }, raw) {
   const mixer = new THREE.AnimationMixer(root);
   const c = THREE.AnimationClip.findByName(gltf.animations, clip) ?? gltf.animations[0];
   if (c) mixer.clipAction(c).play();
+  const face = root.userData.codeYeti ? attachFace(root, mixer) : null;
+  if (face) {
+    face.still = P.get('still') !== '0'; // no random blinks or glances in screenshots
+    face.clip(c?.name);
+  }
   mixer.setTime(t0);
   scene.add(root);
   const a = { root, mixer, clip: c, t0 };
@@ -130,8 +140,14 @@ const LINEUP = [
 let paused = false;
 const clock = new THREE.Clock();
 
-new GLTFLoader().load(
-  P.get('model') || '/models/yeti.glb',
+const MODEL = P.get('model') || 'code';
+const loadAsset = async () => {
+  if (MODEL === 'code' || MODEL.endsWith('/code')) return buildYeti();
+  if (MODEL === 'code-lod1' || MODEL.endsWith('/code-lod1')) return buildYeti({ lod: 1 });
+  if (MODEL === 'snowman' || MODEL.endsWith('/snowman')) return buildSnowman();
+  return new GLTFLoader().loadAsync(MODEL);
+};
+loadAsset().then(
   (gltf) => {
     if (lineup && P.get('moves') === '1') {
       camera.fov = 30;
@@ -166,7 +182,6 @@ new GLTFLoader().load(
     const warm = () => (++frames >= 3 ? (window.__ready = true) : requestAnimationFrame(warm));
     requestAnimationFrame(warm);
   },
-  undefined,
   (err) => {
     window.__error = String(err);
     console.error(err);

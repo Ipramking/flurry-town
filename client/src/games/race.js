@@ -5,7 +5,9 @@
 // checkpoint splits against your best, and the server checks the time against a perfect run.
 import { sound } from '../audio/sound.js';
 import * as THREE from 'three';
+import { flakeGeometry } from '../game/flake-shape.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { buildYeti } from '../game/yeti-model.js';
 import { clone as cloneSkinned } from 'three/addons/utils/SkeletonUtils.js';
 import { applyToon } from '../toon.js';
 import { mat } from '../game/palette.js';
@@ -75,7 +77,8 @@ export class SnowRace {
 
   async load() {
     const loader = new GLTFLoader();
-    const [board, lod] = await Promise.all([loader.loadAsync('/models/snowboard.glb'), loader.loadAsync('/models/yeti_lod1.glb')]);
+    const board = await loader.loadAsync('/models/snowboard.glb');
+    const lod = buildYeti({ lod: 1 }); // ghosts and other riders: the lighter build of the code yeti
     // bake the board's part colours into vertex colours: 2 draw calls (+1 ink) instead of 8 (+8)
     board.scene.updateMatrixWorld(true);
     const solid = [];
@@ -104,6 +107,7 @@ export class SnowRace {
     for (const m of [body, edge]) {
       m.castShadow = true;
       m.receiveShadow = true;
+      m.scale.set(1.25, 1, 1.12); // a longer board for the taller code-built yeti (its feet sit wider apart)
       tpl.add(m);
     }
     applyToon(tpl);
@@ -239,7 +243,7 @@ export class SnowRace {
       rock: new Pool(S, rockParts(), 120, 0.03),
       poleA: new Pool(S, poleParts('Orange'), 90, 0.012),
       poleB: new Pool(S, poleParts('Cyan'), 90, 0.012),
-      flake: new Pool(S, [[new THREE.OctahedronGeometry(0.3, 0).scale(1, 1.5, 1), 'EmitCyan']], 120, 0, { shadow: false }),
+      flake: new Pool(S, [[flakeGeometry(0.34, 0.06), 'EmitCyan']], 120, 0, { shadow: false }),
     };
     this.dayNight.collectEmissives(this.pools.flake.group);
 

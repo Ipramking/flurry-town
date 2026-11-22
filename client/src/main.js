@@ -9,7 +9,6 @@ import '@fontsource/nunito/latin-600.css';
 import '@fontsource/nunito/latin-800.css';
 import '@fontsource/nunito/latin-900.css';
 import * as THREE from 'three';
-import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
@@ -19,12 +18,12 @@ import { buildTown } from './game/world.js';
 import { DayNight, phaseNow } from './game/daynight.js';
 import { Snowfall } from './game/snow.js';
 import { ChimneySmoke, Glows, Puffs } from './game/fx.js';
+import { Tracks, MARK } from './game/tracks.js';
 import { Input } from './game/input.js';
 import { FollowCam } from './game/camera.js';
 import { Player } from './game/player.js';
 import { makeYeti, dress } from './game/yeti.js';
 import { Remotes, Tags } from './game/remotes.js';
-import { FlakeField } from './game/flakes.js';
 import { drawBoard, LUCKY_AT } from './game/world.js';
 import { Net, WS, fetchJSON, postJSON } from './net/net.js';
 import { AvalancheDash } from './games/dash.js';
@@ -35,6 +34,8 @@ import { Hud } from './ui/hud.js';
 import { Title } from './ui/title.js';
 import { Dialogue } from './ui/dialogue.js';
 import { Snowmen } from './world/snowmen.js';
+import { buildYeti } from './game/yeti-model.js';
+import { buildSnowman } from './world/snowman-model.js';
 import { Markers } from './world/markers.js';
 import { Statue } from './world/statue.js';
 import { Wardrobe } from './ui/wardrobe.js';
@@ -145,8 +146,9 @@ async function boot() {
   hud.el.querySelector('.who')?.addEventListener('click', () => trophyCase.toggle());
   let mapT = 0;
 
-  const loader = new GLTFLoader();
-  const [gltf, snowGltf] = await Promise.all([loader.loadAsync('/models/yeti.glb'), loader.loadAsync('/models/snowman.glb')]);
+  // the yeti and the snowman are built in code (game/yeti-model.js, world/snowman-model.js): nothing to download
+  const gltf = buildYeti();
+  const snowGltf = buildSnowman();
   let prefs = loadPrefs();
   let yeti = null;
   let player = null;
@@ -189,10 +191,12 @@ async function boot() {
   // multiplayer: other players + bots, Flakes, chat, live board (the town still works if the server is down)
   const tags = new Tags(ui);
   const remotes = new Remotes(scene, gltf, tags);
-  const flakes = new FlakeField(scene);
   const net = new Net();
   // townsfolk: snowmen at their posts (yeti NPCs come through remotes), talk, jobs, snowballs
   const puffs = new Puffs(scene, 260);
+  const tracks = new Tracks(scene); // footprints and slide trails in the snow
+  tracks.groundAt = town.groundAt;
+  let airborne = false;
   const snowmen = new Snowmen(scene, snowGltf, tags, town.colliders);
   const markers = new Markers(scene, puffs);
   const statue = new Statue(scene, gltf); // the Avalanche Dash record holder, in gold
@@ -257,7 +261,7 @@ async function boot() {
     events[name] = on;
     if (name === 'aurora') dayNight.auroraOn = on;
     if (announce && on) sound.play('event');
-    hud.banner(events.aurora ? 'Aurora Hour! Golden Flakes are falling, worth 5 each' : events.blizzard ? 'Blizzard! Flakes are blowing in thick and fast' : null);
+    hud.banner(events.aurora ? 'Aurora Hour! Every job in town pays double' : events.blizzard ? 'Blizzard! Hold on to your hat' : null);
   };
   let fixK = 0;
   let lastFix = 0;
@@ -286,7 +290,6 @@ async function boot() {
     myFlakes = welcome.balance ?? 0;
     // the server only lets you wear free looks and ones you own: show what it decided
     if (welcome.you.fur && (welcome.you.fur !== prefs.fur || JSON.stringify(welcome.you.acc) !== JSON.stringify(prefs.acc))) wearLook({ fur: welcome.you.fur, acc: welcome.you.acc ?? [] }, { tell: false });
-    for (const [id, x, z, g] of welcome.flakes) flakes.set(id, x, z, g);
     for (const [name, on] of Object.entries(welcome.events ?? {})) setEvent(name, on, false);
     hud.setFlakes(welcome.balance ?? 0);
     trophyCase.set(welcome.trophies ?? [], !!welcome.you.guest);
@@ -294,7 +297,11 @@ async function boot() {
   };
   net.on('join', (m) => remotes.add(m));
   net.on('leave', (m) => remotes.remove(m.id));
-  net.on('s', (m) => remotes.snapshot(m.p, performance.now()));
+  net.on('s', (m) => {
+    const t = performance.now();
+    remotes.snapshot(m.p, t);
+    snowmen.snapshot(m.p, t);
+  });
   net.on('look', (m) => remotes.look(m.id, m.fur, m.acc));
   net.on('chat', (m) => {
     const now = performance.now();
@@ -330,11 +337,6 @@ async function boot() {
     if (from && to) markers.throw(from.clone().setY(1.5), to.clone().setY(1.3), () => player && to.distanceTo(player.root.position) < 25 && sound.play('hit'));
   });
   net.on('fix', (m) => (fixK = m.k));
-  net.on('f', (m) => {
-    if (m.on) return flakes.set(m.id, m.x, m.z, m.g);
-    flakes.remove(m.id, m.by === net.id);
-    if (m.by === net.id) sound.play('flake');
-  });
   net.on('spun', (m) => {
     if (typeof m.spinsLeft === 'number') spinsLeft = m.spinsLeft;
     lucky.result(m);
@@ -386,7 +388,6 @@ async function boot() {
     hud.setOnline(0, false);
     hud.toast('Lost the town server: reconnecting…', 3000);
     remotes.clear();
-    flakes.clear();
     reconnect(1);
   });
   // a heartbeat (timers keep running in a background tab, unlike frames): the server drops players silent for 45 s
@@ -709,7 +710,7 @@ async function boot() {
     }
     if (player && input.enabled && input.pressed.has('KeyM')) hud.toast(sound.toggleMute() ? 'Sound off (M)' : 'Sound on (M)', 1600);
     const wasGround = player?.onGround;
-    if (player) player.update(dt, input, follow.yaw, town.colliders);
+    if (player) player.update(dt, input, follow.yaw, town.colliders, remotes.bodies());
     if (player) {
       // footsteps in the snow, a whoosh on jumps, a thump on landing
       const pp = player.root.position;
@@ -753,10 +754,30 @@ async function boot() {
         lastSend = now;
         net.send({ t: 'move', x: pp.x, z: pp.z, ry: player.root.rotation.y, a: player.activeName ?? 'idle' });
       }
-      const touch = flakes.update(dt, time, pp, now);
-      if (touch && net.ready) net.send({ t: 'collect', id: touch });
       remotes.update(dt, camera, now, innerWidth, innerHeight);
       snowmen.update(dt, camera, now, innerWidth, innerHeight);
+      // marks in the snow: your prints (and kicked-up snow when you run), everyone else's, the snowmen's trails
+      tracks.update(dt);
+      const ry = player.root.rotation.y;
+      if (tracks.step('me', pp.x, pp.z, ry, MARK.PAW, player.onGround) && player.activeName === 'run') {
+        puffs.emit(pp.x - Math.sin(ry) * 0.3, 0.05, pp.z - Math.cos(ry) * 0.3, 3, { vy: 1.1, spread: 0.6, size: 0.28, life: 0.55, color: 0xffffff, gravity: 3, drag: 3 });
+      }
+      if (!player.onGround) airborne = true;
+      else if (airborne) {
+        airborne = false;
+        tracks.add(pp.x, pp.z, ry, MARK.DENT, 0.9, 0.9, 0.8);
+        puffs.emit(pp.x, 0.05, pp.z, 10, { vy: 1.4, spread: 1.6, size: 0.35, life: 0.6, color: 0xffffff, gravity: 3, drag: 3 });
+      }
+      for (const r of remotes.map.values()) {
+        const rp = r.yeti.root.position;
+        tracks.step(r.id, rp.x, rp.z, r.yeti.root.rotation.y, MARK.PAW, r.lod !== 'far');
+      }
+      for (const s of snowmen.map.values()) {
+        if (s.down) continue;
+        if (tracks.step(`s${s.id}`, s.pos.x, s.pos.z, s.root.rotation.y, MARK.SLIDE) && Math.random() < 0.35) {
+          puffs.emit(s.pos.x, 0.08, s.pos.z, 2, { vy: 0.7, spread: 0.8, size: 0.3, life: 0.7, color: 0xffffff, gravity: 2, drag: 3 });
+        }
+      }
       markers.setGoal(quest?.goal ? npcPos(quest.goal) : null);
       markers.update(dt, time);
       puffs.update(dt);
@@ -770,7 +791,6 @@ async function boot() {
       if (mapT <= 0) {
         mapT = 0.1;
         const dots = [];
-        for (const f of flakes.items.values()) dots.push({ x: f.x, z: f.z, kind: f.gold ? 'gold' : 'flake' });
         for (const s of snowmen.map.values()) dots.push({ x: s.pos.x, z: s.pos.z, kind: 'snowman' });
         for (const r of remotes.map.values()) {
           if (!r.yeti.root.visible && !r.npc) continue;

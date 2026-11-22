@@ -1,4 +1,4 @@
-// Headless check of the world events against a dev server (DEV_TOOLS=1): force Aurora Hour (golden Flakes, banner,
+// Headless check of the world events against a dev server (DEV_TOOLS=1): force Aurora Hour (jobs pay double, banner,
 // a blazing aurora at night) and a Blizzard (whiteout), screenshot both, then hand the events back to the clock.
 // API=http://127.0.0.1:8788 node tools/events.mjs
 import { createServer } from 'vite';
@@ -25,7 +25,7 @@ await page.waitForTimeout(2000);
 console.log('[events] aurora on:', JSON.stringify(await force('aurora', 1)));
 await page.waitForTimeout(4500);
 await page.screenshot({ path: resolve(root, 'shots/event-aurora.png') });
-console.log(`[events] banner: "${await page.textContent('.event-banner')}" · golden flakes: ${await page.evaluate(() => [...window.__town.markers ? [] : []].length)}`);
+console.log(`[events] banner: "${await page.textContent('.event-banner')}"`);
 await force('aurora', 'clear');
 console.log('[events] blizzard on:', JSON.stringify(await force('blizzard', 1)));
 await page.goto(`http://127.0.0.1:${port}/index.html?guest=1&phase=0.44&at=0,9`, { waitUntil: 'domcontentloaded' });

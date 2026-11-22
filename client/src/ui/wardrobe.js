@@ -1,6 +1,6 @@
 // The Wardrobe stall: try on furs and accessories, buy premium looks with Flakes. Bought looks are minted to the
 // buyer's Sui wallet as Cosmetic objects (the server pays the gas). Guests can try the free looks only.
-import { CATALOG } from '../../../shared/cosmetics.js';
+import { CATALOG, wearWith } from '../../../shared/cosmetics.js';
 
 const FLAKE = '<svg viewBox="0 0 24 24" width="14" height="14"><g stroke="#7cd8ff" stroke-width="2.4" stroke-linecap="round"><path d="M12 2v20M3.3 7l17.4 10M3.3 17 20.7 7"/></g></svg>';
 
@@ -14,7 +14,7 @@ export class Wardrobe {
     this.el.innerHTML = `
       <div class="wr-head"><h2>Wardrobe</h2><div class="pill wr-flakes">${FLAKE}<b>0</b></div></div>
       <div class="wr-label">Fur</div><div class="wr-grid furs"></div>
-      <div class="wr-label">Accessories <span>(wear up to two)</span></div><div class="wr-grid accs"></div>
+      <div class="wr-label">Accessories <span>(one per spot: head, eyes, ears, neck, body, back)</span></div><div class="wr-grid accs"></div>
       <p class="wr-msg" role="status"></p>
       <div class="wr-foot"><span>Bought looks go to your Sui wallet as Cosmetic objects.</span><button class="btn ghost wr-close">Done <kbd>Esc</kbd></button></div>`;
     ui.appendChild(this.el);
@@ -98,7 +98,7 @@ export class Wardrobe {
     }
     if (it.kind === 'fur') this.look.fur = it.item;
     else if (this.look.acc.includes(it.item)) this.look.acc = this.look.acc.filter((a) => a !== it.item);
-    else this.look.acc = [...this.look.acc, it.item].slice(-2);
+    else this.look.acc = wearWith(this.look.acc, it.item);
     this.confirm = null;
     this.render();
     this.onEquip?.({ fur: this.look.fur, acc: [...this.look.acc] });
