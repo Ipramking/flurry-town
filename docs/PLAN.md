@@ -74,7 +74,7 @@ One big town split into districts, with trails between them. Fog and falling sno
 | **Igloo Hills** | Rows of igloo plots for players to buy, and NPC homes |
 | **Market Row** | Outfit shop, board shop, furniture shop, fishmonger, bank |
 | **Frozen Lake** | Ice fishing huts, Stone Slide (curling) lanes, skating, Fox and Geese field |
-| **Mount Frosty** | Ski lift, snowboard trails, Downhill, Slopestyle park, Avalanche Run. Avalanches happen here |
+| **Mount Frosty** | Ski lift, snowboard trails, Downhill, Slopestyle park, Frosty Descent. Avalanches happen here |
 | **Arena Quarter** | Ice Sumo ring, Snowball fields, Brawl Ring, stands for spectators |
 | **Pine Woods** | Trails, hidden snow globes, Juniper's cabin |
 | **Whiteout Island** (separate map) | Whiteout Royale only; you take a boat or sled from the docks |
@@ -138,7 +138,7 @@ so a beanie sits on the head and moves with it.
   - when a slope is ready: warning signs, a rumble, cracks in the snow, then the slide follows the
     slope's gully;
   - anyone caught is buried and has to dig out, or a friend digs them out;
-  - this powers **Avalanche Run** and later the co-op **Avalanche Alarm**.
+  - this powers **Frosty Descent** and later the co-op **Avalanche Alarm**.
 
 ---
 
@@ -223,7 +223,7 @@ What people play in real snowy places, and how each could work here.
 
 | Game | Idea |
 |---|---|
-| **Avalanche Run** | Board down Mount Frosty with a real avalanche chasing you; choose shortcuts and jumps; it speeds up if you crash |
+| **Frosty Descent** | Board or ski from the Summit Hut down Mount Frosty to the Finish Tower (about 1 km), dodging obstacles; in Avalanche mode a real avalanche chases you |
 | **Slopestyle** | A trick park on the mountain: grabs, spins and rails, scored by the host |
 | **Boardercross** | A live 4 to 6 player snowboard race with bumps and banked turns |
 | **Downhill** | The current Snow Race moved onto the mountain, with Walrus ghost replays as now |
@@ -235,8 +235,8 @@ What people play in real snowy places, and how each could work here.
 | **Snow Globe Hunt** | Not a game: collectible globes hidden around the map, each showing a tiny scene of the town |
 | **Avalanche Alarm** | **Co-op** (later, when the owner says): the whole town digs out buried snowmen and clears the roads together |
 
-Ice Sumo and Snowball Showdown stay and move to their hosts. The Dash becomes Avalanche Run on the mountain
-(10.7).
+Ice Sumo, Snowball Showdown and Avalanche Dash (the endless runner) stay and move to their hosts. The
+mountain run is a new game of its own, Frosty Descent (10.7).
 
 ---
 
@@ -415,7 +415,7 @@ Heat and the phone. Where this section and an earlier one disagree, this one win
 - **Game hosts, not gates:**
   - walk up to a host and a board shows the game: how it plays, your best, today's leaderboard, and
     **Play** (Watch and Bet come in Phase 4);
-  - one or two hosts can run several games: the Games Hall has Sumo, Snowball and the Lucky Igloo, and
+  - one or two hosts can run several games: the Games Hall has Avalanche Dash, Sumo, Snowball and the Lucky Igloo, and
     the ski lodge has the mountain runs.
 
 ### 10.6 Money: Flakes only from work, and what things cost
@@ -472,9 +472,14 @@ No Flakes lie anywhere, inside games included.
 - The town's parked snowmobiles can still be borrowed for free, the GTA way. Taking one inside the fence
   raises Heat once Phase 3 adds it.
 
-### 10.7 Mountain runs replace the endless runner
+### 10.7 Frosty Descent: a mountain run with an end (the endless runner stays)
 
-**The endless runner (Avalanche Dash) becomes a run with an end:**
+**Avalanche Dash stays as it is:**
+- the endless runner in the ice canyon, hosted at the Games Hall by Old Bucket;
+- the only change is the money rule: the Flakes in the canyon go, and the run pays at the end by
+  distance, on the same results card as below.
+
+**Frosty Descent is a new game: a mountain run with an end.**
 - Take the ski lift (or ride up) to the Summit Hut at the top of Mount Frosty.
 - Ride down a marked course of about 800 m to 1 km, about a minute and a half, on your own board or skis
   or a lent starter board.
@@ -490,10 +495,10 @@ No Flakes lie anywhere, inside games included.
 1:27.1). Silver. +22 Flakes."** Times also go up on the tower's board.
 
 **Two courses on Frosty:**
-- **Avalanche Run:** down the north face, with the avalanche behind you.
+- **Frosty Descent:** down the north face; Avalanche mode puts the avalanche behind you.
 - **Downhill:** Snow Race's time trial moved onto the mountain, with gates and jumps.
 
-The canyon scene is retired. Snow Race's ghosts and the server's time check carry over.
+Snow Race's ghosts and the server's time check carry over.
 
 **Fallback:** if the open-world mountain is too heavy for the laptop, the runs load as their own scene of
 the same mountain. I'll decide after a frame-rate test.
@@ -595,7 +600,8 @@ Each step ends in something to play, in my copy first.
   - the prices above.
 - [ ] **R6 Mountain runs:**
   - the ski lift and the Summit Hut;
-  - Avalanche Run and Downhill;
+  - Frosty Descent and Downhill;
+  - Avalanche Dash pays at the end instead of Flakes in the canyon;
   - the Finish Tower and the results card.
 - [ ] **R7 The Wilds:**
   - Warmth;
@@ -673,7 +679,7 @@ afterwards.
 
 ### Phase 6: snowboards and more vehicles
 - [ ] Full board designer (shape, graphic, bindings); ride on any slope (buying boards and the ski lift moved to Phase 2R)
-- [ ] Slopestyle and smart avalanches (Downhill and Avalanche Run moved to Phase 2R)
+- [ ] Slopestyle and smart avalanches (Downhill and Frosty Descent moved to Phase 2R)
 - [ ] Dog sled, snowplow and ice boat
 
 ### Phase 7: fights
