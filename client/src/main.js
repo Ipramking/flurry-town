@@ -228,8 +228,12 @@ async function boot() {
     onClose: () => {
       input.enabled = true;
       input.keys.clear();
+      // the camera goes back where it was before the mirror
+      if (mirror) Object.assign(follow, mirror);
+      mirror = null;
     },
   });
+  let mirror = null; // the camera before the Wardrobe turned it round to face you
   const dialogue = new Dialogue(ui, {
     onChoose: (npc, c) => {
       if (npc === 'arena') {
@@ -828,6 +832,9 @@ async function boot() {
         if (input.consume('KeyE') && !hud.chatOpen) {
           input.enabled = false;
           input.keys.clear();
+          // a mirror: the camera swings round to your front and closes in, so you see each look as you try it
+          mirror = { yaw: follow.yaw, pitch: follow.pitch, dist: follow.dist };
+          Object.assign(follow, { yaw: player.root.rotation.y, pitch: 0.12, dist: 4.2 });
           wardrobe.open({ look: { fur: prefs.fur, acc: prefs.acc ?? [] }, owned, flakes: myFlakes, guest: !!me?.guest });
         }
       }

@@ -309,3 +309,9 @@ body.nocursor, body.nocursor canvas { cursor: none; }
 .st-row em { grid-column: 1 / -1; margin-top: -4px; font-size: 12px; font-style: normal; font-weight: 700; color: #9fb6e0; }
 .st-note { margin: 8px 0 0; font-size: 12.5px; font-weight: 700; color: #cfdcf5; }
 #ui:has(.settings.on) .minimap { visibility: hidden; }
+
+/* the Wardrobe docks to the right so you can see your yeti in the mirror camera */
+@media (min-width: 1000px) {
+  .wardrobe { left: auto; right: 18px; width: min(560px, 46vw); transform: translate(0, -47%); }
+  .wardrobe.on { transform: translate(0, -50%); }
+}
