@@ -14,13 +14,14 @@ import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { applyToon, uniforms, tintFur } from './toon.js';
-import { buildTown } from './game/world.js';
+import { buildTown, TOWN_IGLOOS } from './game/world.js';
 import { DayNight, phaseNow } from './game/daynight.js';
 import { Snowfall } from './game/snow.js';
 import { ChimneySmoke, Glows, Puffs } from './game/fx.js';
 import { Tracks, MARK } from './game/tracks.js';
 import { Terrain } from './game/terrain.js';
 import { Forest } from './game/forest.js';
+import { Igloos } from './game/igloos.js';
 import { heightAt, onLake, LAKE } from '../../shared/worldmap.js';
 import { Input } from './game/input.js';
 import { FollowCam } from './game/camera.js';
@@ -112,6 +113,12 @@ async function boot() {
   const forest = new Forest();
   applyToon(forest.group);
   scene.add(forest.group);
+  // igloos: Old Town's, the plots on Igloo Hills, the shops on Market Row
+  const igloos = new Igloos(P.get('igloos') === '0' ? [] : TOWN_IGLOOS, { none: P.get('igloos') === '0' });
+  applyToon(igloos.group);
+  scene.add(igloos.group);
+  dayNight.collectEmissives(igloos.group);
+  town.colliders.push(...igloos.colliders);
   const treeBodies = [];
   // where feet land: Old Town's raised plaza and paths, the ice on the lake, otherwise the terrain
   const groundAt = (x, z) => {
@@ -121,8 +128,8 @@ async function boot() {
     return onLake(x, z) ? Math.max(h, LAKE.y) : h;
   };
   const snow = new Snowfall(scene, 1500);
-  const smoke = new ChimneySmoke(scene, town.chimneys);
-  const glows = new Glows(scene, town.glows);
+  const smoke = new ChimneySmoke(scene, [...town.chimneys, ...igloos.chimneys]);
+  const glows = new Glows(scene, [...town.glows, ...igloos.glows]);
   const input = new Input();
   const follow = new FollowCam(camera, renderer.domElement);
   follow.showcase = SHOWCASE_AT;
@@ -770,6 +777,7 @@ async function boot() {
     }
     snow.update(dt, camera);
     terrain.update(camera.position);
+    igloos.update(camera.position);
     forest.update(camera.position);
     smoke.update(dt, st.day, time);
     glows.update(st.day);

@@ -88,7 +88,21 @@ export class FollowCam {
     const a = dx * dx + dz * dz;
     if (a < 1e-6) return;
     let tMin = 1;
+    let over = -Infinity; // the top of a dome in the way: the camera rises over it instead of squeezing inside
     for (const c of colliders) {
+      if (c.type === 'c' && c.top !== undefined) {
+        if (desired.y > c.top + 0.6) continue;
+        const ox = fx - c.x;
+        const oz = fz - c.z;
+        const b = 2 * (ox * dx + oz * dz);
+        const cc = ox * ox + oz * oz - c.r * c.r;
+        const disc = b * b - 4 * a * cc;
+        if (disc < 0) continue;
+        const t0 = (-b - Math.sqrt(disc)) / (2 * a);
+        const t1 = (-b + Math.sqrt(disc)) / (2 * a);
+        if (t1 > 0.05 && t0 < 1) over = Math.max(over, c.top + 1.2); // the dome sits between you and the camera
+        continue;
+      }
       if (c.type === 'c') {
         const tall = c.tall ?? (c.r < 0.5 ? 3.3 : 6.0); // its own size if it says, else lamps vs trees
         if (desired.y > tall + 0.5) continue;
@@ -124,6 +138,7 @@ export class FollowCam {
         if (t0 <= t1 && t0 > 0.05 && t0 < tMin) tMin = t0;
       }
     }
+    if (over > desired.y) desired.y = over;
     if (tMin < 1) {
       const k = Math.max(0.2, tMin - 0.05);
       desired.x = fx + dx * k;

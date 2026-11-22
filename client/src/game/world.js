@@ -16,6 +16,14 @@ export const GATES = [
 export const WALK_RADIUS = BOUND; // the whole open world
 export const LUCKY_AT = { x: 10.5, z: 12.5 }; // the Lucky Igloo (prize wheel)
 
+// Old Town's igloos, round the plaza with their doors facing it
+export const TOWN_IGLOOS = [30, 60, 120, 150, 210, 240, 300, 330].map((deg) => {
+  const a = (deg * Math.PI) / 180;
+  const x = Math.cos(a) * 34;
+  const z = Math.sin(a) * 34;
+  return { x, z, ry: Math.atan2(-x, -z), ...(deg === 240 ? { blocks: 'Glacier', sign: 'Coding HQ' } : {}) };
+});
+
 function mulberry32(a) {
   return () => {
     a |= 0;
@@ -27,11 +35,11 @@ function mulberry32(a) {
 }
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
-function M(x = 0, y = 0, z = 0, ry = 0, sx = 1, sy = sx, sz = sx, rx = 0, rz = 0) {
+export function M(x = 0, y = 0, z = 0, ry = 0, sx = 1, sy = sx, sz = sx, rx = 0, rz = 0) {
   return new THREE.Matrix4().compose(V(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(rx, ry, rz, 'YXZ')), V(sx, sy, sz));
 }
 
-class Batcher {
+export class Batcher {
   constructor(outline) {
     this.outline = outline;
     this.parts = new Map();
@@ -200,35 +208,9 @@ export function buildTown({ quality = 'high' } = {}) {
     }
   }
 
-  // cabins round the edge, facing the plaza (one is the Coding HQ)
-  for (const deg of [30, 60, 120, 150, 210, 240, 300, 330]) {
-    const a = (deg * Math.PI) / 180;
-    const x = Math.cos(a) * 33;
-    const z = Math.sin(a) * 33;
-    const ry = Math.atan2(-x, -z);
-    const hq = deg === 240;
-    const base = M(x, 0, z, ry);
-    T.add(new THREE.BoxGeometry(5.4, 0.4, 4.4), 'RockDark', at(base, 0, 0.2, 0));
-    T.add(new THREE.BoxGeometry(5, 3, 4), hq ? 'IceDeep' : 'Wood', at(base, 0, 1.9, 0));
-    const gable = new THREE.CylinderGeometry(1.55, 1.55, 4.9, 3).applyMatrix4(new THREE.Matrix4().makeRotationY(Math.PI / 2).multiply(new THREE.Matrix4().makeRotationX(-Math.PI / 2)));
-    T.add(gable, hq ? 'IceDeep' : 'Wood', at(base, 0, 4.17, 0, 0, 1, 1, 1.49));
-    for (const s of [-1, 1]) T.add(new THREE.BoxGeometry(5.6, 0.3, 3.5), 'Snow', at(base, 0, 4.35, s * 1.05, 0, 1, 1, 1, s * 0.86));
-    T.add(new THREE.BoxGeometry(1.1, 1.9, 0.14), 'WoodDark', at(base, 0, 1.35, 2.02));
-    for (const s of [-1.55, 1.55]) {
-      T.add(new THREE.BoxGeometry(0.95, 0.85, 0.12), hq ? 'EmitCyan' : 'EmitWindow', at(base, s, 2.2, 2.02));
-      glowAt(V(s, 2.2, 2.15).applyMatrix4(base), hq ? 0x38bdf8 : 0xffc56b, 2.0);
-    }
-    T.add(new THREE.BoxGeometry(0.6, 1.7, 0.6), 'RockDark', at(base, 1.5, 4.9, -0.8));
-    T.add(new THREE.BoxGeometry(0.75, 0.22, 0.75), 'Snow', at(base, 1.5, 5.8, -0.8));
-    chimneys.push(V(1.5, 6.0, -0.8).applyMatrix4(base));
-    box(x, z, 2.7, 2.2, ry);
-    if (hq) {
-      const sign = new THREE.Mesh(new THREE.PlaneGeometry(3.4, 0.8), new THREE.MeshStandardMaterial({ name: 'Sign', map: textTexture('Coding HQ', { bg: '#0b1530', fg: '#7cd8ff', size: 110 }) }));
-      sign.applyMatrix4(at(base, 0, 3.15, 2.09));
-      sign.userData.outline = 0;
-      root.add(sign);
-    }
-  }
+  // igloos round the edge of Old Town, doors to the plaza (one is the Coding HQ); game/igloos.js builds them, so
+  // here they only keep the drifts, rocks and trees off their spots
+  for (const ig of TOWN_IGLOOS) circle(ig.x, ig.z, 7.5, { post: true });
 
   // leaderboard board (fills with real scores in M2/M3)
   const lbBase = M(9.5, 0, -13.5, Math.atan2(-9.5, 13.5));

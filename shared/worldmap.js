@@ -145,3 +145,51 @@ export function distToRoad(x, z) {
   for (const r of ROADS) best = Math.min(best, roadDist(r, x, z).d - r.w / 2);
   return best;
 }
+
+// ---------------------------------------------------------------- building sites
+// walk a road's centre line in steps, calling fn(x, z, nx, nz) with the left-hand normal
+function along(road, step, from, fn) {
+  let carry = from;
+  const p = road.pts;
+  for (let i = 0; i < p.length - 1; i++) {
+    const [ax, az] = p[i];
+    const [bx, bz] = p[i + 1];
+    const len = Math.hypot(bx - ax, bz - az);
+    const dx = (bx - ax) / len;
+    const dz = (bz - az) / len;
+    for (let t = carry; t < len; t += step) fn(ax + dx * t, az + dz * t, -dz, dx);
+    carry = (carry - len) % step;
+    if (carry < 0) carry += step;
+  }
+}
+
+function sites(roadIds, { step, from, offset, minGap, keep = () => true }) {
+  const out = [];
+  for (const id of roadIds) {
+    const road = ROADS.find((r) => r.id === id);
+    along(road, step, from, (x, z, nx, nz) => {
+      for (const side of [1, -1]) {
+        const px = x + nx * offset * side;
+        const pz = z + nz * offset * side;
+        if (Math.abs(px) > BOUND - 15 || Math.abs(pz) > BOUND - 15) continue;
+        if (Math.hypot(px, pz) < TOWN_R + 8 || Math.hypot(px - LAKE.x, pz - LAKE.z) < LAKE.r + 10) continue;
+        if (distToRoad(px, pz) < offset - 8) continue; // too close to another road
+        const slope = Math.abs(heightAt(px + 3, pz) - heightAt(px - 3, pz)) + Math.abs(heightAt(px, pz + 3) - heightAt(px, pz - 3));
+        if (slope > 3.2 || out.some((o) => Math.hypot(o.x - px, o.z - pz) < minGap) || !keep(px, pz)) continue;
+        out.push({ x: px, z: pz, ry: Math.atan2(-nx * side, -nz * side) }); // the door faces the road
+      }
+    });
+  }
+  return out;
+}
+
+// igloo plots for players to buy (Phase 5), along Igloo Lane and the Hillside Loop
+const ROW1 = sites(['east', 'hills'], { step: 20, from: 12, offset: 13, minGap: 15 });
+const ROW2 = sites(['east'], { step: 22, from: 40, offset: 32, minGap: 15, keep: (x, z) => !ROW1.some((o) => Math.hypot(o.x - x, o.z - z) < 16) });
+export const PLOTS = [...ROW1, ...ROW2].map((p, i) => ({ id: i + 1, ...p }));
+
+// shop igloos on Market Row (they open in Phase 5)
+export const SHOP_NAMES = ['Outfits', 'Boards', 'Furniture', 'Fishmonger', 'Bank', 'Bakery', 'Toys', 'Post Office'];
+export const SHOPS = sites(['west'], { step: 17, from: 45, offset: 11.5, minGap: 13 })
+  .slice(0, SHOP_NAMES.length)
+  .map((p, i) => ({ id: i + 1, name: SHOP_NAMES[i], ...p }));
