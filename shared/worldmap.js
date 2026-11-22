@@ -112,8 +112,8 @@ function land(x, z) {
   return h * smooth(TOWN_R, TOWN_R + 35, Math.hypot(x, z));
 }
 
-// height of the ground (snow, roads, the lake bed) at (x, z)
-export function heightAt(x, z) {
+// the ground before building pads: snow, roads, the lake bed
+function baseHeight(x, z) {
   let h = land(x, z);
   // roads: flat across their width, following the land along their length
   for (const r of ROADS) {
@@ -174,7 +174,7 @@ function sites(roadIds, { step, from, offset, minGap, keep = () => true }) {
         if (Math.abs(px) > BOUND - 15 || Math.abs(pz) > BOUND - 15) continue;
         if (Math.hypot(px, pz) < TOWN_R + 8 || Math.hypot(px - LAKE.x, pz - LAKE.z) < LAKE.r + 10) continue;
         if (distToRoad(px, pz) < offset - 8) continue; // too close to another road
-        const slope = Math.abs(heightAt(px + 3, pz) - heightAt(px - 3, pz)) + Math.abs(heightAt(px, pz + 3) - heightAt(px, pz - 3));
+        const slope = Math.abs(baseHeight(px + 3, pz) - baseHeight(px - 3, pz)) + Math.abs(baseHeight(px, pz + 3) - baseHeight(px, pz - 3));
         if (slope > 3.2 || out.some((o) => Math.hypot(o.x - px, o.z - pz) < minGap) || !keep(px, pz)) continue;
         out.push({ x: px, z: pz, ry: Math.atan2(-nx * side, -nz * side) }); // the door faces the road
       }
@@ -193,3 +193,17 @@ export const SHOP_NAMES = ['Outfits', 'Boards', 'Furniture', 'Fishmonger', 'Bank
 export const SHOPS = sites(['west'], { step: 17, from: 45, offset: 11.5, minGap: 13 })
   .slice(0, SHOP_NAMES.length)
   .map((p, i) => ({ id: i + 1, name: SHOP_NAMES[i], ...p }));
+
+// every building site gets a level pad pressed into the hillside (the dome and the tunnel in front of it), so no
+// igloo hangs off a slope. [x, z, radius, height]
+const PADS = [...PLOTS, ...SHOPS].map((p) => [p.x - Math.sin(p.ry) * -1.5, p.z - Math.cos(p.ry) * -1.5, 8.5, baseHeight(p.x, p.z)]);
+
+// height of the ground (snow, roads, the lake bed, building pads) at (x, z)
+export function heightAt(x, z) {
+  let h = baseHeight(x, z);
+  for (const [px, pz, r, y] of PADS) {
+    const d = Math.hypot(x - px, z - pz);
+    if (d < r + 7) h += (y - h) * smooth(r + 7, r, d);
+  }
+  return h;
+}

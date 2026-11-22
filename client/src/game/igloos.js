@@ -149,7 +149,7 @@ export class Igloos {
         }
       }
       const nearG = N.build();
-      nearG.add(...signs);
+      if (signs.length) nearG.add(...signs);
       nearG.traverse((o) => o.isMesh && (o.castShadow = o.receiveShadow = true));
       const farG = F.build();
       farG.visible = false;
