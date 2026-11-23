@@ -27,12 +27,8 @@ export class Wilds {
     // dizzy stars: a little ring of them, one set per beaten foe (pooled)
     this.starTex = textTexture('★', { size: 200, w: 256, h: 256, fg: '#ffd27a', bg: 'rgba(0,0,0,0)' });
     this.stars = [];
-    // the Warmth meter
-    this.el = document.createElement('div');
-    this.el.className = 'warmth';
-    this.el.innerHTML = '<span>Warmth</span><i><u></u></i>';
-    this.el.style.display = 'none';
-    ui.appendChild(this.el);
+    // Warmth is shown by the vitals round the minimap (ui/vitals.js: main.js hands them over)
+    this.vitals = null;
     this.warmth = WARM_MAX;
   }
 
@@ -238,27 +234,14 @@ export class Wilds {
   }
 
   // the Warmth meter: shown out in the cold, or when you're not fully warm
+  // Warmth and Toasty: shown by the vitals round the minimap
   setWarmth(w, outside) {
     this.warmth = w;
-    const show = outside || w < WARM_MAX;
-    if ((this.el.style.display !== 'none') !== show) this.el.style.display = show ? '' : 'none';
-    const pct = `${Math.round((w / WARM_MAX) * 100)}%`;
-    if (this.el.dataset.w !== pct) {
-      this.el.dataset.w = pct;
-      this.el.querySelector('u').style.width = pct;
-      this.el.classList.toggle('low', w < 35);
-    }
+    this.vitals?.setWarmth(w, outside);
   }
 
-  // Toasty (a golden marshmallow): shown on the meter while it lasts
   toasty(ms) {
-    clearTimeout(this.toastyT);
-    this.el.classList.add('toasty');
-    this.el.querySelector('span').textContent = 'Warmth · Toasty';
-    this.toastyT = setTimeout(() => {
-      this.el.classList.remove('toasty');
-      this.el.querySelector('span').textContent = 'Warmth';
-    }, ms);
+    this.vitals?.toasty(ms);
   }
 
   // dizzy: stars circling over these positions

@@ -21,6 +21,8 @@ import { plan as dayPlan } from '../../shared/townsfolk.js';
 import { VILLAGE_R, PLOTS, PLOT_SIZES, SERVICES } from '../../shared/village.js';
 import { CampMethods } from './camps.js';
 import { VehicleMethods, VEH_HP } from './vehiclehp.js';
+import { HealthMethods } from './health.js';
+import { HP_MAX } from '../../shared/health.js';
 import { seatsOf } from '../../shared/camps.js';
 import { FOES, SPAWNS as FOE_SPAWNS, BANDIT_CAMPS, LOOT, WARM_MAX, CLINIC_FEE, BANDIT_PINCH, RESPAWN_MS, SAFE_R } from '../../shared/wilds.js';
 import { doorOf } from '../../shared/townsfolk.js';
@@ -195,6 +197,7 @@ export class TownRoom extends DurableObject {
     for (const b of this.bots) this.stepBot(b, dt, now);
     for (const w of this.walkers ?? []) this.stepWalker(w, dt, now);
     for (const f of this.foes ?? []) this.stepFoe(f, dt, now);
+    this.vehicleBumps(now); // anyone on foot in front of a fast vehicle gets knocked aside (lane C)
     this.separate(now);
     for (const s of this.snowmen) {
       if (s.until && now > s.until) {
@@ -946,6 +949,10 @@ export class TownRoom extends DurableObject {
       this.dismount(p, m);
     } else if (m.t === 'vehhit') {
       this.vehHit(ws, p, m);
+    } else if (m.t === 'fall') {
+      this.fall(p, Number(m.h));
+    } else if (m.t === 'counter') {
+      await this.counter(ws, p, m);
     } else if (m.t === 'camp') {
       this.camp(ws, p, m);
     } else if (m.t === 'shove') {
@@ -959,6 +966,13 @@ export class TownRoom extends DurableObject {
     } else if (m.t === 'rest') {
       // a night in your own bed (the inn's, for now): rested, so jobs pay a little more for a while
       const now = Date.now();
+      if (p.a === 'inside') {
+        // a sleep mends you, and warms you right through
+        p.hp = HP_MAX;
+        p.warmth = WARM_MAX;
+        this.hpMsg(p);
+        this.send(ws, { t: 'warmth', w: WARM_MAX });
+      }
       if (p.a === 'inside' && now - (p.restAt ?? 0) > REST_EVERY) {
         p.restAt = now;
         p.restedUntil = now + REST_FOR;
@@ -1046,6 +1060,7 @@ export class TownRoom extends DurableObject {
         p.owned = new Set();
       }
     }
+    this.healthInit(p); // full Health (and padding, if you own a vest)
     Object.assign(p, allowedLook(m.fur, m.acc, p.owned)); // you can only wear what's free or yours
     // reconnecting after a blip: carry on from where you were (anywhere inside the town)
     const sx = Number(m.x);
@@ -1091,6 +1106,8 @@ export class TownRoom extends DurableObject {
       foes: (this.foes ?? []).map((f) => this.foeLook(f)),
       loot: [...(this.loot?.values() ?? [])].map((b) => [b.id, b.x, b.z, b.kind]),
       warmth: Math.round(p.warmth),
+      hp: Math.round(p.hp ?? HP_MAX),
+      pad: Math.round(p.pad ?? 0),
       fires: this.fireRows(),
       logs: p.logs ?? 0,
       checkpoint: p.checkpoint ?? null,
@@ -1673,22 +1690,21 @@ export class TownRoom extends DurableObject {
   }
 
   // Warmth is your health: at zero you're knocked out
-  chill(p, n, f, now) {
-    if (p.toastyUntil > now) n = Math.ceil(n / 2); // a golden marshmallow: Toasty
-    p.warmth = Math.max(0, (p.warmth ?? WARM_MAX) - n);
+  // a hit from one of the Wilds: it takes Health (lane C: Warmth is the cold now, and Toasty halves the cold)
+  chill(p, n, f) {
     if (f.kind === 'brute') {
       // the brute's slam knocks you flying
       const d = Math.hypot(p.x - f.x, p.z - f.z) || 1;
       this.send(p.ws, { t: 'knock', vx: ((p.x - f.x) / d) * 9, vz: ((p.z - f.z) / d) * 9 });
     }
-    this.send(p.ws, { t: 'warmth', w: Math.round(p.warmth), hit: n, by: f.kind });
-    if (p.warmth <= 0) this.knockout(p, f, now);
+    this.hurt(p, n, { by: f.kind, foe: f });
   }
 
   // knocked out: you wake up at the Warm-up Clinic (the doctor's fee; a bandit pinches a few Flakes too)
   async knockout(p, f, now) {
     p.koUntil = now + 4000;
     p.warmth = 60;
+    p.hp = this.wakeSpot(p, now) ? 60 : HP_MAX; // the doctor patches you right up; by a campfire you come round sore
     const clinic = doorOf(SERVICES.find((s) => s.key === 'clinic'), 1.6);
     // rested by a campfire that's still going? you wake there (no doctor, no fee: only what a bandit pinched)
     const camp = this.wakeSpot(p, now);
@@ -1712,7 +1728,7 @@ export class TownRoom extends DurableObject {
         fee = 0;
       }
     }
-    this.send(p.ws, { t: 'ko', by: f.kind, fee, x: r2(p.x), z: r2(p.z), ry: r2(at.ry), w: p.warmth, at: camp ? 'camp' : 'clinic' });
+    this.send(p.ws, { t: 'ko', by: f.kind, fee, x: r2(p.x), z: r2(p.z), ry: r2(at.ry), w: p.warmth, hp: Math.round(p.hp), pad: Math.round(p.pad ?? 0), at: camp ? 'camp' : 'clinic' });
   }
 
   // warming up: by a fire, indoors, or back in the village (every second)
@@ -1725,6 +1741,7 @@ export class TownRoom extends DurableObject {
       else if (heat) gain = heat * (p.a === 'chair' ? 1.5 : 1);
       else if (Math.hypot(p.x, p.z) < VILLAGE_R) gain = 3;
       p.warmth = Math.min(WARM_MAX, (p.warmth ?? WARM_MAX) + gain);
+      if (!(p.koUntil > Date.now())) this.tickHealth(p, Date.now(), gain); // the cold out past the fence, and mending
       if (Math.round(p.warmth) !== before) this.send(p.ws, { t: 'warmth', w: Math.round(p.warmth) });
     }
   }
@@ -1902,3 +1919,4 @@ export class TownRoom extends DurableObject {
 
 Object.assign(TownRoom.prototype, CampMethods); // campfires: server/src/camps.js
 Object.assign(TownRoom.prototype, VehicleMethods); // vehicle health: server/src/vehiclehp.js
+Object.assign(TownRoom.prototype, HealthMethods); // Health, falls, being run over, the counters: server/src/health.js

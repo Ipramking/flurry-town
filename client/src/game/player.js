@@ -112,7 +112,7 @@ export class Player {
       this.to('jump', { once: true, fade: 0.08, timeScale: 1.25 });
     }
 
-    const speed = mag > 0.08 ? (input.running() ? RUN : WALK) * mag : 0;
+    const speed = mag > 0.08 ? (input.running() ? RUN : WALK) * mag * (this.speedMul ?? 1) : 0;
     const dir = new THREE.Vector3(Math.cos(camYaw), 0, -Math.sin(camYaw)).multiplyScalar(x);
     dir.addScaledVector(new THREE.Vector3(-Math.sin(camYaw), 0, -Math.cos(camYaw)), y);
     if (dir.lengthSq() > 1e-6) dir.normalize();

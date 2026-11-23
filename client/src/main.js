@@ -52,6 +52,9 @@ import { ShopPanel } from './ui/shops.js';
 import { Mountain } from './game/mountain.js';
 import { Wilds } from './game/wilds.js';
 import { Campfires } from './game/campfires.js';
+import { Vitals, HpBars } from './ui/vitals.js';
+import { COUNTERS, itemLabel } from '../../shared/health.js';
+import { FOES } from '../../shared/wilds.js';
 import { FIRES, CARRY } from '../../shared/camps.js';
 import { InkLod } from './game/inklod.js';
 import { VILLAGE_R } from '../../shared/village.js';
@@ -148,6 +151,14 @@ async function boot() {
   town.colliders.push(...mountain.colliders);
   // the Wilds: bandit camps, wolf dens, rogue snowmen's fields, the rogue yeti's cave; wolves, loot, Warmth
   const wilds = new Wilds(scene, groundAt, ui);
+  // your Health, Padding and Warmth round the minimap; bars over hurt foes (lane C)
+  const vitals = new Vitals(ui, { sound, canvas: renderer.domElement });
+  const hpBars = new HpBars(ui);
+  wilds.vitals = vitals;
+  const foeKinds = new Map(); // foe id -> kind (for their bars)
+  let slowmo = 0; // seconds of slow motion left (knocked out)
+  let fallTop = null; // the highest point of a fall
+  let counterOpen = false; // a counter's menu is up (food, the clinic, the Patrol)
   town.colliders.push(...wilds.colliders);
   // far buildings drop their ink outlines (a draw call each)
   const inkLod = new InkLod([scene.getObjectByName('Town'), scene.getObjectByName('Igloos'), ...wilds.spots.map((s) => s.group)]);
@@ -397,6 +408,10 @@ async function boot() {
     onClose: () => {
       input.enabled = true;
       input.keys.clear();
+      if (counterOpen) {
+        counterOpen = false;
+        inside?.shopDone(); // step back from the counter
+      }
       // the camera goes back where it was before the mirror
       if (mirror) Object.assign(follow, mirror);
       mirror = null;
@@ -419,6 +434,16 @@ async function boot() {
   });
   const openShop = (spec) => {
     if (spec.key === 'outfits') return openWardrobe();
+    const counter = COUNTERS[spec.key];
+    if (counter) {
+      // food at the cafe, a patch-up at the clinic, padding at the Snow Patrol post
+      input.enabled = false;
+      input.keys.clear();
+      counterOpen = true;
+      const choices = Object.entries(counter.items).map(([id, it]) => [id, itemLabel(it)]);
+      dialogue.open({ npc: `counter:${spec.key}`, name: `${counter.keeper} · ${counter.name}`, line: counter.line, choices: [...choices, ['bye', 'Not now']], mood: 'happy' });
+      return;
+    }
     input.enabled = false;
     input.keys.clear();
     shop.open(spec.key, { flakes: myFlakes, guest: !!me?.guest, owned: [...owned], homes: myHomes, paint: stored('ft.paint') ?? 'Red' });
@@ -438,6 +463,11 @@ async function boot() {
   let mirror = null; // the camera before the Wardrobe turned it round to face you
   const dialogue = new Dialogue(ui, {
     onChoose: (npc, c) => {
+      if (npc.startsWith('counter:')) {
+        dialogue.close();
+        if (c !== 'bye' && net.ready) net.send({ t: 'counter', shop: npc.slice(8), item: c });
+        return;
+      }
       if (npc === 'camp') {
         dialogue.close();
         if (c !== 'bye' && campMenu && player) setTimeout(() => camps.begin(c, campMenu, player), 0);
@@ -500,6 +530,8 @@ async function boot() {
     owned = new Set(welcome.you.owned ?? []);
     myFlakes = welcome.balance ?? 0;
     // the igloos players have bought; if you slept in yours last time, you start at its door
+    vitals.setHp(welcome.hp ?? 100, welcome.pad ?? 0);
+    for (const f of welcome.foes ?? []) foeKinds.set(f.id, f.kind);
     for (const f of welcome.foes ?? []) {
       if (f.kind === 'wolf') wilds.addWolf(f);
       else if (f.kind === 'rogue') snowmen.add({ id: f.id, npc: null, name: f.name, role: '', hat: f.hat, scarf: f.scarf, x: f.x, z: f.z, ry: f.ry, a: 'idle', foe: true });
@@ -581,15 +613,41 @@ async function boot() {
   net.on('warmth', (m) => {
     const out = player ? Math.hypot(player.root.position.x, player.root.position.z) > VILLAGE_R : false;
     wilds.setWarmth(m.w, out);
-    if (m.hit) {
-      sound.play('hit');
-      follow.shake = 0.3;
-      if (m.w < 30 && !warnedCold) {
-        warnedCold = true;
-        hud.toast('Freezing! Get to a fire, indoors, or back inside the fence to warm up.', 3200);
-      }
+    if (m.w < 30 && out && !warnedCold) {
+      warnedCold = true;
+      hud.toast('Freezing! Get to a fire, indoors, or back inside the fence to warm up.', 3200);
     }
     if (m.w > 60) warnedCold = false;
+  });
+  // Health (lane C): hits, the cold, falls, being run over; mending
+  let warnedHurt = false;
+  net.on('hp', (m) => {
+    vitals.setHp(m.hp, m.pad);
+    if (m.hit) {
+      vitals.hurt(m.kind);
+      if (m.kind !== 'cold') {
+        sound.play('hit');
+        follow.shake = 0.3;
+      }
+      if (m.hp < 25 && !warnedHurt) {
+        warnedHurt = true;
+        hud.toast(m.kind === 'cold' ? "You're freezing! Find a fire or get indoors, fast." : 'Badly hurt! Get to the Warm-up Clinic, eat something, or rest.', 3600);
+      }
+    }
+    if (m.hp > 40) warnedHurt = false;
+  });
+  net.on('served', (m) => {
+    const it = COUNTERS[m.shop]?.items?.[m.item];
+    if (!it) return;
+    sound.play('buy');
+    if (m.shop === 'clinic') hud.toast(m.free ? 'Doc Cozy patches you up. "No charge. Just stay warm out there!"' : 'Doc Cozy patches you up. Right as rain!', 3400);
+    else if (it.pad) hud.toast('Your vest is mended, good as new.', 2600);
+    else hud.toast(`${it.name}! ${itemLabel(it).split(' (')[1].split(')')[0]}.`, 2800);
+  });
+  net.on('foehurt', (m) => {
+    const kind = foeKinds.get(m.id);
+    const S = kind && FOES[kind];
+    if (S) hpBars.show(m.id, m.hp / S.hp, kind === 'wolf' ? 1.5 : kind === 'rogue' ? 2.3 : 2.8 * (S.scale ?? 1));
   });
   let warnedCold = false;
   net.on('knock', (m) => {
@@ -602,9 +660,11 @@ async function boot() {
     if (runs.active) runs.stop();
     camps.stop(player);
     liftRide = null;
+    vitals.knockedOut(true);
+    slowmo = 0.9;
     const fade = document.querySelector('.scene-fade') ?? Object.assign(document.createElement('div'), { className: 'scene-fade' });
     if (!fade.parentNode) ui.appendChild(fade);
-    fade.classList.add('on');
+    setTimeout(() => fade.classList.add('on'), 700);
     player.to('hit', { once: true, fade: 0.05 });
     setTimeout(() => {
       player.root.position.set(m.x, groundAt(m.x, m.z), m.z);
@@ -612,11 +672,13 @@ async function boot() {
       player.vel.set(0, 0, 0);
       follow.yaw = m.ry + Math.PI;
       wilds.setWarmth(m.w, false);
+      vitals.setHp(m.hp ?? 100, m.pad ?? vitals.pad);
+      vitals.knockedOut(false);
       fade.classList.remove('on');
-      const who = { bandit: 'The Grumble Gang', wolf: 'The wolves', rogue: 'The rogue snowmen', brute: 'The rogue yeti' }[m.by] ?? 'The cold';
+      const who = { bandit: 'The Grumble Gang', wolf: 'The wolves', rogue: 'The rogue snowmen', brute: 'The rogue yeti', fall: 'That fall', vehicle: 'A speeding snowmobile', crash: 'That crash' }[m.by] ?? 'The cold';
       if (m.at === 'camp') hud.toast(`${who} knocked you out! You came round by your campfire${m.fee ? ` (a bandit pinched ${m.fee} Flakes)` : ''}.`, 4200);
       else hud.toast(`${who} knocked you out! Doc Cozy warmed you up${m.fee ? ` (-${m.fee} Flakes)` : ''}.`, 4200);
-    }, 900);
+    }, 1600);
   });
   // campfires
   net.on('fire', (m) => camps.setFire(m.id, m.until, m.lit, m.by === net.id));
@@ -1152,11 +1214,18 @@ async function boot() {
     clock.update();
     // the town takes frames as long as 0.1 s at face value (the ride and the walk take smaller steps inside them), so a
     // busy laptop doesn't slow the world down; the mini-games keep their own 0.05 s limit
-    const dt = Math.min(clock.getDelta(), mode === 'town' || mode === 'inside' ? 0.1 : 0.05);
+    let dt = Math.min(clock.getDelta(), mode === 'town' || mode === 'inside' ? 0.1 : 0.05);
+    if (slowmo > 0) {
+      slowmo -= dt;
+      dt *= 0.3; // knocked out: everything slows for a moment
+    }
     time += dt;
     uniforms.uTime.value = time;
     const game = { dash, race, sumo, snowball, inside }[mode] ?? null;
     minimap.show(!!player && !game?.active && mode === 'town');
+    vitals.show(!!player && !game?.active && mode === 'town');
+    vitals.update(dt);
+    if (player) player.speedMul = vitals.hp < 25 ? 0.82 : 1; // badly hurt, you can't run as fast
     if (follow.locked && !follow.canLock()) follow.unlock(); // a panel, the chat or a game wants the cursor
     // keyboard-only runs (Dash, Race): no cursor in the middle of the screen until a menu shows
     const runOn = (mode === 'dash' || mode === 'race') && !!game?.active && !game.ui?.querySelector('.dash-panel.on');
@@ -1367,6 +1436,13 @@ async function boot() {
       lastPos = { x: pp.x, z: pp.z };
       if (wasGround && !player.onGround) sound.play('jump');
       if (!wasGround && player.onGround) sound.play('land');
+      // a long fall hurts (the server takes it from the top of the fall to the landing)
+      if (!player.onGround && !ride.v && !runs.active && mode === 'town') fallTop = Math.max(fallTop ?? pp.y, pp.y);
+      else if (fallTop !== null) {
+        const drop = fallTop - pp.y;
+        fallTop = null;
+        if (drop > 4 && net.ready) net.send({ t: 'fall', h: Math.round(drop * 10) / 10 });
+      }
       stepT -= dt;
       if (player.onGround && moved > 0.6 && stepT <= 0) {
         stepT = moved > 3.2 ? 0.27 : 0.42;
@@ -1429,6 +1505,7 @@ async function boot() {
     smoke.update(dt, st.day, time);
     glows.update(st.day);
     camps.update(dt, camera.position, st.day, player?.root.position);
+    hpBars.update(camera, entPos, innerWidth, innerHeight);
     if (bloom) {
       bloom.strength = 0.22 + 0.55 * (1 - st.day);
       bloom.threshold = 0.9 - 0.25 * (1 - st.day);

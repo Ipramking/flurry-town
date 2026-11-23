@@ -10,6 +10,8 @@ export const GEAR = [
   { sku: 'gear:skis', kind: 'skis', name: 'Skis', blurb: 'Two planks and two poles. Great on the steep stuff.', price: 300, speed: 1.02, grip: 1.15, color: 'Red' },
   { sku: 'gear:sled', kind: 'sled', name: 'Wooden sled', blurb: 'Your own toboggan, waiting outside your door.', price: 120 },
   { sku: 'gear:snowmobile', kind: 'snowmobile', name: 'Snowmobile', blurb: 'Your own snowmobile, parked at your door. A big one.', price: 1500 },
+  // sold at the Snow Patrol post (shared/health.js COUNTERS): soaks up half of every hit until it wears through
+  { sku: 'gear:vest', kind: 'vest', name: 'Padded vest', blurb: 'Patrol-issue padding: soaks up half of every hit until it wears through.', price: 120 },
 ];
 
 // paint jobs for your own snowmobile (the first one comes with it)

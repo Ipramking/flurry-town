@@ -98,6 +98,15 @@ export default {
         return json(r, 200, cors);
       }
 
+      // test hook for local runs only: set a player's Warmth (w) and Health (hp) by id in a town room
+      if (url.pathname === '/dev/vitals' && env.DEV_TOOLS === '1' && ['127.0.0.1', 'localhost'].includes(url.hostname)) {
+        const room = url.searchParams.get('room') ?? 'town-1';
+        if (!/^town-\d{1,3}$/.test(room)) return json({ error: 'bad room' }, 400, cors);
+        const num = (k) => (url.searchParams.has(k) ? Number(url.searchParams.get(k)) : NaN);
+        const r = await env.TOWN.get(env.TOWN.idFromName(room)).forceVitals(num('id'), num('w'), num('hp'));
+        return json(r, 200, cors);
+      }
+
       // test hook for local runs only: how long a vehicle breakdown lasts in a town room (ms=…, or clear for 3 minutes)
       if (url.pathname === '/dev/wrecks' && env.DEV_TOOLS === '1' && ['127.0.0.1', 'localhost'].includes(url.hostname)) {
         const room = url.searchParams.get('room') ?? 'town-1';

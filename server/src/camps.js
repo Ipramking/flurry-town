@@ -88,6 +88,7 @@ export const CampMethods = {
       p.cocoaAt = now + COCOA_MS;
       p.warmth = Math.min(WARM_MAX, (p.warmth ?? WARM_MAX) + COCOA_WARMTH);
       this.send(ws, { t: 'warmth', w: Math.round(p.warmth) });
+      this.heal?.(p, 10);
       this.send(ws, { t: 'cocoa' });
     } else if (m.do === 'roast') {
       if (state === 'out' || now < (p.roastAt ?? 0)) return;
@@ -95,6 +96,7 @@ export const CampMethods = {
       if (m.result === 'golden') {
         p.toastyUntil = now + TOASTY_MS;
         this.send(ws, { t: 'toasty', until: p.toastyUntil, left: TOASTY_MS });
+        this.heal?.(p, 15);
       } else if (m.result === 'burnt') {
         p.warmth = Math.min(WARM_MAX, (p.warmth ?? WARM_MAX) + 5);
         this.send(ws, { t: 'warmth', w: Math.round(p.warmth) });

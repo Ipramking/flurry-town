@@ -166,14 +166,14 @@ The owner said go on 2026-11-23. Order (README): A and B, then C, I, J, L, N, K,
 | M4 Standing pays off (and organisation standing) | [ ] | [ ] | [ ] |
 | M5 Jobs app | [ ] | [ ] | [ ] |
 | **C Health and HUD** | | | |
-| C1 Health and `hurt()` | [ ] | [ ] | [ ] |
-| C2 Healing (regen to 60, food, clinic, sleep) | [ ] | [ ] | [ ] |
-| C3 Padding | [ ] | [ ] | [ ] |
-| C4 Warmth as the cold meter | [ ] | [ ] | [ ] |
-| C5 HUD cluster | [ ] | [ ] | [ ] |
-| C6 Hurt feedback | [ ] | [ ] | [ ] |
-| C7 Knocked out and caught screens | [ ] | [ ] | [ ] |
-| C8 Overhead bars | [ ] | [ ] | [ ] |
+| C1 Health and `hurt()` | [x] | [x] | [ ] |
+| C2 Healing (regen to 60, food, clinic, sleep) | [x] | [x] | [ ] |
+| C3 Padding | [x] | [x] | [ ] |
+| C4 Warmth as the cold meter | [x] | [x] | [ ] |
+| C5 HUD cluster | [x] | [x] | [ ] |
+| C6 Hurt feedback | [x] | [x] | [ ] |
+| C7 Knocked out and caught screens | [x] | [x] | [ ] |
+| C8 Overhead bars | [x] | [x] | [ ] |
 | **G Gear and scuffles** | | | |
 | G1 Gear wheel and gear | [ ] | [ ] | [ ] |
 | G2 Aim with lock-on | [ ] | [ ] | [ ] |

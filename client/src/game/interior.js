@@ -244,7 +244,7 @@ const ROOMS = {
 };
 
 // the shops with something to sell (the rest open later)
-export const OPEN_SHOPS = new Set(['estates', 'garage', 'outfits']);
+export const OPEN_SHOPS = new Set(['estates', 'garage', 'outfits', 'cafe', 'clinic', 'patrol']); // (the last three: shared/health.js COUNTERS)
 
 // a pretend keyboard that walks you forward (walking yourself in through the door and back out)
 const FORWARD = { axis: () => ({ x: 0, y: 1 }), consume: () => false, running: () => false };

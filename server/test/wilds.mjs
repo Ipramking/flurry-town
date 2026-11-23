@@ -48,8 +48,8 @@ const walk = async (tx, tz, stop = 0) => {
 };
 await walk(0, 130);
 await walk(cx, cz, 15);
-const chilled = await until(() => inbox.find((m) => m.t === 'warmth' && m.hit), 15000);
-ok(!!chilled, `the bandits come for you: a snowball chills you (Warmth ${chilled?.w})`);
+const chilled = await until(() => inbox.find((m) => m.t === 'hp' && m.hit), 15000);
+ok(!!chilled, `the bandits come for you: a snowball hits you (Health ${chilled?.hp})`);
 // snowball the nearest bandit until it goes down
 const bandits = new Set(welcome.foes.filter((f) => f.kind === 'bandit').map((f) => f.id));
 let downed = null;

@@ -20,6 +20,8 @@ export const VehicleMethods = {
     if (dmg <= 0) return;
     v.hp = Math.max(0, (v.hp ?? VEH_HP) - dmg);
     this.broadcast({ t: 'vehhp', id: v.id, hp: v.hp });
+    // a crash hard enough to throw you off hurts (lane C)
+    if (n > 14) this.hurt?.(p, Math.min(30, Math.round((n - 12) * 2.5)), { by: 'crash' });
     if (v.hp <= 0) this.breakVehicle(v);
   },
 

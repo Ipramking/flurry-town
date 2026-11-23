@@ -372,12 +372,7 @@ body.nocursor, body.nocursor canvas { cursor: none; }
 .run-msg.on { opacity: 1; }
 .runhud .dash-panel { pointer-events: auto; }
 
-/* ---- the Wilds (R8): the Warmth meter (your health out there) and the bad guys' red name tags */
-.warmth { position: fixed; left: 16px; top: 62px; display: flex; align-items: center; gap: 8px; padding: 6px 12px; border: 3px solid var(--ink); border-radius: 999px; background: var(--glass); box-shadow: 0 3px 0 var(--ink); font-weight: 900; font-size: 12px; letter-spacing: 0.8px; text-transform: uppercase; color: #ffd27a; pointer-events: none; }
-.warmth i { position: relative; display: block; width: 120px; height: 10px; border-radius: 6px; background: rgba(124, 216, 255, 0.25); border: 2px solid var(--ink); overflow: hidden; }
-.warmth u { position: absolute; inset: 0 auto 0 0; background: linear-gradient(90deg, #ff6a5c, #ffb347 60%, #ffd27a); transition: width 0.3s; }
-.warmth.low { color: #7cd8ff; animation: ft-shiver 0.15s infinite; }
-.warmth.low u { background: linear-gradient(90deg, #38bdf8, #7cd8ff); }
+/* ---- the Wilds (R8): the bad guys' red name tags (the Warmth meter is now the ring round the minimap, lane C) */
 .ntag.foe, .ntag.foe b { color: #ff8a7a; }
 
 /* ---- campfires: the roasting meter (raw | golden | burnt), Toasty on the Warmth meter */
@@ -389,7 +384,6 @@ body.nocursor, body.nocursor canvas { cursor: none; }
 .roast s.b { right: 0; background: repeating-linear-gradient(45deg, #3a2418 0 6px, #5a3420 6px 12px); }
 .roast u { position: absolute; top: -3px; bottom: -3px; width: 4px; margin-left: -2px; background: var(--ink); border-radius: 2px; box-shadow: 0 0 0 2px #fff; }
 .roast span { font-size: 11px; opacity: 0.85; }
-.warmth.toasty { color: #ffb347; box-shadow: 0 3px 0 var(--ink), 0 0 14px rgba(255, 160, 60, 0.7); }
 
 /* ---- vehicle health while you ride (lane B5), once it's dented */
 .vehhp { position: fixed; left: 50%; bottom: 96px; transform: translateX(-50%); display: flex; align-items: center; gap: 8px; padding: 5px 12px; border: 3px solid var(--ink); border-radius: 999px; background: var(--glass); box-shadow: 0 3px 0 var(--ink); font-weight: 900; font-size: 12px; letter-spacing: 0.8px; text-transform: uppercase; color: #fff; pointer-events: none; }
@@ -397,3 +391,40 @@ body.nocursor, body.nocursor canvas { cursor: none; }
 .vehhp u { position: absolute; inset: 0 auto 0 0; background: linear-gradient(90deg, #5fd38a, #b6f07a); transition: width 0.3s; }
 .vehhp.low { color: #ff9b8a; }
 .vehhp.low u { background: linear-gradient(90deg, #ff6a5c, #ffb347); }
+
+/* ---- vitals (GTA pass, lane C): Health and Padding under the minimap (now bottom left), Warmth as a ring round it */
+.minimap { left: 14px; right: auto; bottom: 44px; }
+.stats { left: 204px; }
+.vitals { position: fixed; left: 14px; bottom: 14px; width: 176px; display: flex; gap: 6px; pointer-events: none; z-index: 2; transition: opacity 0.6s; }
+.vitals .bar { position: relative; height: 12px; border: 3px solid var(--ink); border-radius: 8px; background: rgba(11, 18, 38, 0.6); overflow: hidden; box-shadow: 0 2px 0 var(--ink); }
+.vitals .hp { flex: 1; }
+.vitals .pad { flex: 0 0 64px; display: none; }
+.vitals.padded .pad { display: block; }
+.vitals .bar u { position: absolute; inset: 0 auto 0 0; transition: width 0.25s; }
+.vitals .hp u { background: linear-gradient(90deg, #ff4f6a, #ff9aac); }
+.vitals .pad u { background: linear-gradient(90deg, #3f9dff, #9fd8ff); }
+.vitals .hp.low u { animation: ft-pulse 0.9s infinite; }
+.vitals.dim { opacity: 0.3; }
+.vitals.nudge { animation: ft-nudge 0.3s; }
+@keyframes ft-nudge { 30% { transform: translateX(-4px); } 60% { transform: translateX(3px); } }
+@keyframes ft-pulse { 50% { filter: brightness(1.6); } }
+.warmring { position: fixed; left: 8px; bottom: 38px; width: 188px; height: 188px; pointer-events: none; z-index: 3; transition: opacity 0.6s; }
+.warmring svg { width: 100%; height: 100%; display: block; }
+.warmring circle { fill: none; stroke-width: 6; }
+.warmring .bg { stroke: rgba(11, 18, 38, 0.55); }
+.warmring .w { stroke: #ffb347; stroke-linecap: round; transition: stroke-dashoffset 0.6s, stroke 0.6s; }
+.warmring.cold .w { stroke: #7cd8ff; }
+.warmring.cold { animation: ft-shiver 0.15s infinite; }
+.warmring.dim { opacity: 0.25; }
+.warmring .toasty-tag { position: absolute; left: 50%; top: -6px; transform: translateX(-50%); display: none; padding: 1px 8px; border: 2px solid var(--ink); border-radius: 999px; background: #ffb347; color: var(--ink); font-weight: 900; font-size: 10px; letter-spacing: 0.8px; text-transform: uppercase; }
+.warmring.toasty .toasty-tag { display: block; }
+.warmring.toasty .w { filter: drop-shadow(0 0 5px #ff9a3c); }
+.hurtfx { position: fixed; inset: 0; pointer-events: none; z-index: 4; opacity: 0; background: radial-gradient(ellipse at center, transparent 55%, rgba(255, 60, 70, 0.6) 100%); }
+.hurtfx.cold { background: radial-gradient(ellipse at center, transparent 55%, rgba(124, 216, 255, 0.65) 100%); }
+.hurtfx.on { animation: ft-hurt 0.6s ease-out; }
+@keyframes ft-hurt { 0% { opacity: 1; } 100% { opacity: 0; } }
+.ko-stamp { position: fixed; left: 50%; top: 40%; transform: translate(-50%, -50%) rotate(-8deg) scale(1.8); opacity: 0; padding: 6px 28px; border: 8px solid #ff5a5a; border-radius: 18px; color: #ff5a5a; font-family: Gluten, Nunito, sans-serif; font-size: 64px; letter-spacing: 2px; text-shadow: 3px 3px 0 var(--ink); background: rgba(11, 18, 38, 0.25); pointer-events: none; z-index: 7; transition: transform 0.22s cubic-bezier(0.3, 1.6, 0.6, 1), opacity 0.15s; }
+.ko-stamp.on { opacity: 1; transform: translate(-50%, -50%) rotate(-8deg) scale(1); }
+.hpbars { position: fixed; inset: 0; pointer-events: none; z-index: 2; }
+.hpbar { position: absolute; left: 0; top: 0; width: 46px; height: 7px; border: 2px solid var(--ink); border-radius: 5px; background: rgba(11, 18, 38, 0.7); overflow: hidden; }
+.hpbar u { position: absolute; inset: 0 auto 0 0; background: linear-gradient(90deg, #ff4f6a, #ffb347); }
