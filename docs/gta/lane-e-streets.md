@@ -32,7 +32,8 @@ bus links the map, and a garage fixes things.
     feel about you (no Flakes: lending is a kindness, not a job). Late, or broken (lane B5): they're cross and won't lend
     again for a while.
   - Players' own vehicles stay locked (R5). There are no free-to-take parked vehicles: every town vehicle has an owner
-    to ask.
+    to ask, and it's parked beside their house or with them (lane I1).
+  - **Asking uses their standing with you,** already in the ledger (`npc_standing`: helped, hurt, gifts).
 - [ ] **E4 The snow bus.**
   - A bus loop: plaza, west gate, Campfire Flats, the lake, the ski lodge, the Ridge.
   - Hop on at a stop, then either ride along watching the scenery or skip to the next stop.
@@ -40,7 +41,8 @@ bus links the map, and a garage fixes things.
 - [ ] **E5 The garage, "Snow & Spray".**
   - Repair vehicle health (lane B5), repaint (the R5 paint jobs move here), and clear heat (lane D3).
   - One building near the east gate, with a terrain pad (lane A).
-- [ ] **E6 Parking stands.** Town vehicle stands at the gates and the lodge, where borrowed and broken town vehicles return.
+- [ ] **E6 Stands for the bus and the Patrol.** Town vehicles don't use stands: they live beside their owners' homes
+  (lane I1).
 
 ## Files
 

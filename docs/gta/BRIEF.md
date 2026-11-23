@@ -4,3 +4,10 @@
 
 Read as: stop the dev server; plan (no code) fixes for floating buildings and structures, the rider spinning on vehicles,
 a health bar, a broad refine pass, and features that make Flurry Town play more like GTA.
+
+## Added the same day (verbatim)
+
+> one more thing, let all vehicle be beside the npcs house and when you buy, you can ride it and the world should remember where you left things
+
+Read as: town vehicles belong to townsfolk and sit beside their houses; a bought vehicle is ready to ride at once; the
+world keeps your things (vehicles first) where you left them. This is lane I.

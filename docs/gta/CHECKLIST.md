@@ -5,7 +5,7 @@ Each part has three gates:
 - **Done:** built, with its checks passing.
 - **Audited:** someone else has checked it against the lane file.
 
-Nothing starts until the owner says go. Order: A and B, then C, G, D, E, F, with H alongside (H1 before E).
+Nothing starts until the owner says go. Order: A and B, then I, C, G, D, E, F, with H alongside (H1 before E).
 
 | Part | Started | Done | Audited |
 |---|---|---|---|
@@ -24,6 +24,13 @@ Nothing starts until the owner says go. Order: A and B, then C, G, D, E, F, with
 | B4 Chase camera, look back, cinematic cam | [ ] | [ ] | [ ] |
 | B5 Vehicle health, breakdown, respawn | [ ] | [ ] | [ ] |
 | B6 Plough, Patrol snowmobile, bus, second sled | [ ] | [ ] | [ ] |
+| **I Belongings** | | | |
+| I1 Town vehicles beside their owners' homes, used in routines | [ ] | [ ] | [ ] |
+| I2 Buy it, ride it (outside the shop) | [ ] | [ ] | [ ] |
+| I3 The world remembers: your vehicles, you, what you carry, borrowed rides, town state | [ ] | [ ] | [ ] |
+| I4 Finding your things (map icons, phone, bring it to me) | [ ] | [ ] | [ ] |
+| I5 Keeping the town tidy | [ ] | [ ] | [ ] |
+| I6 Belongings table, last spot, stable ids, town storage | [ ] | [ ] | [ ] |
 | **C Health and HUD** | | | |
 | C1 Health and `hurt()` | [ ] | [ ] | [ ] |
 | C2 Healing (regen to 60, food, clinic, sleep) | [ ] | [ ] | [ ] |
@@ -53,7 +60,7 @@ Nothing starts until the owner says go. Order: A and B, then C, G, D, E, F, with
 | E3 Borrowing a ride, only by asking | [ ] | [ ] | [ ] |
 | E4 Snow bus | [ ] | [ ] | [ ] |
 | E5 Garage ("Snow & Spray") | [ ] | [ ] | [ ] |
-| E6 Parking stands | [ ] | [ ] | [ ] |
+| E6 Stands for the bus and the Patrol | [ ] | [ ] | [ ] |
 | **F Missions** | | | |
 | F1 Mission framework | [ ] | [ ] | [ ] |
 | F1b Pay rules: work checked by the server, story pays once, side-job cap 400 | [ ] | [ ] | [ ] |
@@ -68,6 +75,6 @@ Nothing starts until the owner says go. Order: A and B, then C, G, D, E, F, with
 | H3 Camera | [ ] | [ ] | [ ] |
 | H4 Animation pass | [ ] | [ ] | [ ] |
 | H5 Sound pass | [ ] | [ ] | [ ] |
-| H6 Save carried items | [ ] | [ ] | [ ] |
+| H6 Save carried items (moved to I3) | [ ] | [ ] | [ ] |
 | H7 Known gaps | [ ] | [ ] | [ ] |
 | H8 Settings menu | [ ] | [ ] | [ ] |

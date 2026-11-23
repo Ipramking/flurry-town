@@ -27,8 +27,7 @@
   - Engine pitch by speed.
   - Vehicles passing you get louder then fade.
   - A Patrol siren, birds by day and owls at night.
-- [ ] **H6 Save what you carry.** Wilds items and carried logs are lost on reload; keep them in the ledger (an items
-  table).
+- [ ] **H6 Save what you carry.** Moved into lane I3.
 - [ ] **H7 Known gaps from R1 to R8.**
   - A host NPC at the ski lodge.
   - Organisation standing.

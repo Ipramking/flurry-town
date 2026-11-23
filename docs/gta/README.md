@@ -26,6 +26,7 @@ part. Each lane has its own file.
 |---|---|---|---|
 | [A Ground](lane-a-ground.md) | Nothing floats: terrain pads, every piece on its own ground, a float check | nothing | S |
 | [B Vehicles](lane-b-vehicles.md) | Steering without the spin, handbrake drifts, vehicle health, new rides | nothing | M |
+| [I Belongings](lane-i-belongings.md) | Town vehicles beside their owners' homes, buy-and-ride, the world remembers where you left things | B | M |
 | [C Health and HUD](lane-c-health-hud.md) | A health bar (and padding), Warmth as the cold meter, a GTA-style HUD cluster, knockout screen | nothing | M |
 | [G Gear and scuffles](lane-g-gear.md) | Gear wheel, aiming with lock-on, melee, dodge, hit reactions | C | M |
 | [D Heat and the Snow Patrol](lane-d-heat.md) | Heat stars for mischief, Patrol chases, losing them, getting caught | C, B | L |
@@ -36,10 +37,11 @@ part. Each lane has its own file.
 ## Order
 
 1. **A and B first.** They're the bugs the owner sees now, both small and self-contained.
-2. **C.** Health underpins everything after it.
-3. **G**, then **D**: you need ways to scuffle before the Patrol has something to chase you for.
-4. **E**, then **F**: traffic and borrowing feed the missions.
-5. **H** alongside, a slice per step. H1 (plaza frame rate) goes before E adds traffic.
+2. **I** next: vehicles at home, buy-and-ride, and saving where things are. Traffic and borrowing (lane E) build on it.
+3. **C.** Health underpins everything after it.
+4. **G**, then **D**: you need ways to scuffle before the Patrol has something to chase you for.
+5. **E**, then **F**: traffic and borrowing feed the missions.
+6. **H** alongside, a slice per step. H1 (plaza frame rate) goes before E adds traffic.
 
 ## Contracts between lanes (agree before building)
 
@@ -51,10 +53,14 @@ part. Each lane has its own file.
 - **Heat (D).**
   - `addHeat(p, n, why)` on the server, only when the mischief is seen.
   - `{ t: 'heat', stars, why, search: { x, z, r } }` to the client.
-  - Patrol units are server NPCs (ids 5000 and up), like the Wilds foes.
+  - Patrol units are server NPCs (ids 7000 and up), like the Wilds foes. Owned vehicles get stable ids from their owner
+    (lane I6), so the old 5000 range is free of clashes.
 - **Vehicles (B and E).**
   - `{ t: 'vehhp', id, hp }` for damage, and a `broken` state that respawns the vehicle at its home or garage.
-  - Town vehicles (borrowable) are told apart from players' own (locked) by `owner`.
+  - Every vehicle has an owner: a townsfolk (borrow by asking) or a player (locked). Town vehicles have a home spot
+    beside their owner's house.
+- **Belongings (I).** One `belongings` table in the ledger for anything a player owns that has a place in the world.
+  Every lane that adds such a thing saves it there.
 - **Missions (F).**
   - Data in `shared/missions.js`; the server tracks each player's step.
   - The client gets one `{ t: 'mission', id, step, text, blips }` and draws the objective line, blips and the route.
@@ -111,6 +117,7 @@ part. Each lane has its own file.
 - **R8 made Warmth the health bar.** Decision 1 splits them. Every R8 hit becomes Health damage, and Toasty halves the
   cold, not the hits.
 - **R5 locked every vehicle to its owner.** Players' vehicles stay locked; town vehicles can be borrowed by asking.
+- **R5 parked your vehicles by your igloo or the inn** each visit. Now they stay where you left them (lane I3).
 - **The minimap moves** from the bottom right.
 - **Space is jump on foot** and becomes the handbrake on a vehicle (no clash: you can't jump while riding).
 
