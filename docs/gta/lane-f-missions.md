@@ -24,15 +24,19 @@ and a map that gets you there.
 
   - Steps can have timers, checkpoints (fail and retry from the last one), and fail conditions (lose the target, vehicle
     breaks, knocked out).
-  - The server tracks each player's step and pays on completion.
+  - The server tracks each player's step and pays on completion, after checking the work was really done (README, the
+    Flakes rule).
+  - **Pay rules.** Story missions pay once; replays are for fun. Side jobs share their own daily cap (default 400
+    Flakes, separate from the 600) and pay a little less each repeat on the same day. No mission pays for mischief.
   - The client shows the objective line (lane C5), blips, and a route on the roads.
 - [ ] **F2 Story arcs.** Three to start, four to six missions each, written by us, cartoon tone, using existing NPCs where
   they fit:
   - **The Grumble Gang:** from being robbed on the road, to sneaking into their camps, to facing their boss with the rogue
     yeti.
   - **Snow Patrol rookie:** ride-alongs, a chase, and catching a bandit, for the Chief. Ties into lane D.
-  - **The Great Snowglobe Caper:** a playful heist at the Lucky Igloo. Plan it, pick a crew of townsfolk, run it (a
-    getaway on sleds).
+  - **The Snowglobe Rescue:** the Lucky Igloo's prize snowglobe is stolen. Find clues round town, pick helpers from
+    the townsfolk you're friends with, track it to the thief's hideout, and win it back in a sled chase. (It started as
+    a heist; the owner's Flakes rule means no mission pays you to do something bad, so it's a rescue.)
 - [ ] **F3 The Frostphone.** Up arrow opens a small phone:
   - **contacts** who call and text with missions;
   - **the map** (F6);
@@ -43,7 +47,7 @@ and a map that gets you there.
 
   | Job | What you do | Pay |
   |---|---|---|
-  | Sled taxi | Carry townsfolk to where they want to go | Tips for speed with no crashes |
+  | Sled taxi | Carry townsfolk to where they want to go | Fare by the real distance driven with them aboard, tips for no crashes |
   | Plough driver | After a blizzard, clear the roads in the plough (lane B6) | Per road cleared |
   | Doc Cozy rescues | Bring frozen yetis from the Wilds to the clinic before they're too cold | Per rescue |
   | Patrol bounties | Bring in bandits and the rogue yeti (lane D5) | Per bounty |

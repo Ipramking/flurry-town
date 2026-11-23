@@ -50,13 +50,14 @@ Nothing starts until the owner says go. Order: A and B, then C, G, D, E, F, with
 | **E Streets** | | | |
 | E1 Traffic | [ ] | [ ] | [ ] |
 | E2 Pedestrians react | [ ] | [ ] | [ ] |
-| E3 Borrowing a ride | [ ] | [ ] | [ ] |
+| E3 Borrowing a ride, only by asking | [ ] | [ ] | [ ] |
 | E4 Snow bus | [ ] | [ ] | [ ] |
 | E5 Garage ("Snow & Spray") | [ ] | [ ] | [ ] |
 | E6 Parking stands | [ ] | [ ] | [ ] |
 | **F Missions** | | | |
 | F1 Mission framework | [ ] | [ ] | [ ] |
-| F2 Story arcs (Gang, Patrol rookie, Snowglobe Caper) | [ ] | [ ] | [ ] |
+| F1b Pay rules: work checked by the server, story pays once, side-job cap 400 | [ ] | [ ] | [ ] |
+| F2 Story arcs (Gang, Patrol rookie, Snowglobe Rescue) | [ ] | [ ] | [ ] |
 | F3 Frostphone | [ ] | [ ] | [ ] |
 | F4 Side jobs (taxi, plough, rescues, bounties, parcels) | [ ] | [ ] | [ ] |
 | F5 Golden Flakes, stunt jumps, photo spots | [ ] | [ ] | [ ] |

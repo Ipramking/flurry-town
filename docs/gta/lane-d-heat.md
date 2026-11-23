@@ -12,13 +12,13 @@ get caught. Kept light and funny.
   |---|---|
   | Third snowball at townsfolk | +1 |
   | Shoving or belly-bumping townsfolk | +1 |
-  | Borrowing a vehicle (lane E) | +1 |
   | Running someone over | +1 |
   | Speeding through the plaza | +1 |
   | Knocking over town snowmen | +1 |
   | Hitting an officer | +1 each |
 
-  Stars decay when no one's chasing you.
+  Stars decay when no one's chasing you. Borrowing a ride is always asked for (lane E3), so it never earns heat.
+  Heat never pays: no Flakes for anything on this list (README, the Flakes rule).
 - [ ] **D2 The Snow Patrol.**
   - Officers are yetis in Patrol hats with badges, run by the server like the Wilds foes.
   - Response by stars:

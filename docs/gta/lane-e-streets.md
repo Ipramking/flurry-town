@@ -16,12 +16,23 @@ bus links the map, and a garage fixes things.
   - **Fights and stunts:** they back off from a scuffle and cheer a stunt jump.
   - **Calling the Patrol:** if they saw mischief, they call (lane D) with a phone-to-ear pose.
   - **Running people over:** they tumble and get up grumpy; nobody's hurt for long.
-- [ ] **E3 Borrowing a ride.**
-  - Walk up to a townsfolk on a vehicle and press E. They hop off grumbling ("Oi, that's my sled!") and you take it.
-  - +1 heat if anyone saw it. They might chase you a bit on foot.
-  - Parked town vehicles (marked unlocked) are free to borrow.
-  - Players' own vehicles stay locked (R5).
-  - A borrowed vehicle goes back to its stand 3 min after you leave it.
+- [ ] **E3 Borrowing a ride: only by asking (owner's decision).** No taking a vehicle without asking.
+  - **Asking.**
+    - Walk up to a townsfolk on (or by) their vehicle and talk to them (E). "Could I borrow your sled?" is one of the
+      dialogue choices.
+    - They stop and listen first: a driver pulls over when you wave them down.
+  - **Their answer depends on you.** Each townsfolk remembers how you've treated them (the NPC memory and the
+    organisation standing gap, lane H7):
+    - **Yes:** you've helped them (finished their job or quest, rescued them), or they're in a good mood. They hop off,
+      hand it over, and say when they want it back.
+    - **"Do me a favour first":** a small task (fetch something, deliver a note), then yes.
+    - **No:** you've snowballed or shoved them lately, or have heat. "Not after what you did!"
+    - **Never:** a few won't lend at all ("Nobody rides Old Moss's sled").
+  - **Bringing it back.** Return it to them, or to its stand, before the time they gave. That's a small boost to how they
+    feel about you (no Flakes: lending is a kindness, not a job). Late, or broken (lane B5): they're cross and won't lend
+    again for a while.
+  - Players' own vehicles stay locked (R5). There are no free-to-take parked vehicles: every town vehicle has an owner
+    to ask.
 - [ ] **E4 The snow bus.**
   - A bus loop: plaza, west gate, Campfire Flats, the lake, the ski lodge, the Ridge.
   - Hop on at a stop, then either ride along watching the scenery or skip to the next stop.
