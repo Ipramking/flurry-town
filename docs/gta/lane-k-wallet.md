@@ -46,19 +46,20 @@
     igloo's walls, for visitors to see.
   - Read-only: nothing moves out of the wallet.
   - The picks are remembered (lane I).
-- [ ] **K4 Holder perks (needs Lofi's OK).** If a player holds a Lofi NFT, a special in-game look and a badge (checked
+- [ ] ~~**K4 Holder perks**~~ **Dropped** (the owner decided not to contact the Lofi team). Was: If a player holds a Lofi NFT, a special in-game look and a badge (checked
   read-only from their wallet). A strong hook for a hackathon judged by the Lofi team. See HACKATHON.md: ask them first.
 - [ ] **K5 Game activity.** A short history of on-chain things you did in the game (minted a trophy, won a prize), with
   explorer links.
-- [ ] **K6 No gas needed (decide).** Sponsored transactions, so new players can mint trophies without holding SUI. The
+- [ ] ~~**K6 No gas needed**~~ **No** (owner). Players pay their own gas for anything they sign; the server keeps paying
+  for what it mints (trophies, looks, prize spins), so most players never need SUI. Was: Sponsored transactions, so new players can mint trophies without holding SUI. The
   game's server pays the gas; the player still approves each one in their wallet. Needs a funded sponsor key on the
   server (never in the client).
 
-## Open questions for the owner
+## Decided (the owner, 2026-11-23)
 
-1. Mainnet for reading balances and NFTs, testnet for our own items until the publish hold lifts. OK?
-2. Sponsored gas (K6): yes, and with what monthly budget?
-3. Ask the Lofi team about holder perks (K4) and using the Lofi likeness? (This was already an open item.)
+1. Mainnet for reading balances and NFTs; testnet for our own items until the publish hold lifts. Yes.
+2. Sponsored gas (K6): no.
+3. Holder perks (K4): dropped; the Lofi team won't be contacted.
 
 ## Files
 

@@ -5,7 +5,8 @@ Each part has three gates:
 - **Done:** built, with its checks passing.
 - **Audited:** someone else has checked it against the lane file.
 
-Nothing starts until the owner says go. Order (README): A and B, then C, I, J, L, K, M, F, then G, D, E; H alongside (H1 early).
+Nothing starts until the owner says go. Order (README): A and B, then C, I, J, L, N, K, M, F, then G, D, E; H alongside
+(H1 early). IDEAS.md (all accepted) and the BRAINSTORM.md picks slot in by their stars.
 
 | Part | Started | Done | Audited |
 |---|---|---|---|
@@ -42,9 +43,9 @@ Nothing starts until the owner says go. Order (README): A and B, then C, I, J, L
 | K1 Wallet app (connect, address, network, SUI balance) | [ ] | [ ] | [ ] |
 | K2 Your Flurry items | [ ] | [ ] | [ ] |
 | K3 NFT gallery on your igloo wall | [ ] | [ ] | [ ] |
-| K4 Lofi holder perks (needs Lofi's OK) | [ ] | [ ] | [ ] |
+| ~~K4 Lofi holder perks~~ (dropped) | | | |
 | K5 Game activity with explorer links | [ ] | [ ] | [ ] |
-| K6 Sponsored gas (owner to decide) | [ ] | [ ] | [ ] |
+| ~~K6 Sponsored gas~~ (owner: no) | | | |
 | **L Mountain** | | | |
 | L1 Mountain staff with routines | [ ] | [ ] | [ ] |
 | L2 Walk-in Ski Lodge and Summit Hut | [ ] | [ ] | [ ] |
@@ -54,6 +55,17 @@ Nothing starts until the owner says go. Order (README): A and B, then C, I, J, L
 | L6 Mountain jobs | [ ] | [ ] | [ ] |
 | L7 Getting about (two-seat chairs, peak lift, signposts) | [ ] | [ ] | [ ] |
 | L8 Pads and clear of the runs | [ ] | [ ] | [ ] |
+| **N Frozen Lake** | | | |
+| N1 Frostbite Rink (and move bandit camp 3, no foes on the lake) | [ ] | [ ] | [ ] |
+| N2 Rink staff | [ ] | [ ] | [ ] |
+| N3 Skating physics and moves | [ ] | [ ] | [ ] |
+| N4 Skates as gear | [ ] | [ ] | [ ] |
+| N5 Frost Cup figure skating | [ ] | [ ] | [ ] |
+| N6 Speed skating | [ ] | [ ] | [ ] |
+| N7 Ice Brawl (moves, power-ups, cracking ice, modes, Brawl Night) | [ ] | [ ] | [ ] |
+| N8 Spectators and the hype meter | [ ] | [ ] | [ ] |
+| N9 Curling, Snow Puck, pairs dance, ice polisher, ice yacht, aurora skate party | [ ] | [ ] | [ ] |
+| N10 Lake shared with fishing | [ ] | [ ] | [ ] |
 | **M Jobs** | | | |
 | M1 Every building staffed | [ ] | [ ] | [ ] |
 | M2 Player shift jobs | [ ] | [ ] | [ ] |

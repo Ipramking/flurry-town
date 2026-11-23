@@ -30,6 +30,7 @@ part. Each lane has its own file.
 | [J Phone and map](lane-j-phone-map.md) | The Frostphone, an upgraded map, directions, auto-drive and auto-walk, taxis | I | M |
 | [K Wallet](lane-k-wallet.md) | Your real Sui wallet in the phone: balance, your Flurry items, NFT gallery, sponsored gas | J | M |
 | [L Mountain](lane-l-mountain.md) | Mountain staff, walk-in lodge and hut, summit shops, gliding, more runs, mountain jobs | A, C | L |
+| [N Frozen Lake](lane-n-lake.md) | Frostbite Rink, skating, Frost Cup figure skating, speed skating, **Ice Brawl**, curling, Snow Puck, ice yacht | C, G (shove) | L |
 | [M Jobs](lane-m-jobs.md) | Every building staffed, shift jobs for players, townsfolk asking for help, standing that pays off | C | M |
 | [C Health and HUD](lane-c-health-hud.md) | A health bar (and padding), Warmth as the cold meter, a GTA-style HUD cluster, knockout screen | nothing | M |
 | [G Gear and scuffles](lane-g-gear.md) | Gear wheel, aiming with lock-on, melee, dodge, hit reactions | C | M |
@@ -47,11 +48,12 @@ Set by the hackathon cut line (HACKATHON.md: the demo path first, the big GTA sy
 3. **I:** vehicles at home, buy-and-ride, remembering where things are.
 4. **J:** the phone, the map, directions, auto-drive.
 5. **L:** the mountain: staff, walk-in cabins, summit shop, **gliding**, then more runs.
-6. **K:** the wallet in the phone. K1 and K2 are small and can run alongside J.
-7. **M**, then **F**: jobs everywhere, then one story arc and the side jobs.
-8. **G**, **D**, **E:** gear, heat and the Snow Patrol, traffic. These are the GTA systems: under the deadline cut line
+6. **N:** the Frozen Lake: the rink, skating, **Ice Brawl**, then the Frost Cup and the rest.
+7. **K:** the wallet in the phone. K1 and K2 are small and can run alongside J.
+8. **M**, then **F**: jobs everywhere, then one story arc and the side jobs.
+9. **G**, **D**, **E:** gear, heat and the Snow Patrol, traffic. These are the GTA systems: under the deadline cut line
    unless time allows.
-9. **H** alongside throughout. H1 (plaza frame rate) comes early, before anything adds more to draw.
+10. **H** alongside throughout. H1 (plaza frame rate) comes early, before anything adds more to draw.
 
 ## Contracts between lanes (agree before building)
 
@@ -131,9 +133,16 @@ Set by the hackathon cut line (HACKATHON.md: the demo path first, the big GTA sy
 - **The minimap moves** from the bottom right.
 - **Space is jump on foot** and becomes the handbrake on a vehicle (no clash: you can't jump while riding).
 
+## More decisions (the owner, later on 2026-11-23)
+
+7. **Networks:** read balances and NFTs from Sui mainnet; our own items stay on testnet until the publish hold lifts.
+8. **No sponsored gas** for transactions players sign. The server already pays gas for what it mints (trophies, looks,
+   prize spins), so players still never need SUI for those.
+9. **Don't contact the Lofi team.** Holder perks (K4) are dropped. The exact deadline: keep watching the hackathon page.
+10. **Every idea in IDEAS.md goes in**, built in the order of their stars.
+11. **An ice skating competition with ice fighting:** lane N (the Frozen Lake, Ice Brawl).
+12. **BRAINSTORM.md** is the all-out menu. The owner picks from it; my top ten are listed at its end.
+
 ## Open questions
 
-1. **Sui networks** (lane K): read balances and NFTs from mainnet, our own items on testnet until the publish hold lifts?
-2. **Sponsored gas** (lane K6): yes or no, and the monthly budget?
-3. **The Lofi team:** ask about the deadline, using Lofi's likeness, and holder perks (HACKATHON.md)?
-4. **The ideas** in IDEAS.md: which ★★★ ones go in?
+1. Which BRAINSTORM.md ideas go in? (My top ten are at its end.)

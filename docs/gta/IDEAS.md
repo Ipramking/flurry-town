@@ -1,6 +1,7 @@
 # Ideas: more interactive, more interesting, more to come back for
 
-The owner asked for suggestions. Each idea is marked by how much I'd push for it:
+**The owner accepted all of these (2026-11-23).** The stars now set the build order: ★★★ first. Each idea is marked by
+how much I'd push for it:
 - **★★★** do it;
 - **★★** worth it if there's time;
 - **★** later.
@@ -15,7 +16,7 @@ Everything follows the ground rules: family-friendly, our own designs, and Flake
 | **Emotes with others** | High-five, hug, dance together, a snowball duel challenge, piggyback on a sled, sit together on a log. Walk up to a player and pick from a wheel. | ★★★ |
 | **Gliding** | Lane L4. | ★★★ |
 | **Pets** | Rescue a snow fox, penguin or owl on a mission. It follows you, fetches snowballs, sleeps by your fire, and can wear a tiny scarf. Saved with your things. | ★★★ |
-| **Ice skating** | On the frozen lake: skates from the rental hut, trick scoring, races round the lake, and a "figure eight" challenge. | ★★ |
+| **Ice skating** | Grown into its own lane: N (the Frozen Lake, the Frost Cup, Ice Brawl). | ★★★ |
 | **Igloo decorating** | Furniture you place (a free-move editor), your NFT gallery (lane K3), visitors can sit and warm up. Layouts saved to Walrus. | ★★ |
 | **Campfire cooking** | Fish + herbs + a pot = stew; recipes to discover; a recipe book. | ★★ |
 | **Instruments** | A piano and drums at the inn: a simple rhythm game, and other players hear you. | ★ |
@@ -50,6 +51,6 @@ Everything follows the ground rules: family-friendly, our own designs, and Flake
 | **Wallet in the phone** | Lane K. | ★★★ |
 | **Sign in in seconds** | Passkey or Google (zkLogin), already planned in PLAN.md section 9. Judges and new players get in without a wallet app. | ★★★ |
 | **On-chain badges** | Trophies (exist), season badges and collection completions as on-chain items you keep. | ★★★ |
-| **Lofi holder perks** | If the Lofi team agrees (lane K4). | ★★★ (ask) |
+| ~~Lofi holder perks~~ | Dropped: the owner decided not to contact the Lofi team. | none |
 | **Walrus for player-made things** | Ghost replays, photos from photo mode, and igloo layouts stored on Walrus, so they belong to the player and outlive our server. | ★★ |
 | **Homes as on-chain deeds** | Your igloo as a Sui object you own. Careful: once it's an on-chain item people may expect to trade it. Decide later. | ★ |

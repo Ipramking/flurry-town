@@ -23,3 +23,15 @@ Read as:
 - lane M: NPC jobs for everything;
 - IDEAS.md: suggestions;
 - HACKATHON.md: our best chance at winning (no one can guarantee it).
+
+## Answers and more, the same day (verbatim)
+
+> 1 yes 2 no 3 no 4 all of them. Lets have ice skating competition, with ice fight. now brainstorm and go all out and come up with ideas, features and stuff
+
+Read as:
+1. Read balances and NFTs from mainnet, our items on testnet: yes.
+2. Sponsored gas: no.
+3. Don't contact the Lofi team.
+4. Every idea in IDEAS.md goes in.
+
+Plus an ice skating competition with ice fighting (lane N), and an all-out brainstorm (BRAINSTORM.md).
