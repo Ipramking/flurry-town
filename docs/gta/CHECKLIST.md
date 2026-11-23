@@ -19,12 +19,12 @@ The owner said go on 2026-11-23. Order (README): A and B, then C, I, J, L, N, K,
 | A6 Feet on slopes | [x] | [x] | [ ] |
 | **B Vehicles** | | | |
 | B0 Reproduce the spin (log, GIF) | [x] | [x] | [ ] |
-| B1 Wider turns, turn-rate cap, self-centring | [ ] | [ ] | [ ] |
-| B2 Handbrake slides | [ ] | [ ] | [ ] |
-| B3 Rider locked to the seat (local and remote) | [ ] | [ ] | [ ] |
-| B4 Chase camera, look back, cinematic cam | [ ] | [ ] | [ ] |
-| B5 Vehicle health, breakdown, respawn | [x] | [ ] | [ ] |
-| B6 Plough, Patrol snowmobile, bus, second sled | [ ] | [ ] | [ ] |
+| B1 Wider turns, turn-rate cap, self-centring | [x] | [x] | [ ] |
+| B2 Handbrake slides | [x] | [x] | [ ] |
+| B3 Rider locked to the seat (local and remote) | [x] | [x] | [ ] |
+| B4 Chase camera, look back, cinematic cam | [x] | [x] | [ ] |
+| B5 Vehicle health, breakdown, respawn | [x] | [x] | [ ] |
+| B6 (moved: plough to M/F4, Patrol snowmobile to D, bus to E4, second sled to H7) | | | |
 | **I Belongings** | | | |
 | I1 Town vehicles beside their owners' homes, used in routines | [ ] | [ ] | [ ] |
 | I2 Buy it, ride it (outside the shop) | [ ] | [ ] | [ ] |

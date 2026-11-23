@@ -390,3 +390,10 @@ body.nocursor, body.nocursor canvas { cursor: none; }
 .roast u { position: absolute; top: -3px; bottom: -3px; width: 4px; margin-left: -2px; background: var(--ink); border-radius: 2px; box-shadow: 0 0 0 2px #fff; }
 .roast span { font-size: 11px; opacity: 0.85; }
 .warmth.toasty { color: #ffb347; box-shadow: 0 3px 0 var(--ink), 0 0 14px rgba(255, 160, 60, 0.7); }
+
+/* ---- vehicle health while you ride (lane B5), once it's dented */
+.vehhp { position: fixed; left: 50%; bottom: 96px; transform: translateX(-50%); display: flex; align-items: center; gap: 8px; padding: 5px 12px; border: 3px solid var(--ink); border-radius: 999px; background: var(--glass); box-shadow: 0 3px 0 var(--ink); font-weight: 900; font-size: 12px; letter-spacing: 0.8px; text-transform: uppercase; color: #fff; pointer-events: none; }
+.vehhp i { position: relative; display: block; width: 110px; height: 10px; border-radius: 6px; background: rgba(255, 255, 255, 0.18); border: 2px solid var(--ink); overflow: hidden; }
+.vehhp u { position: absolute; inset: 0 auto 0 0; background: linear-gradient(90deg, #5fd38a, #b6f07a); transition: width 0.3s; }
+.vehhp.low { color: #ff9b8a; }
+.vehhp.low u { background: linear-gradient(90deg, #ff6a5c, #ffb347); }

@@ -11,6 +11,7 @@ import { collide } from './player.js';
 import { KINDS, MOUNT_RANGE } from '../../../shared/vehicles.js';
 import { BOUND, LAKE } from '../../../shared/worldmap.js';
 import { MARK } from './tracks.js';
+import { mat } from './palette.js';
 
 // each vehicle is merged into one mesh per material (a handful of draw calls, not forty)
 const part = (B, geo, name, matrix) => B.add(geo, name, matrix);
@@ -239,6 +240,8 @@ export class Vehicles {
     this.tilt = {};
     this._bodies = [];
     this.traffic = new Map(); // remote id -> a snowmobile under a townsfolk driver
+    this.debris = []; // bits of a broken-down one, bouncing about
+    this.puffs = null; // main.js hands over its puff emitter (smoke from dented engines)
   }
 
   // a copy of a vehicle's model; snowmobiles get a paint job (their owner's choice, else by id)
@@ -255,11 +258,39 @@ export class Vehicles {
   }
 
   // one more (someone's own snowmobile or sled, parked at their door)
-  add([id, kind, x, z, ry, rider, paint = null, owner = null]) {
+  add([id, kind, x, z, ry, rider, paint = null, owner = null, hp = 100]) {
     this.remove(id);
     const mesh = this.model(kind, id, paint);
     this.scene.add(mesh);
-    this.map.set(id, { id, kind, x, z, ry, rider, paint, owner, mesh, pitch: 0, roll: 0, mark: null });
+    this.map.set(id, { id, kind, x, z, ry, rider, paint, owner, hp, mesh, pitch: 0, roll: 0, mark: null });
+  }
+
+  // its health, from the server (lane B5): under 50 a snowmobile smokes, under 25 it sputters
+  setHp(id, hp) {
+    const v = this.map.get(id);
+    if (v) v.hp = hp;
+  }
+
+  // it broke down: gone (it's back, mended, in a few minutes); returns where it was, for the poof
+  breakdown(id) {
+    const v = this.map.get(id);
+    if (!v) return null;
+    const at = { x: v.x, y: v.mesh.position.y, z: v.z, ry: v.ry, kind: v.kind, paint: v.paint };
+    this.remove(id);
+    return at;
+  }
+
+  // the cartoon poof: bits of it bounce off across the snow
+  poof(at) {
+    const names = at.kind === 'sled' ? ['Wood', 'WoodDark', 'Red'] : [PAINTS.includes(at.paint) ? at.paint : 'Red', 'RockDark', 'Ink'];
+    for (let i = 0; i < 7; i++) {
+      const m = new THREE.Mesh(new THREE.BoxGeometry(0.2 + Math.random() * 0.3, 0.1 + Math.random() * 0.18, 0.2 + Math.random() * 0.4), mat(names[i % names.length]));
+      m.position.set(at.x, at.y + 0.6, at.z);
+      const a = Math.random() * Math.PI * 2;
+      const s = 2 + Math.random() * 3;
+      this.debris.push({ m, vx: Math.cos(a) * s, vy: 4 + Math.random() * 3, vz: Math.sin(a) * s, sx: Math.random() * 9, sz: Math.random() * 9, t: 0 });
+      this.scene.add(m);
+    }
   }
 
   remove(id) {
@@ -352,6 +383,31 @@ export class Vehicles {
 
   // place every vehicle: parked ones on the ground, ridden ones under their rider; leave tracks behind the moving ones
   update(dt, myId, ride, remotes, camPos, me = null) {
+    // a broken-down one's bits, bouncing to a stop, then gone
+    for (let i = this.debris.length - 1; i >= 0; i--) {
+      const d = this.debris[i];
+      const p = d.m.position;
+      d.t += dt;
+      d.vy -= 12 * dt;
+      p.x += d.vx * dt;
+      p.y += d.vy * dt;
+      p.z += d.vz * dt;
+      const g = this.groundAt(p.x, p.z) + 0.06;
+      if (p.y < g) {
+        p.y = g;
+        d.vy *= -0.35;
+        d.vx *= 0.6;
+        d.vz *= 0.6;
+        d.sx *= 0.6;
+        d.sz *= 0.6;
+      }
+      d.m.rotation.x += d.sx * dt;
+      d.m.rotation.z += d.sz * dt;
+      if (d.t > 2.2) {
+        this.scene.remove(d.m);
+        this.debris.splice(i, 1);
+      }
+    }
     for (const r of remotes.map.values()) {
       if (!RIDING.has(r.anim.name)) letGo(r.yeti);
       const kind = r.anim.name === 'ride' ? 'snowmobile' : r.anim.name === 'sled' ? 'sled' : null;
@@ -382,6 +438,15 @@ export class Vehicles {
       // parked ones far off aren't worth drawing
       v.mesh.visible = !!v.rider || !camPos || Math.hypot(v.x - camPos.x, v.z - camPos.z) < 140;
       if (v.mesh.visible) this.place(dt, v, ride);
+      // a dented snowmobile's engine smokes (grey under 50, dark and thick under 25)
+      if (this.puffs && v.kind === 'snowmobile' && (v.hp ?? 100) < 50 && v.mesh.visible && (!camPos || Math.hypot(v.x - camPos.x, v.z - camPos.z) < 60)) {
+        v.smokeT = (v.smokeT ?? 0) - dt;
+        if (v.smokeT <= 0) {
+          const bad = v.hp < 25;
+          v.smokeT = bad ? 0.1 : 0.18;
+          this.puffs.emit(v.x + Math.sin(v.ry) * 0.6, v.mesh.position.y + 1.0, v.z + Math.cos(v.ry) * 0.6, 2, { vy: 1.5, spread: 0.3, size: bad ? 0.95 : 0.75, life: 1.7, color: bad ? 0x45464f : 0x7f8693, drag: 1 });
+        }
+      }
       // whoever's on it holds on (only once they're sat down: not while climbing on or off)
       if (!v.rider) continue;
       const who = v.rider === myId ? me : remotes.map.get(v.rider);
@@ -503,10 +568,13 @@ const RIDING = new Set(['ride', 'rideidle', 'sled', 'sledidle']);
 
 // how each one turns and grips: the tightest turn (slow) and the widest (flat out), in metres; how fast sideways
 // sliding dies away on snow (per second); how far behind the middle it turns about (the track, the sled's tail)
+// turning: never tighter than rMin (m), and no tighter than the grip allows at speed (v² / aLat), so a fast turn pulls
+// about 1 g, not 2.5 (lane B1: the old radius grew only from 3.5 to 14 m, so at top speed it whipped round in 4.6 s)
 const HANDLING = {
-  snowmobile: { rMin: 3.5, rMax: 14, grip: 7, back: 0.75 },
-  sled: { rMin: 5, rMax: 17, grip: 4.5, back: 0.55 },
+  snowmobile: { rMin: 6.5, aLat: 11, grip: 7, back: 0.75 },
+  sled: { rMin: 8, aLat: 9, grip: 4.5, back: 0.55 },
 };
+const YAW_MAX = 1.3; // rad/s: even the tightest turn takes about 5 s to go right round
 const ICE_GRIP = 1.1; // the Frozen Lake: it slides
 const STEP = 1 / 60; // physics steps: a slow frame takes more of them, so it never slows the ride down
 
@@ -552,6 +620,13 @@ export class Ride {
     const sled = this.v.kind === 'sled';
     const H = HANDLING[this.v.kind];
     const { x: steerIn, y: drive } = input.axis();
+    // Space: the handbrake (the back end locks and slides: the one way to spin, and you mean it)
+    const hb = !this.air && !!input.keys?.has('Space');
+    this.handbrake = hb;
+    // a badly dented snowmobile sputters: now and then the engine cuts out for a moment, and it won't reach top speed
+    const hp = this.v.hp ?? 100;
+    if (!sled && hp < 25 && !this.sputter && Math.random() < h * 0.5) this.sputter = 0.35;
+    this.sputter = Math.max(0, (this.sputter ?? 0) - h);
     // the bars ease over (faster when you swap sides) and back to the middle
     const want = this.air ? 0 : steerIn;
     const rate = want === 0 ? 5 : want * this.steer < 0 ? 7 : 3;
@@ -570,7 +645,7 @@ export class Ride {
         if (drive > 0 && vf < 3) acc += 2.5; // a push on the flat
         if (drive < 0) acc -= vf > 0 ? 9 : 0;
       } else {
-        if (drive > 0) acc += 9;
+        if (drive > 0 && !this.sputter) acc += 9;
         if (drive < 0) acc -= vf > 0.5 ? 15 : 5;
       }
     }
@@ -579,13 +654,17 @@ export class Ride {
     vf -= vf * (sled ? 0.05 : 0.22) * h;
     const fr = (sled ? 0.5 : 1.2) * h;
     vf = Math.abs(vf) < fr ? 0 : vf - Math.sign(vf) * fr;
-    vf = Math.max(-this.kind.reverse, Math.min(this.kind.max, vf));
+    if (hb) vf -= Math.sign(vf) * Math.min(Math.abs(vf), 5 * h); // the locked back end scrubs speed off
+    vf = Math.max(-this.kind.reverse, Math.min(this.kind.max * (!sled && hp < 25 ? 0.8 : 1), vf));
     // grip: sliding sideways dies away fast on snow, slowly on the ice
     const ice = Math.hypot(this.x - LAKE.x, this.z - LAKE.z) < LAKE.r;
-    if (!this.air) vr *= Math.exp(-(ice ? ICE_GRIP : H.grip) * h);
-    // turning comes from moving: stopped, it doesn't turn at all; the faster you go, the wider the turn
-    const r = H.rMin + (H.rMax - H.rMin) * Math.min(1, Math.abs(vf) / this.kind.max);
-    this.yaw = this.air ? 0 : (-this.steer * vf) / r;
+    if (!this.air) vr *= Math.exp(-(ice ? ICE_GRIP : hb ? H.grip * 0.15 : H.grip) * h);
+    // turning comes from moving (stopped, it doesn't turn at all), as tight as the grip allows: a crawl turns in a few
+    // metres, speed widens it. With the handbrake on, the back steps out and it swings round tighter, sliding.
+    let r = Math.max(H.rMin, (vf * vf) / (H.aLat * (ice ? 0.6 : 1)));
+    if (hb) r = Math.max(2.4, r * 0.4);
+    const cap = YAW_MAX * (hb ? 1.8 : 1);
+    this.yaw = this.air ? 0 : Math.max(-cap, Math.min(cap, (-this.steer * vf) / r));
     this.latG = vf * this.yaw;
     this.vx = fx * vf + rx * vr;
     this.vz = fz * vf + rz * vr;

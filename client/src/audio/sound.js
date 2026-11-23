@@ -435,6 +435,14 @@ export class Sound {
       case 'land':
         this.hiss(0.14, { freq: 500, q: 0.7, vol: 0.09 });
         break;
+      case 'skid': // a handbrake slide: a hiss of snow off the back
+        this.hiss(0.45, { freq: 1700, q: 0.7, vol: 0.08, sweep: 0.45 });
+        break;
+      case 'poof': // a vehicle breaking down: a pop, a clatter of bits, a hiss of steam
+        this.tone(140, 0.25, { type: 'square', vol: 0.12, glide: 0.4 });
+        this.hiss(0.6, { freq: 900, q: 0.6, vol: 0.12, sweep: 0.3 });
+        for (let i = 0; i < 4; i++) this.tone(500 + Math.random() * 700, 0.06, { type: 'triangle', vol: 0.05, at: 0.15 + i * 0.09 });
+        break;
       case 'crackle': // a campfire: little pops and snaps (k: how big and how close)
         this.hiss(0.02 + Math.random() * 0.03, { freq: 2600 + Math.random() * 3200, q: 2.2, vol: 0.14 * k });
         if (Math.random() < 0.3) this.hiss(0.05, { freq: 500 + Math.random() * 500, q: 1.4, vol: 0.07 * k, at: 0.02 });

@@ -98,6 +98,14 @@ export default {
         return json(r, 200, cors);
       }
 
+      // test hook for local runs only: how long a vehicle breakdown lasts in a town room (ms=…, or clear for 3 minutes)
+      if (url.pathname === '/dev/wrecks' && env.DEV_TOOLS === '1' && ['127.0.0.1', 'localhost'].includes(url.hostname)) {
+        const room = url.searchParams.get('room') ?? 'town-1';
+        if (!/^town-\d{1,3}$/.test(room)) return json({ error: 'bad room' }, 400, cors);
+        const r = await env.TOWN.get(env.TOWN.idFromName(room)).forceWrecks(url.searchParams.get('ms'));
+        return json(r, 200, cors);
+      }
+
       // test hook for local runs only: force a world event in a town room (on=1|0, or clear to follow the clock)
       if (url.pathname === '/dev/event' && env.DEV_TOOLS === '1' && ['127.0.0.1', 'localhost'].includes(url.hostname)) {
         const room = url.searchParams.get('room') ?? 'town-1';

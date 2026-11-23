@@ -20,6 +20,7 @@ import { weatherAt } from '../../shared/weather.js';
 import { plan as dayPlan } from '../../shared/townsfolk.js';
 import { VILLAGE_R, PLOTS, PLOT_SIZES, SERVICES } from '../../shared/village.js';
 import { CampMethods } from './camps.js';
+import { VehicleMethods, VEH_HP } from './vehiclehp.js';
 import { seatsOf } from '../../shared/camps.js';
 import { FOES, SPAWNS as FOE_SPAWNS, BANDIT_CAMPS, LOOT, WARM_MAX, CLINIC_FEE, BANDIT_PINCH, RESPAWN_MS, SAFE_R } from '../../shared/wilds.js';
 import { doorOf } from '../../shared/townsfolk.js';
@@ -100,7 +101,7 @@ export class TownRoom extends DurableObject {
     this.snowmen = [];
     this._bodies = [];
     // snowmobiles and sleds: where each is parked, and who's riding it (0: nobody)
-    this.vehicles = new Map(SPAWNS.map((v) => [v.id, { ...v, rider: 0 }]));
+    this.vehicles = new Map(SPAWNS.map((v) => [v.id, { ...v, rider: 0, hp: VEH_HP, home: { x: v.x, z: v.z, ry: v.ry } }]));
     this.quests = new Map(); // player id -> active job
     this.guestStanding = new Map(); // `${npc}|${playerId}` -> standing (guests are remembered for the session only)
     this.nextId = 1;
@@ -208,6 +209,7 @@ export class TownRoom extends DurableObject {
     if (this.ticks % 10 === 0) {
       this.warmUp();
       this.tickCamps(now);
+      this.tickVehicles(now);
     }
     if (this.ticks % 50 === 0) this.sweepLoot(now);
     const p = [];
@@ -671,8 +673,9 @@ export class TownRoom extends DurableObject {
     }
     const cur = Math.hypot(w.vx, w.vz);
     const sp = cur + (want - cur) * Math.min(1, dt * (w.driver ? 1.5 : 3));
-    // a snowmobile turns as it moves (a slow crawl still gets it round), never on the spot
-    w.ry = turnTo(w.ry, aim, dt * (w.driver ? 1.6 * Math.min(1, Math.max(sp, 2.5) / 6) : 3.2));
+    // a snowmobile turns only as it moves, about a 5 m circle at a crawl, never on the spot (stopped behind someone, it
+    // waits; braking into a sharp turn keeps it crawling round)
+    w.ry = turnTo(w.ry, aim, dt * (w.driver ? Math.min(1.1, sp / 5) : 3.2));
     w.vx = Math.sin(w.ry) * sp;
     w.vz = Math.cos(w.ry) * sp;
     w.x += w.vx * dt;
@@ -941,6 +944,8 @@ export class TownRoom extends DurableObject {
       this.broadcast({ t: 'veh', id: v.id, rider: p.id, x: r2(v.x), z: r2(v.z), ry: r2(v.ry) });
     } else if (m.t === 'dismount') {
       this.dismount(p, m);
+    } else if (m.t === 'vehhit') {
+      this.vehHit(ws, p, m);
     } else if (m.t === 'camp') {
       this.camp(ws, p, m);
     } else if (m.t === 'shove') {
@@ -1098,7 +1103,7 @@ export class TownRoom extends DurableObject {
 
   // a vehicle for the client: [id, kind, x, z, ry, rider, paint, owner's name]
   vehRow(v) {
-    return [v.id, v.kind, r2(v.x), r2(v.z), r2(v.ry), v.rider, v.paint ?? null, v.ownerName ?? null];
+    return [v.id, v.kind, r2(v.x), r2(v.z), r2(v.ry), v.rider, v.paint ?? null, v.ownerName ?? null, Math.round(v.hp ?? VEH_HP)];
   }
 
   // the homes in this town for one player: [[plot id, owner's name, is it yours]]
@@ -1124,7 +1129,7 @@ export class TownRoom extends DurableObject {
       if (this.vehicles.has(id)) return;
       const at = this.parkSpot(p, k);
       const ok = paint === 'Red' || p.owned.has(`paint:${paint}`);
-      const v = { id, kind, ...at, rider: 0, owner: p.id, ownerName: p.name, paint: kind === 'snowmobile' ? (ok ? paint : 'Red') : null };
+      const v = { id, kind, ...at, rider: 0, owner: p.id, ownerName: p.name, paint: kind === 'snowmobile' ? (ok ? paint : 'Red') : null, hp: VEH_HP };
       this.vehicles.set(id, v);
       this.broadcast({ t: 'vehadd', v: this.vehRow(v) }, p.ws);
       if (p.ws) this.send(p.ws, { t: 'vehadd', v: this.vehRow(v) });
@@ -1896,3 +1901,4 @@ export class TownRoom extends DurableObject {
 }
 
 Object.assign(TownRoom.prototype, CampMethods); // campfires: server/src/camps.js
+Object.assign(TownRoom.prototype, VehicleMethods); // vehicle health: server/src/vehiclehp.js

@@ -268,6 +268,7 @@ async function boot() {
   let campMenu = null; // the fire whose menu is open
   const tracks = new Tracks(scene); // footprints and slide trails in the snow
   const vehicles = new Vehicles(scene, groundAt, tracks); // snowmobiles and sleds
+  vehicles.puffs = puffs; // smoke from dented engines (lane B5)
   const ride = new Ride(groundAt); // the one you're on
   const runs = new Runs({ ui, scene, groundAt, gltf, tracks }); // a run down Mount Frosty (game/runs.js)
   runs.trackKind = MARK.CARVE;
@@ -327,6 +328,28 @@ async function boot() {
   tracks.groundAt = groundAt;
   let airborne = false;
   let rideCam = null; // the camera distance to go back to after a ride
+  // riding views (V cycles them): the chase cam, further back, and low and close
+  const RIDE_VIEWS = [{ dist: 10.5, name: 'Chase' }, { dist: 16, name: 'Far' }, { dist: 5.5, pitch: 0.06, name: 'Low' }];
+  let rideView = 0;
+  let lastVehHit = 0;
+  // the vehicle's health while you ride it, once it's dented (lane B5)
+  const vehBar = document.createElement('div');
+  vehBar.className = 'vehhp';
+  vehBar.innerHTML = '<span></span><i><u></u></i>';
+  vehBar.style.display = 'none';
+  ui.appendChild(vehBar);
+  // thrown off: a big crash, or it broke down under you. A short roll off to one side (not a somersault), landing beside it
+  const throwOff = () => {
+    const s = Math.random() < 0.5 ? 1 : -1;
+    const fx = Math.sin(ride.heading);
+    const fz = Math.cos(ride.heading);
+    const to = { x: ride.x + fz * s * 2.4 - fx * 0.3, z: ride.z - fx * s * 2.4 - fz * 0.3 };
+    collide(to, town.colliders.concat(forest.colliders(to.x, to.z, treeBodies), vehicles.bodies()), 0.6);
+    Object.assign(ride, { phase: 'thrown', t: 0, to: { x: to.x, y: groundAt(to.x, to.z), z: to.z }, side: s });
+    ride.vx = ride.vz = ride.speed = 0;
+    letGo(player.yeti);
+    player.to('hit', { once: true, fade: 0.05 });
+  };
   const AUTO_FORWARD = { axis: () => ({ x: 0, y: 1 }), consume: () => false, running: () => false }; // walking yourself a few steps
   const snowmen = new Snowmen(scene, snowGltf, tags, town.colliders);
   snowmen.groundAt = groundAt;
@@ -631,7 +654,25 @@ async function boot() {
       player.to(v.kind === 'sled' ? 'sitdown' : 'mount', { once: true, fade: 0.1 });
       rideCam = { dist: follow.dist };
       follow.dist = 10.5;
-      hud.toast(v.kind === 'sled' ? 'On the sled: steer with A D, S to brake, find a slope! F to get off' : 'On the snowmobile: W to go, S to brake, A D to steer. F to get off', 3200);
+      hud.toast(v.kind === 'sled' ? 'On the sled: steer with A D, S to brake, Space to slide, find a slope! C looks back, V changes the view, F to get off' : 'On the snowmobile: W to go, S to brake, A D to steer, Space to slide. C looks back, V changes the view, F to get off', 4200);
+      rideCam.pitch = follow.pitch;
+      rideView = 0;
+    }
+  });
+  // vehicle health (lane B5): dents, and breaking down in a poof
+  net.on('vehhp', (m) => vehicles.setHp(m.id, m.hp));
+  net.on('vehbreak', (m) => {
+    const mine = ride.v && ride.v.id === m.id;
+    const kind = mine ? ride.v.kind : null;
+    const at = vehicles.breakdown(m.id);
+    if (at) {
+      vehicles.poof(at);
+      puffs.emit(at.x, at.y + 0.6, at.z, 26, { vy: 2.6, spread: 2.6, size: 0.7, life: 1, color: 0xb9bec8, gravity: 2, drag: 1.5 });
+      if (player && Math.hypot(at.x - player.root.position.x, at.z - player.root.position.z) < 45) sound.play('poof');
+    }
+    if (mine && player && ride.phase === 'go') {
+      throwOff();
+      hud.toast(`Your ${kind} broke down! It'll be back, mended, in a few minutes.`, 3800);
     }
   });
   net.on('rested', (m) => {
@@ -919,6 +960,8 @@ async function boot() {
   window.__sound = sound;
   window.__town = {
     inkLod,
+    input, // (test hooks: hold keys from a script)
+    net,
     ride,
     vehicles,
     follow,
@@ -1200,19 +1243,20 @@ async function boot() {
             ride.stop();
             player.root.position.set(ride.to.x, ride.to.y, ride.to.z);
             player.to('idle', { fade: 0.15 });
-            if (rideCam) follow.dist = rideCam.dist;
+            if (rideCam) Object.assign(follow, { dist: rideCam.dist, pitch: rideCam.pitch ?? follow.pitch });
             rideCam = null;
+            vehBar.style.display = 'none';
             if (net.ready) net.send({ t: 'dismount', x: ride.x, z: ride.z, ry: ride.heading });
           }
         } else if (ride.phase === 'thrown') {
-          // a big crash: thrown off in a tumble, landing beside it
-          const k = ease01(ride.t / 0.75);
-          const th = k * Math.PI * 2;
+          // thrown off: a short roll over onto a shoulder and back up, landing beside it (it used to be a full
+          // somersault, which read as the rider spinning)
+          const k = ease01(ride.t / 0.7);
           const cx = ride.x + (ride.to.x - ride.x) * k;
           const cz = ride.z + (ride.to.z - ride.z) * k;
-          const cy = ride.y + (ride.to.y - ride.y) * k + 1 + Math.sin(k * Math.PI) * 1.4;
-          player.root.rotation.set(th, ride.heading, 0, 'YXZ'); // a forward roll about the middle of the body
-          player.root.position.set(cx - Math.sin(ride.heading) * Math.sin(th), cy - Math.cos(th), cz - Math.cos(ride.heading) * Math.sin(th));
+          const cy = ride.y + (ride.to.y - ride.y) * k + Math.sin(k * Math.PI) * 0.9;
+          player.root.rotation.set(0, ride.heading, -Math.sin(k * Math.PI) * 1.1 * (ride.side ?? 1), 'YXZ');
+          player.root.position.set(cx, cy, cz);
           player.yeti.mixer.update(dt);
           if (ride.t > 0.8) {
             ride.stop();
@@ -1221,8 +1265,9 @@ async function boot() {
             player.to('idle', { fade: 0.2 });
             puffs.emit(ride.to.x, ride.to.y + 0.3, ride.to.z, 12, { vy: 1.5, spread: 1.6, size: 0.5, life: 0.6, color: 0xffffff, gravity: 4, drag: 2 });
             sound.play('land');
-            if (rideCam) follow.dist = rideCam.dist;
+            if (rideCam) Object.assign(follow, { dist: rideCam.dist, pitch: rideCam.pitch ?? follow.pitch });
             rideCam = null;
+            vehBar.style.display = 'none';
             if (net.ready) net.send({ t: 'dismount', x: ride.x, z: ride.z, ry: ride.heading });
           }
         } else {
@@ -1248,17 +1293,17 @@ async function boot() {
             const back = sled ? 0.9 : 1.3;
             puffs.emit(ride.x - Math.sin(ride.heading) * back, ride.y + 0.15, ride.z - Math.cos(ride.heading) * back, 2, { vy: 1.1, spread: 1 + ride.slip * 0.2, size: 0.5, life: 0.6, color: 0xffffff, gravity: 3, drag: 2 });
           }
+          // a knock dents it (the server keeps its health: lane B5)
+          if (hit > 4 && net.ready && performance.now() - lastVehHit > 300) {
+            lastVehHit = performance.now();
+            net.send({ t: 'vehhit', n: Math.round(hit * 10) / 10 });
+          }
+          // the handbrake: a hiss of snow as the back steps out
+          if (ride.handbrake && !ride.hbWas && spd > 3) sound.play('skid');
+          ride.hbWas = ride.handbrake;
           if (hit > 14 && ride.v) {
             // thrown off to one side (the side away from what you hit is clear: you hit it head on)
-            const s = Math.random() < 0.5 ? 1 : -1;
-            const fx = Math.sin(ride.heading);
-            const fz = Math.cos(ride.heading);
-            const to = { x: ride.x + fz * s * 2.4 - fx * 0.3, z: ride.z - fx * s * 2.4 - fz * 0.3 };
-            collide(to, town.colliders.concat(forest.colliders(to.x, to.z, treeBodies), vehicles.bodies()), 0.6);
-            Object.assign(ride, { phase: 'thrown', t: 0, to: { x: to.x, y: groundAt(to.x, to.z), z: to.z } });
-            ride.vx = ride.vz = ride.speed = 0;
-            letGo(player.yeti);
-            player.to('hit', { once: true, fade: 0.05 });
+            throwOff();
             puffs.emit(ride.x, ride.y + 0.6, ride.z, 22, { vy: 2.5, spread: 2.5, size: 0.55, life: 0.8, color: 0xffffff, gravity: 4, drag: 2 });
             sound.play('bump', 1.6);
             hud.toast('Wipeout!', 1200);
@@ -1272,11 +1317,32 @@ async function boot() {
           }
           // the camera swings round behind you as you drive, faster the faster you go, looking a little into the turn;
           // stopped (or while you're moving the mouse) it leaves the view to you
-          if (spd > 1.2 && performance.now() - follow.touched > 1200) {
-            let dy = ride.heading + Math.PI - ride.steer * 0.22 * Math.min(1, spd / 8) - follow.yaw;
+          // (it trails gently now: it used to snap round hard at speed). Hold C to look behind you
+          const back = input.keys.has('KeyC');
+          if (back || (spd > 1.2 && performance.now() - follow.touched > 1200)) {
+            let dy = (back ? ride.heading : ride.heading + Math.PI - ride.steer * 0.22 * Math.min(1, spd / 8)) - follow.yaw;
             dy = Math.atan2(Math.sin(dy), Math.cos(dy));
-            follow.yaw += dy * (1 - Math.exp(-dt * (1.2 + spd * 0.28)));
+            follow.yaw += dy * (1 - Math.exp(-dt * (back ? 12 : 1 + spd * 0.12)));
           }
+          if (input.consume('KeyV')) {
+            rideView = (rideView + 1) % RIDE_VIEWS.length;
+            const view = RIDE_VIEWS[rideView];
+            follow.dist = view.dist;
+            follow.pitch = view.pitch ?? rideCam?.pitch ?? follow.pitch;
+            hud.toast(`Camera: ${view.name}`, 900);
+          }
+          // its health, once it's dented
+          const vhp = ride.v.hp ?? 100;
+          if (vhp < 100) {
+            if (vehBar.style.display === 'none') vehBar.style.display = '';
+            const label = ride.v.kind === 'sled' ? 'Sled' : 'Snowmobile';
+            if (vehBar.dataset.hp !== String(vhp)) {
+              vehBar.dataset.hp = String(vhp);
+              vehBar.querySelector('span').textContent = vhp < 25 ? `${label} · sputtering` : label;
+              vehBar.querySelector('u').style.width = `${vhp}%`;
+              vehBar.classList.toggle('low', vhp < 25);
+            }
+          } else if (vehBar.style.display !== 'none') vehBar.style.display = 'none';
         }
       } else if (autoWalk) {
         autoWalk.t -= dt;

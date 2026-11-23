@@ -34,7 +34,8 @@ let maxTurn = 0;
 let moved = 0;
 const prev = new Map();
 for (const f of frames.slice(5)) {
-  const ents = f.p.filter((e) => bots.has(e[0]) || snow.has(e[0]));
+  // (anyone indoors isn't out here: they stand at their door, hidden, and others walk past it)
+  const ents = f.p.filter((e) => (bots.has(e[0]) || snow.has(e[0])) && e[4] !== 'inside');
   for (let i = 0; i < ents.length; i++) {
     for (let j = i + 1; j < ents.length; j++) {
       const gap = Math.hypot(ents[i][1] - ents[j][1], ents[i][2] - ents[j][2]) - radius(ents[i][0]) - radius(ents[j][0]);
