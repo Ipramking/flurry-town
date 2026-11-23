@@ -11,19 +11,19 @@ The owner said go on 2026-11-23. Order (README): A and B, then C, I, J, L, N, K,
 | Part | Started | Done | Audited |
 |---|---|---|---|
 | **A Ground** | | | |
-| A1 Terrain pads (Wilds spots, mountain buildings; ski courses untouched) | [ ] | [ ] | [ ] |
-| A2 The cave set into the mountainside | [ ] | [ ] | [ ] |
-| A3 Every piece on its own ground | [ ] | [ ] | [ ] |
-| A4 Float check test (tools/float-check.mjs) | [ ] | [ ] | [ ] |
-| A5 Snow skirts | [ ] | [ ] | [ ] |
-| A6 Feet on slopes | [ ] | [ ] | [ ] |
+| A1 Terrain pads (Wilds spots, mountain buildings; ski courses untouched) | [x] | [x] | [ ] |
+| A2 The cave set into the mountainside | [x] | [x] | [ ] |
+| A3 Every piece on its own ground | [x] | [x] | [ ] |
+| A4 Float check test (tools/float-check.mjs) | [x] | [x] | [ ] |
+| A5 Snow skirts | [x] | [x] | [ ] |
+| A6 Feet on slopes | [x] | [x] | [ ] |
 | **B Vehicles** | | | |
-| B0 Reproduce the spin (log, GIF) | [ ] | [ ] | [ ] |
+| B0 Reproduce the spin (log, GIF) | [x] | [x] | [ ] |
 | B1 Wider turns, turn-rate cap, self-centring | [ ] | [ ] | [ ] |
 | B2 Handbrake slides | [ ] | [ ] | [ ] |
 | B3 Rider locked to the seat (local and remote) | [ ] | [ ] | [ ] |
 | B4 Chase camera, look back, cinematic cam | [ ] | [ ] | [ ] |
-| B5 Vehicle health, breakdown, respawn | [ ] | [ ] | [ ] |
+| B5 Vehicle health, breakdown, respawn | [x] | [ ] | [ ] |
 | B6 Plough, Patrol snowmobile, bus, second sled | [ ] | [ ] | [ ] |
 | **I Belongings** | | | |
 | I1 Town vehicles beside their owners' homes, used in routines | [ ] | [ ] | [ ] |
