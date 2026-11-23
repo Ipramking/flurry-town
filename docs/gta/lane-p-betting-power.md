@@ -3,11 +3,12 @@
 **The owner's decision (2026-11-23):** "i want betting and buying power". It overrides the brainstorm's "no betting and
 no buying power" rule. Everything else in BRAINSTORM.md section 13 stays.
 
-## Default: Flakes only (the owner confirms or changes)
+## Flakes only (the owner confirmed, 2026-11-23)
 
-Both are planned with **Flakes** (the in-game currency, earned by playing), not SUI or any real money.
+Both use **Flakes** (the in-game currency, earned by playing), never SUI or any real money. The owner said no to real
+money for betting and for buying power, and the default limits are confirmed.
 
-**Why Flakes by default:**
+**Why:**
 - **Real-money betting is gambling.** Betting SUI or any token needs gambling licences, 18+ age checks and blocking whole
   countries. It doesn't fit a family-friendly game, or a hackathon entry.
 - **Buying power with real money** brings back the "Flakes can be bought" rule the owner already turned down (lane K
@@ -78,15 +79,13 @@ betting:
   - Ranked events (Frost Cup, Mountain Cup, Brawl Night) run two classes: **Open** (any gear) and **Equal** (everyone on
     the same gear).
   - Each class has its own leaderboard and its own bets, so money can buy an edge in Open, and skill alone wins Equal.
-- [ ] **P2e Real money? Not by default.** Selling stats gear for SUI would be pay-to-win for real money and would undo
-  the owner's "Flakes can't be bought" rule. If the owner wants it, premium gear could be sold for SUI through the
-  player's own wallet (approved in their wallet, lane K), kept out of the Equal class.
+- [ ] ~~**P2e Real money**~~ **No** (owner, 2026-11-23): stats gear is never sold for SUI.
 
-## Open questions for the owner
+## Decided (the owner, 2026-11-23)
 
-1. **Betting:** with Flakes only (default), or with real SUI? Real money needs licences and 18+ checks.
-2. **Buying power:** with Flakes only (default), or also gear sold for real SUI?
-3. Are the default limits OK? 100 Flakes a day, 25 a bet, the 5% fee, level 5 to start.
+1. Betting with real SUI: **no.** Flakes only.
+2. Buying power with real SUI: **no.** Flakes only.
+3. The limits are fine: 100 Flakes a day, 25 a bet, the 5% fee, level 5 to start.
 
 ## Files
 

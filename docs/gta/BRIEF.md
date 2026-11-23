@@ -43,3 +43,9 @@ Plus an ice skating competition with ice fighting (lane N), and an all-out brain
 Read as: every brainstorm idea goes in except section 12 (the judges' extras), which is parked; section 13's safety rules
 stay, but betting and buying power are wanted. That's lanes O and P; lane P plans both with Flakes by default and asks
 about real money.
+
+## Go (verbatim)
+
+> 1 no 2 no, limits are fine. go
+
+Read as: no real SUI for betting, no real SUI for buying power, lane P's limits are fine, and start building.

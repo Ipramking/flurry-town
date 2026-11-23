@@ -16,8 +16,8 @@
   form.
 - **Every on-chain action is approved in the player's own wallet** (its popup). The game never signs for them and never
   auto-approves.
-- **No real-money betting** by default. Nothing in the game takes SUI (or any token) as a stake. Betting is with Flakes
-  (lane P) unless the owner decides otherwise. The Lucky Igloo stays a free prize wheel.
+- **No real-money betting.** Nothing in the game takes SUI (or any token) as a stake. Betting is with Flakes only
+  (lane P, owner confirmed). The Lucky Igloo stays a free prize wheel.
 - **Flakes stay in the game.** They can't be bought with SUI, sold, swapped or sent to other players (the owner's
   earned-only rule).
 - **The phone always shows which network** it's on (testnet or mainnet).

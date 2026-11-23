@@ -19,7 +19,7 @@ part. Each lane has its own file.
 - **Flakes** come from missions, jobs and games (and Wilds loot, agreed in R8). Fines and repairs spend Flakes.
   Betting (lane P) moves Flakes between players and never creates new ones.
 - **Real-time clock** per player; PC only; the server decides anything that pays, hurts or settles a bet.
-- **No real money** in betting or buying power unless the owner decides otherwise (lane P open questions).
+- **No real money** in betting or buying power (owner, 2026-11-23).
 - **Pushing and deploying** still need the owner's OK each time.
 
 ## Lanes
@@ -153,9 +153,9 @@ Set by the hackathon cut line (HACKATHON.md: the demo path first, the big GTA sy
 14. **Betting and buying power: yes.** This replaces the brainstorm's "no betting, no buying power". It's planned with
     Flakes only by default (lane P).
 
+15. **No real money** for betting or buying power: Flakes only. Lane P's limits are confirmed.
+16. **Go** (2026-11-23): building starts with lanes A and B.
+
 ## Open questions
 
-1. **Betting:** with Flakes only (my default), or with real SUI? Real money needs gambling licences and 18+ checks, and
-   doesn't fit a family-friendly game.
-2. **Buying power:** with Flakes only (my default), or also gear sold for real SUI (pay-to-win with real money)?
-3. **Lane P's limits:** 100 Flakes a day, 25 per bet, a 5% fee, level 5 to start betting. OK?
+None right now.

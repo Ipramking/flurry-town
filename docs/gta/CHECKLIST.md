@@ -5,7 +5,7 @@ Each part has three gates:
 - **Done:** built, with its checks passing.
 - **Audited:** someone else has checked it against the lane file.
 
-Nothing starts until the owner says go. Order (README): A and B, then C, I, J, L, N, K, M, F, then G, D, E; H alongside
+The owner said go on 2026-11-23. Order (README): A and B, then C, I, J, L, N, K, M, F, then G, D, E; H alongside
 (H1 early). IDEAS.md (all accepted) and the BRAINSTORM.md picks slot in by their stars.
 
 | Part | Started | Done | Audited |
@@ -158,7 +158,7 @@ Nothing starts until the owner says go. Order (README): A and B, then C, I, J, L
 | P2b Tuning and upgrades | [ ] | [ ] | [ ] |
 | P2c Consumables | [ ] | [ ] | [ ] |
 | P2d Open and Equal classes | [ ] | [ ] | [ ] |
-| P2e Real money (only if the owner says so) | [ ] | [ ] | [ ] |
+| ~~P2e Real money~~ (owner: no) | | | |
 | **M Jobs** | | | |
 | M1 Every building staffed | [ ] | [ ] | [ ] |
 | M2 Player shift jobs | [ ] | [ ] | [ ] |
