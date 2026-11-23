@@ -11,3 +11,15 @@ a health bar, a broad refine pass, and features that make Flurry Town play more 
 
 Read as: town vehicles belong to townsfolk and sit beside their houses; a bought vehicle is ready to ride at once; the
 world keeps your things (vehicles first) where you left them. This is lane I.
+
+## Added the same day (verbatim)
+
+> nice and also include like map to the phone, they can get direction, auto drive to the plaace and stuff and we have to upgrade the map. i want the game to be more interactive and also i want wallet in the phone that connects to their real sui wallet and stuff. also suggest thing we can do, add, and upgrade to make the game interactive, interesting, retentive and also guarantee us to win the hackathon. also whaat about a gliding with a glider from the top of the mountain? npcs have jobs for everything, the mountain side games should be upgraded and stuff alot, THERE SHOULD BE NPCS THERE that works there, guide and direct, the cabin there should be accessable, there should be shops on mountain top and more pls.
+
+Read as:
+- lane J: the phone, with the map, directions, auto-drive and a map upgrade;
+- lane K: a wallet in the phone, connected to the player's real Sui wallet;
+- lane L: the mountain, with gliding, staff, walk-in cabins, summit shops and more runs;
+- lane M: NPC jobs for everything;
+- IDEAS.md: suggestions;
+- HACKATHON.md: our best chance at winning (no one can guarantee it).

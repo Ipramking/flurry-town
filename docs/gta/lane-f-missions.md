@@ -37,12 +37,7 @@ and a map that gets you there.
   - **The Snowglobe Rescue:** the Lucky Igloo's prize snowglobe is stolen. Find clues round town, pick helpers from
     the townsfolk you're friends with, track it to the thief's hideout, and win it back in a sled chase. (It started as
     a heist; the owner's Flakes rule means no mission pays you to do something bad, so it's a rescue.)
-- [ ] **F3 The Frostphone.** Up arrow opens a small phone:
-  - **contacts** who call and text with missions;
-  - **the map** (F6);
-  - **your Flakes**;
-  - **missions**, active and done;
-  - **a camera** for photo mode (screenshot, hide the HUD).
+- [ ] **F3 The Frostphone:** moved to lane J (J1). This lane only adds the mission contacts and texts to it.
 - [ ] **F4 Side jobs (repeatable).**
 
   | Job | What you do | Pay |
@@ -58,10 +53,7 @@ and a map that gets you there.
   - 20 stunt jumps: slow-mo camera on a clean landing, a "stunt jump!" banner.
   - Photo spots.
   - Milestone rewards: a unique paint job, an outfit, a sled style.
-- [ ] **F6 The big map and GPS.**
-  - N opens a full-screen map with districts, a legend and blips.
-  - Click to set a waypoint; a route line follows the roads on the minimap and the big map.
-  - Districts you haven't visited stay misty until you've been there.
+- [ ] **F6 The big map and GPS:** moved to lane J (J2 to J5).
 
 ## Files
 

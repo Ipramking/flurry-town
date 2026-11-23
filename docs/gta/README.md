@@ -27,21 +27,31 @@ part. Each lane has its own file.
 | [A Ground](lane-a-ground.md) | Nothing floats: terrain pads, every piece on its own ground, a float check | nothing | S |
 | [B Vehicles](lane-b-vehicles.md) | Steering without the spin, handbrake drifts, vehicle health, new rides | nothing | M |
 | [I Belongings](lane-i-belongings.md) | Town vehicles beside their owners' homes, buy-and-ride, the world remembers where you left things | B | M |
+| [J Phone and map](lane-j-phone-map.md) | The Frostphone, an upgraded map, directions, auto-drive and auto-walk, taxis | I | M |
+| [K Wallet](lane-k-wallet.md) | Your real Sui wallet in the phone: balance, your Flurry items, NFT gallery, sponsored gas | J | M |
+| [L Mountain](lane-l-mountain.md) | Mountain staff, walk-in lodge and hut, summit shops, gliding, more runs, mountain jobs | A, C | L |
+| [M Jobs](lane-m-jobs.md) | Every building staffed, shift jobs for players, townsfolk asking for help, standing that pays off | C | M |
 | [C Health and HUD](lane-c-health-hud.md) | A health bar (and padding), Warmth as the cold meter, a GTA-style HUD cluster, knockout screen | nothing | M |
 | [G Gear and scuffles](lane-g-gear.md) | Gear wheel, aiming with lock-on, melee, dodge, hit reactions | C | M |
 | [D Heat and the Snow Patrol](lane-d-heat.md) | Heat stars for mischief, Patrol chases, losing them, getting caught | C, B | L |
 | [E Streets](lane-e-streets.md) | Traffic, pedestrians who react, borrowing a ride by asking, the snow bus, the garage | B, D | L |
-| [F Missions](lane-f-missions.md) | Mission framework, story arcs, the phone, side jobs, collectibles, stunt jumps, big map and GPS | C, D, E | L |
+| [F Missions](lane-f-missions.md) | Mission framework, story arcs, side jobs, collectibles, stunt jumps (the phone and map moved to J) | C, J | L |
 | [H Refine](lane-h-refine.md) | Frame rate, radio, camera, animation, sound, saving items, known gaps | runs alongside | M |
 
 ## Order
 
-1. **A and B first.** They're the bugs the owner sees now, both small and self-contained.
-2. **I** next: vehicles at home, buy-and-ride, and saving where things are. Traffic and borrowing (lane E) build on it.
-3. **C.** Health underpins everything after it.
-4. **G**, then **D**: you need ways to scuffle before the Patrol has something to chase you for.
-5. **E**, then **F**: traffic and borrowing feed the missions.
-6. **H** alongside, a slice per step. H1 (plaza frame rate) goes before E adds traffic.
+Set by the hackathon cut line (HACKATHON.md: the demo path first, the big GTA systems after).
+
+1. **A and B:** the bugs the owner sees now (floating, spinning). Small and self-contained.
+2. **C:** the health bar and HUD. Everything after it uses them.
+3. **I:** vehicles at home, buy-and-ride, remembering where things are.
+4. **J:** the phone, the map, directions, auto-drive.
+5. **L:** the mountain: staff, walk-in cabins, summit shop, **gliding**, then more runs.
+6. **K:** the wallet in the phone. K1 and K2 are small and can run alongside J.
+7. **M**, then **F**: jobs everywhere, then one story arc and the side jobs.
+8. **G**, **D**, **E:** gear, heat and the Snow Patrol, traffic. These are the GTA systems: under the deadline cut line
+   unless time allows.
+9. **H** alongside throughout. H1 (plaza frame rate) comes early, before anything adds more to draw.
 
 ## Contracts between lanes (agree before building)
 
@@ -123,4 +133,7 @@ part. Each lane has its own file.
 
 ## Open questions
 
-None right now. New ones go here as the lanes are built.
+1. **Sui networks** (lane K): read balances and NFTs from mainnet, our own items on testnet until the publish hold lifts?
+2. **Sponsored gas** (lane K6): yes or no, and the monthly budget?
+3. **The Lofi team:** ask about the deadline, using Lofi's likeness, and holder perks (HACKATHON.md)?
+4. **The ideas** in IDEAS.md: which ★★★ ones go in?

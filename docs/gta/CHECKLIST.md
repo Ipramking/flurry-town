@@ -5,7 +5,7 @@ Each part has three gates:
 - **Done:** built, with its checks passing.
 - **Audited:** someone else has checked it against the lane file.
 
-Nothing starts until the owner says go. Order: A and B, then I, C, G, D, E, F, with H alongside (H1 before E).
+Nothing starts until the owner says go. Order (README): A and B, then C, I, J, L, K, M, F, then G, D, E; H alongside (H1 early).
 
 | Part | Started | Done | Audited |
 |---|---|---|---|
@@ -31,6 +31,35 @@ Nothing starts until the owner says go. Order: A and B, then I, C, G, D, E, F, w
 | I4 Finding your things (map icons, phone, bring it to me) | [ ] | [ ] | [ ] |
 | I5 Keeping the town tidy | [ ] | [ ] | [ ] |
 | I6 Belongings table, last spot, stable ids, town storage | [ ] | [ ] | [ ] |
+| **J Phone and map** | | | |
+| J1 The Frostphone and its apps | [ ] | [ ] | [ ] |
+| J2 The map, drawn from the world (zoom, layers, search, discovery) | [ ] | [ ] | [ ] |
+| J3 Minimap upgrade (turns with you, route line) | [ ] | [ ] | [ ] |
+| J4 Directions (route on roads and paths, trail, turn hints) | [ ] | [ ] | [ ] |
+| J5 Auto-drive and auto-walk | [ ] | [ ] | [ ] |
+| J6 Call a taxi | [ ] | [ ] | [ ] |
+| **K Wallet** | | | |
+| K1 Wallet app (connect, address, network, SUI balance) | [ ] | [ ] | [ ] |
+| K2 Your Flurry items | [ ] | [ ] | [ ] |
+| K3 NFT gallery on your igloo wall | [ ] | [ ] | [ ] |
+| K4 Lofi holder perks (needs Lofi's OK) | [ ] | [ ] | [ ] |
+| K5 Game activity with explorer links | [ ] | [ ] | [ ] |
+| K6 Sponsored gas (owner to decide) | [ ] | [ ] | [ ] |
+| **L Mountain** | | | |
+| L1 Mountain staff with routines | [ ] | [ ] | [ ] |
+| L2 Walk-in Ski Lodge and Summit Hut | [ ] | [ ] | [ ] |
+| L3 Summit Shop and base rental hut | [ ] | [ ] | [ ] |
+| L4 Gliding | [ ] | [ ] | [ ] |
+| L5 More runs (park, slalom, boardercross, ski jump, night run, freeride, sledding hill) | [ ] | [ ] | [ ] |
+| L6 Mountain jobs | [ ] | [ ] | [ ] |
+| L7 Getting about (two-seat chairs, peak lift, signposts) | [ ] | [ ] | [ ] |
+| L8 Pads and clear of the runs | [ ] | [ ] | [ ] |
+| **M Jobs** | | | |
+| M1 Every building staffed | [ ] | [ ] | [ ] |
+| M2 Player shift jobs | [ ] | [ ] | [ ] |
+| M3 Townsfolk asking for help | [ ] | [ ] | [ ] |
+| M4 Standing pays off (and organisation standing) | [ ] | [ ] | [ ] |
+| M5 Jobs app | [ ] | [ ] | [ ] |
 | **C Health and HUD** | | | |
 | C1 Health and `hurt()` | [ ] | [ ] | [ ] |
 | C2 Healing (regen to 60, food, clinic, sleep) | [ ] | [ ] | [ ] |
@@ -65,10 +94,10 @@ Nothing starts until the owner says go. Order: A and B, then I, C, G, D, E, F, w
 | F1 Mission framework | [ ] | [ ] | [ ] |
 | F1b Pay rules: work checked by the server, story pays once, side-job cap 400 | [ ] | [ ] | [ ] |
 | F2 Story arcs (Gang, Patrol rookie, Snowglobe Rescue) | [ ] | [ ] | [ ] |
-| F3 Frostphone | [ ] | [ ] | [ ] |
+| F3 Mission contacts in the phone (the phone itself is J1) | [ ] | [ ] | [ ] |
 | F4 Side jobs (taxi, plough, rescues, bounties, parcels) | [ ] | [ ] | [ ] |
 | F5 Golden Flakes, stunt jumps, photo spots | [ ] | [ ] | [ ] |
-| F6 Big map, waypoint, GPS route | [ ] | [ ] | [ ] |
+| F6 (moved to J2 to J5) | | | |
 | **H Refine** | | | |
 | H1 Plaza frame rate (before E) | [ ] | [ ] | [ ] |
 | H2 Vehicle radio | [ ] | [ ] | [ ] |
