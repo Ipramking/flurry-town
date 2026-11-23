@@ -132,10 +132,11 @@ export class Snowmen {
       const d = camera.position.distanceTo(r.pos);
       if (d < 60) r.mixer.update(dt);
       // right up against the camera it would fill the screen: hide it for that moment
-      const show = !r.gone && Math.hypot(camera.position.x - r.pos.x, camera.position.y - r.pos.y - 1, camera.position.z - r.pos.z) > 1.7;
+      // hidden right up against the camera (it would fill the screen), when puffed into snow, and far off (30 draws each)
+      const show = !r.gone && d < 75 && Math.hypot(camera.position.x - r.pos.x, camera.position.y - r.pos.y - 1, camera.position.z - r.pos.z) > 1.7;
       r.col.r = r.gone ? 0 : 0.62;
       if (r.root.visible !== show) r.root.visible = show;
-      if (r.gone) r.tag.el.style.display = 'none';
+      if (!show && (r.gone || d >= 75)) r.tag.el.style.display = 'none';
       else this.tags.place(r.tag, r.tagPos, camera, now, w, h, 24);
     }
   }

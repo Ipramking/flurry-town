@@ -18,7 +18,9 @@ import { allowedLook } from '../../shared/cosmetics.js';
 import { eventsAt, phaseAt, cleanZone } from '../../shared/events.js';
 import { weatherAt } from '../../shared/weather.js';
 import { plan as dayPlan } from '../../shared/townsfolk.js';
-import { VILLAGE_R, PLOTS, PLOT_SIZES, SERVICES, CAMPS } from '../../shared/village.js';
+import { VILLAGE_R, PLOTS, PLOT_SIZES, SERVICES } from '../../shared/village.js';
+import { CampMethods } from './camps.js';
+import { seatsOf } from '../../shared/camps.js';
 import { FOES, SPAWNS as FOE_SPAWNS, BANDIT_CAMPS, LOOT, WARM_MAX, CLINIC_FEE, BANDIT_PINCH, RESPAWN_MS, SAFE_R } from '../../shared/wilds.js';
 import { doorOf } from '../../shared/townsfolk.js';
 import { SHOP_SKU } from '../../shared/shop.js';
@@ -173,6 +175,7 @@ export class TownRoom extends DurableObject {
       });
     }
     this.wildsInit();
+    this.campsInit();
     if (!this.timer) this.timer = setInterval(() => this.tick(), TICK_MS);
   }
 
@@ -202,10 +205,13 @@ export class TownRoom extends DurableObject {
     if (++this.ticks % 20 === 0) this.prefetchMemories();
     if (this.ticks % 10 === 0) this.checkEvents();
     if (this.ticks % 50 === 0) this.sweepGhosts(now);
-    if (this.ticks % 10 === 0) this.warmUp();
+    if (this.ticks % 10 === 0) {
+      this.warmUp();
+      this.tickCamps(now);
+    }
     if (this.ticks % 50 === 0) this.sweepLoot(now);
     const p = [];
-    for (const q of this.players.values()) p.push([q.id, r2(q.x), r2(q.z), r2(q.ry), q.a]);
+    for (const q of this.players.values()) p.push(q.g ? [q.id, r2(q.x), r2(q.z), r2(q.ry), q.a, q.g] : [q.id, r2(q.x), r2(q.z), r2(q.ry), q.a]);
     for (const b of this.bots) p.push([b.id, r2(b.x), r2(b.z), r2(b.ry), b.a]);
     for (const s of this.snowmen) p.push([s.id, r2(s.x), r2(s.z), r2(s.ry), s.moving ? 'slide' : s.a]);
     for (const w of this.walkers ?? []) p.push([w.id, r2(w.x), r2(w.z), r2(w.ry), w.a]);
@@ -921,6 +927,7 @@ export class TownRoom extends DurableObject {
       p.z = z * k;
       p.ry = Number(m.ry) || 0;
       p.a = ANIMS.has(m.a) ? m.a : 'idle';
+      p.g = BOARDING.has(p.a) && (m.g === 'board' || m.g === 'skis') ? m.g : null; // on the slopes: a board or skis (others see it)
       const ride = p.v && this.vehicles.get(p.v);
       if (ride && SEATED.has(p.a)) Object.assign(ride, { x: p.x, z: p.z, ry: p.ry }); // it goes where its rider goes (not while they climb on or off)
       p.lastMove = now;
@@ -934,6 +941,8 @@ export class TownRoom extends DurableObject {
       this.broadcast({ t: 'veh', id: v.id, rider: p.id, x: r2(v.x), z: r2(v.z), ry: r2(v.ry) });
     } else if (m.t === 'dismount') {
       this.dismount(p, m);
+    } else if (m.t === 'camp') {
+      this.camp(ws, p, m);
     } else if (m.t === 'shove') {
       this.shove(p, Number(m.ry));
     } else if (m.t === 'search') {
@@ -1077,6 +1086,9 @@ export class TownRoom extends DurableObject {
       foes: (this.foes ?? []).map((f) => this.foeLook(f)),
       loot: [...(this.loot?.values() ?? [])].map((b) => [b.id, b.x, b.z, b.kind]),
       warmth: Math.round(p.warmth),
+      fires: this.fireRows(),
+      logs: p.logs ?? 0,
+      checkpoint: p.checkpoint ?? null,
       room: this.room,
     });
     this.broadcast({ t: 'join', ...this.look(p) }, ws);
@@ -1602,12 +1614,21 @@ export class TownRoom extends DurableObject {
     } else {
       // pottering about home (or heading back to it)
       f.wander -= dt;
-      if (f.wander <= 0 || Math.hypot(f.tx - f.x, f.tz - f.z) < 0.8) {
-        f.wander = rand(3, 8);
-        f.tx = f.home[0] + rand(-6, 6);
-        f.tz = f.home[1] + rand(-6, 6);
+      if (f.wander <= 0) {
+        f.wander = rand(4, 9);
+        f.seat = null;
+        const fire = f.kind === 'bandit' && Math.random() < 0.55 ? this.fires?.find((x) => x.kind === 'bandit' && x.camp === f.camp) : null;
+        if (fire) {
+          // a sit by their fire for a while
+          f.seat = seatsOf(fire)[f.slot % 3];
+          f.wander = rand(12, 30);
+        }
+        f.tx = f.seat ? f.seat.x : f.home[0] + rand(-6, 6);
+        f.tz = f.seat ? f.seat.z : f.home[1] + rand(-6, 6);
       }
-      f.a = Math.hypot(tx - f.x, tz - f.z) > 0.8 ? (f.kind === 'rogue' ? 'slide' : 'walk') : 'idle';
+      const there = Math.hypot(f.tx - f.x, f.tz - f.z) < 0.4;
+      if (there && f.seat) f.ry = f.seat.ry;
+      f.a = !there && Math.hypot(tx - f.x, tz - f.z) > 0.3 ? (f.kind === 'rogue' ? 'slide' : 'walk') : f.seat && there ? 'chair' : 'idle';
     }
     const dx = tx - f.x;
     const dz = tz - f.z;
@@ -1648,6 +1669,7 @@ export class TownRoom extends DurableObject {
 
   // Warmth is your health: at zero you're knocked out
   chill(p, n, f, now) {
+    if (p.toastyUntil > now) n = Math.ceil(n / 2); // a golden marshmallow: Toasty
     p.warmth = Math.max(0, (p.warmth ?? WARM_MAX) - n);
     if (f.kind === 'brute') {
       // the brute's slam knocks you flying
@@ -1663,13 +1685,16 @@ export class TownRoom extends DurableObject {
     p.koUntil = now + 4000;
     p.warmth = 60;
     const clinic = doorOf(SERVICES.find((s) => s.key === 'clinic'), 1.6);
-    p.x = clinic.x;
-    p.z = clinic.z;
+    // rested by a campfire that's still going? you wake there (no doctor, no fee: only what a bandit pinched)
+    const camp = this.wakeSpot(p, now);
+    const at = camp ?? { x: clinic.x, z: clinic.z, ry: clinic.ry + Math.PI };
+    p.x = at.x;
+    p.z = at.z;
     p.lastMove = now;
     for (const g of this.foes) if (g.target === p.id) g.target = null;
     let fee = 0;
     if (!p.guest) {
-      const want = CLINIC_FEE + (f.kind === 'bandit' ? BANDIT_PINCH : 0);
+      const want = (camp ? 0 : CLINIC_FEE) + (f.kind === 'bandit' ? BANDIT_PINCH : 0);
       try {
         const bal = (await this.ledger().balance(p.addr)).flakes;
         fee = Math.min(want, bal);
@@ -1682,7 +1707,7 @@ export class TownRoom extends DurableObject {
         fee = 0;
       }
     }
-    this.send(p.ws, { t: 'ko', by: f.kind, fee, x: r2(p.x), z: r2(p.z), ry: r2(clinic.ry + Math.PI), w: p.warmth });
+    this.send(p.ws, { t: 'ko', by: f.kind, fee, x: r2(p.x), z: r2(p.z), ry: r2(at.ry), w: p.warmth, at: camp ? 'camp' : 'clinic' });
   }
 
   // warming up: by a fire, indoors, or back in the village (every second)
@@ -1690,8 +1715,9 @@ export class TownRoom extends DurableObject {
     for (const p of this.players.values()) {
       const before = Math.round(p.warmth ?? WARM_MAX);
       let gain = 0;
+      const heat = this.fireHeat(p, Date.now());
       if (p.a === 'inside') gain = 10;
-      else if ([...CAMPS, ...BANDIT_CAMPS].some(([x, z]) => Math.hypot(p.x - x, p.z - z) < 5)) gain = 8;
+      else if (heat) gain = heat * (p.a === 'chair' ? 1.5 : 1);
       else if (Math.hypot(p.x, p.z) < VILLAGE_R) gain = 3;
       p.warmth = Math.min(WARM_MAX, (p.warmth ?? WARM_MAX) + gain);
       if (Math.round(p.warmth) !== before) this.send(p.ws, { t: 'warmth', w: Math.round(p.warmth) });
@@ -1868,3 +1894,5 @@ export class TownRoom extends DurableObject {
     this.stopWorldIfEmpty();
   }
 }
+
+Object.assign(TownRoom.prototype, CampMethods); // campfires: server/src/camps.js

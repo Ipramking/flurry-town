@@ -8,6 +8,7 @@ import { applyToon } from '../toon.js';
 import { Batcher, M, textTexture } from './world.js';
 import { mat } from './palette.js';
 import { BANDIT_CAMPS, WOLF_DENS, ROGUE_FIELDS, BRUTE_CAVE, WARM_MAX } from '../../../shared/wilds.js';
+import { seatsOf } from '../../../shared/camps.js';
 
 const at = (base, x, y, z, ry = 0, sx = 1, sy = sx, sz = sx, rx = 0, rz = 0) => base.clone().multiply(M(x, y, z, ry, sx, sy, sz, rx, rz));
 
@@ -56,9 +57,12 @@ export class Wilds {
           B.add(new THREE.DodecahedronGeometry(0.22), 'RockDark', at(base, Math.cos(a) * 0.85, 0.12, Math.sin(a) * 0.85, a));
         }
         for (const r of [0.4, -0.4]) B.add(new THREE.CylinderGeometry(0.1, 0.1, 1.3, 6), 'WoodDark', at(base, 0, 0.15, 0, r, 1, 1, 1, Math.PI / 2));
-        B.add(new THREE.ConeGeometry(0.45, 1.1, 7), 'EmitWarm', at(base, 0, 0.7, 0));
-        this.glows.push([cx, y + 1.0, cz, 0xff8a3c, 5.5]);
         this.colliders.push({ type: 'c', x: cx, z: cz, r: 1.0, crown: 1.0, tall: 1.2 });
+        // logs round the fire, where the gang lounge (the flames themselves: game/campfires.js)
+        for (const s of seatsOf({ x: 0, z: 0 })) {
+          B.add(new THREE.CylinderGeometry(0.26, 0.26, 1.7, 8), 'WoodDark', at(base, s.x, 0.26, s.z, -s.a, 1, 1, 1, 0, Math.PI / 2));
+          this.colliders.push({ type: 'c', x: cx + s.x, z: cz + s.z, r: 0.6 });
+        }
         for (let k = 0; k < 3; k++) {
           const a = 0.6 + (k * Math.PI * 2) / 3 + ci;
           const tx = Math.cos(a) * 7;
@@ -237,6 +241,17 @@ export class Wilds {
       this.el.querySelector('u').style.width = pct;
       this.el.classList.toggle('low', w < 35);
     }
+  }
+
+  // Toasty (a golden marshmallow): shown on the meter while it lasts
+  toasty(ms) {
+    clearTimeout(this.toastyT);
+    this.el.classList.add('toasty');
+    this.el.querySelector('span').textContent = 'Warmth · Toasty';
+    this.toastyT = setTimeout(() => {
+      this.el.classList.remove('toasty');
+      this.el.querySelector('span').textContent = 'Warmth';
+    }, ms);
   }
 
   // dizzy: stars circling over these positions

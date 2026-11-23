@@ -698,7 +698,12 @@ Each step ends in something to play, in my copy first.
   - Warmth;
   - camps, bandits, wolves, rogue snowmen and the rogue yeti;
   - knockouts and loot.
-- [ ] **R9 The check:** animation and physics, and frame rate on the laptop.
+- [x] **R9 The check:** animation and physics, and frame rate on the laptop.
+  - Walk and run no longer skid (the knee bends a beat late, hips level); playback speed matches ground speed (walk / 2, run / 5).
+  - Others see your board or skis under you on the mountain.
+  - Draw calls (the real cost; triangles are under 1M everywhere): far buildings drop their ink outlines, far snowmen hide. Summit 518 to 281 draws, north gate 751 to 590, plaza 905 to 824. Auto-quality gains two rungs for slow PCs: outlines only within 40 m, then no shadows from tiny props.
+  - The Wilds moved inside the world edge (a bandit camp and the rogue yeti cave were at or past 300 m).
+- [x] **Campfires (owner request, after R8):** every camp (and each bandit camp) has a live fire that burns down in real time (a log = 6 min, 4 at most); cel flames, embers, sparks, a light pool, smoke and crackle; a kettle on a tripod, a woodpile that restocks, lanterns by the tents. Warm your hands, sit on a log (your wake-up spot after a knockout, no clinic fee), roast a marshmallow (golden = Toasty: the cold bites half as hard for 3 min), pour a cocoa (+30 Warmth), take logs and stoke or relight it, nap in a tent. Bandit fires are theirs (they lounge on the logs) until the camp is cleared. shared/camps.js, server/src/camps.js, client/src/game/campfires.js, test server/test/camps.mjs.
 
 ### 10.11 More ideas (my suggestions)
 

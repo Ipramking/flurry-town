@@ -148,8 +148,8 @@ export class Player {
     if (this.onGround) {
       if (hv > 0.2) {
         this.emote = null;
-        if (hv > 3.3) this.to('run', { timeScale: hv / 3.4 });
-        else this.to('walk', { timeScale: Math.max(0.6, hv / 1.5) });
+        if (hv > 3.3) this.to('run', { timeScale: hv / 5 });
+        else this.to('walk', { timeScale: Math.max(0.5, hv / 2) });
       } else if (this.emote) {
         const once = ONE_SHOTS.has(this.emote);
         this.to(this.emote, { once });

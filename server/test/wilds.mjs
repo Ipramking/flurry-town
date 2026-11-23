@@ -71,7 +71,9 @@ if (bag) {
   ok(!!got, `searched it: +${got?.flakes} Flakes${got?.items?.length ? `, ${got.items.join(', ')}` : ''}`);
 }
 // stand there and take it: knocked out, you wake at the clinic
-const ko = await until(() => inbox.find((m) => m.t === 'ko'), 60000);
+// (away from their fire: it would warm you as fast as they chill you)
+await walk(cx + 9, cz + 6);
+const ko = await until(() => inbox.find((m) => m.t === 'ko'), 120000);
 ok(!!ko && Math.hypot(ko.x, ko.z) < 40, `knocked out by a ${ko?.by}: you wake at the Warm-up Clinic (${ko?.x}, ${ko?.z}), Warmth ${ko?.w}`);
 ok(Object.keys(FOES).length === 4, 'four kinds out there: bandits, rogue snowmen, wolves, the rogue yeti');
 ws.close();

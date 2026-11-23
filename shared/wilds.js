@@ -16,11 +16,12 @@ export const FOES = {
   brute: { name: 'Rogue yeti', hp: 8, speed: 3.2, sight: 16, leash: 30, attack: 'slam', range: 2.5, cooldown: 2.2, damage: 18, fur: '2c3752', acc: ['shades'], scale: 1.45 },
 };
 
-// where they live: [x, z]
-export const BANDIT_CAMPS = [[-236, 156], [226, -112], [196, 226]];
-export const WOLF_DENS = [[-226, -150], [-262, -48]];
-export const ROGUE_FIELDS = [[236, 70], [-96, 252]];
-export const BRUTE_CAVE = [[150, -262]];
+// where they live: [x, z]. All about 250 m out: the world ends at 300 (shared/worldmap.js BOUND), and they need room
+// to chase you about
+export const BANDIT_CAMPS = [[-214, 140], [226, -112], [170, 196]];
+export const WOLF_DENS = [[-205, -140], [-250, -8]];
+export const ROGUE_FIELDS = [[236, 70], [-90, 235]];
+export const BRUTE_CAVE = [[165, -205]];
 
 // everyone out there: { id, kind, home: [x, z], camp (a bandit camp's index) }
 export const SPAWNS = (() => {
@@ -30,7 +31,7 @@ export const SPAWNS = (() => {
     spots.forEach(([x, z], c) => {
       for (let k = 0; k < n; k++) {
         const a = (k / n) * Math.PI * 2 + c;
-        out.push({ id: id++, kind, home: [x + Math.cos(a) * 4, z + Math.sin(a) * 4], camp: campOf ? c : null });
+        out.push({ id: id++, kind, home: [x + Math.cos(a) * 4, z + Math.sin(a) * 4], camp: campOf ? c : null, slot: k });
       }
     });
   group(BANDIT_CAMPS, 'bandit', 3, true);

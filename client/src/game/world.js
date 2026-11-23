@@ -326,15 +326,12 @@ export function buildTown({ quality = 'high' } = {}) {
   const TENTS = ['Orange', 'Teal', 'Red', 'Gold', 'Purple'];
   CAMPS.forEach(([cx, cz, tents], ci) => {
     spot(cx, cz, (B, base, y) => {
-      // the fire: a ring of stones, crossed logs, flames
+      // the fire's ring of stones and crossed logs (its flames, embers, kettle and woodpile: game/campfires.js)
       for (let k = 0; k < 9; k++) {
         const a = (k / 9) * Math.PI * 2;
         B.add(new THREE.DodecahedronGeometry(0.22), 'Rock', at(base, Math.cos(a) * 0.85, 0.12, Math.sin(a) * 0.85, a));
       }
       for (const r of [0.4, -0.4]) B.add(new THREE.CylinderGeometry(0.1, 0.1, 1.3, 6), 'WoodDark', at(base, 0, 0.15, 0, r, 1, 1, 1, Math.PI / 2));
-      B.add(new THREE.ConeGeometry(0.42, 1.0, 7), 'EmitWarm', at(base, 0, 0.7, 0));
-      B.add(new THREE.ConeGeometry(0.24, 0.7, 6), 'Gold', at(base, 0.12, 0.62, 0.05));
-      glowAt(V(cx, y + 1.0, cz), 0xff9a3c, 5.5);
       circle(cx, cz, 1.0, { crown: 1.0, tall: 1.2 });
       // logs to sit on
       for (const a of [0.4, 2.4, 4.3]) {

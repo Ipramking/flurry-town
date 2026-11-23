@@ -435,6 +435,17 @@ export class Sound {
       case 'land':
         this.hiss(0.14, { freq: 500, q: 0.7, vol: 0.09 });
         break;
+      case 'crackle': // a campfire: little pops and snaps (k: how big and how close)
+        this.hiss(0.02 + Math.random() * 0.03, { freq: 2600 + Math.random() * 3200, q: 2.2, vol: 0.14 * k });
+        if (Math.random() < 0.3) this.hiss(0.05, { freq: 500 + Math.random() * 500, q: 1.4, vol: 0.07 * k, at: 0.02 });
+        break;
+      case 'sizzle': // a marshmallow catching fire
+        this.hiss(0.9, { freq: 5200, q: 0.6, vol: 0.06, type: 'highpass', sweep: 0.6 });
+        break;
+      case 'munch':
+        this.hiss(0.07, { freq: 750, q: 1, vol: 0.09 });
+        this.hiss(0.07, { freq: 620, q: 1, vol: 0.09, at: 0.16 });
+        break;
       case 'throw':
         this.hiss(0.22, { freq: 1200, sweep: 0.4, q: 1, vol: 0.08 });
         break;

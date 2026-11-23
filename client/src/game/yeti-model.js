@@ -504,10 +504,12 @@ const run = (t) => {
   const c = C(p);
   const thL = -0.2 - 0.7 * s;
   const thR = -0.2 + 0.7 * s;
-  const shL = 0.3 + 1.0 * Math.max(0, c);
-  const shR = 0.3 + 1.0 * Math.max(0, -c);
+  // the knee bends a beat late, so a foot only comes down once it has finished reaching forward (no skid on landing);
+  // planted, it travels back at ~5 m/s: player.js plays this at speed / 5
+  const shL = 0.3 + 1.0 * Math.max(0, C(p - 0.4));
+  const shR = 0.3 + 1.0 * Math.max(0, -C(p - 0.4));
   return {
-    hipsPos: [0, HIPS_Y - 0.065 + 0.05 * C(2 * p), 0],
+    hipsPos: [0, HIPS_Y - 0.065 + 0.02 * C(2 * p), 0],
     hips: [0.12, -0.16 * s, 0],
     chest: [0.3, 0.26 * s, 0],
     neck: [-0.05, 0, 0],
@@ -534,11 +536,12 @@ const walk = (t) => {
   const c = C(p);
   const thL = -0.44 * s;
   const thR = 0.44 * s;
-  const shL = 0.1 + 0.6 * Math.max(0, c);
-  const shR = 0.1 + 0.6 * Math.max(0, -c);
+  // as in the run: a late knee, level hips (a bob lifts the planted foot and it skids); ~2 m/s planted, played at speed / 2
+  const shL = 0.1 + 0.6 * Math.max(0, C(p - 0.6));
+  const shR = 0.1 + 0.6 * Math.max(0, -C(p - 0.6));
   return {
     ...stand(0),
-    hipsPos: [0, HIPS_Y - 0.02 + 0.022 * C(2 * p), 0],
+    hipsPos: [0, HIPS_Y - 0.02, 0],
     hips: [0.05, -0.12 * s, 0.035 * c],
     chest: [0.13, 0.2 * s, -0.035 * c],
     head: [-0.18 + 0.025 * C(2 * p), -0.1 * s, 0.02 * c],
@@ -771,6 +774,34 @@ const CLIPS = [
   ['dismount', 0.6, keys([[0, ridePose(0)], [0.5, { ...MOUNT_LIFT, ...sym({}), thigh_L: [-1.55, 0, 0.75], shin_L: [1.3, 0, 0], thigh_R: [0.1, 0, -0.05], shin_R: [0.2, 0, 0] }], [1, {}]]), false],
   // sitting down onto a sled, and getting up off it
   ['sitdown', 0.6, keys([[0, {}], [0.5, SQUAT], [1, sledPose(0)]]), false],
+  // roasting a marshmallow: down on one knee by the fire, the stick held out in the right hand, turning it now and then
+  [
+    'roast',
+    2.4,
+    (t) => {
+      const b = S(t * TAU);
+      return {
+        hipsPos: [0, 0.62, -0.05],
+        hips: [0.1, 0, 0],
+        chest: [0.3, 0.1, 0],
+        head: [-0.32 + 0.03 * b, -0.06, 0],
+        thigh_L: [-1.4, 0, 0.12],
+        shin_L: [1.5, 0, 0],
+        foot_L: [-0.1, 0, 0],
+        thigh_R: [-0.3, 0, -0.1],
+        shin_R: [1.9, 0, 0],
+        foot_R: [0.6, 0, 0],
+        upper_arm_R: [-1.25, 0, -0.15],
+        forearm_R: [-0.25, 0, 0],
+        hand_R: [0.2 * b, 0, 0],
+        upper_arm_L: [-0.5, 0, 0.3],
+        forearm_L: [-0.9, 0, 0],
+      };
+    },
+    true,
+  ],
+  // bending down for something (a log off the woodpile, a loot bag) and straight back up
+  ['pickup', 0.7, keys([[0, {}], [0.45, { ...SQUAT, ...sym({ upper_arm: [-0.9, 0, 0.2], forearm: [-0.4, 0, 0] }) }], [1, {}]]), false],
   // a shove: both hands thrust out in front, a step into it (the Wilds: Q)
   ['shove', 0.5, keys([[0, {}], [0.3, { chest: [0.35, 0, 0], head: [-0.2, 0, 0], hipsPos: [0, HIPS_Y - 0.06, 0.08], ...sym({ upper_arm: [-1.45, 0, 0.2], forearm: [-0.1, 0, 0], hand: [0.6, 0, 0], thigh: [-0.5, 0, 0.05], shin: [0.4, 0, 0] }) }], [1, {}]]), false],
   // Avalanche Dash: tobogganing on your belly, head first (the game lays the body down), arms out in front, legs

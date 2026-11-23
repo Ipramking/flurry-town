@@ -2,7 +2,9 @@
 // distance-based detail (near: everything, mid: no fur teeth/ink outlines, far: hidden), name tags, chat bubbles.
 import * as THREE from 'three';
 import { makeYeti, dress, Animator } from './yeti.js';
-import { tintFur } from '../toon.js';
+import { tintFur, applyToon } from '../toon.js';
+import { gearModel } from './board.js';
+import { mat } from './palette.js';
 
 const NEAR = 14;
 const NEAR_MAX = 3; // only the closest few get full detail (fur teeth, every ink line, shadows)
@@ -117,10 +119,10 @@ export class Remotes {
   }
 
   snapshot(list, now) {
-    for (const [id, x, z, ry, a] of list) {
+    for (const [id, x, z, ry, a, g] of list) {
       const r = this.map.get(id);
       if (!r) continue;
-      r.buf.push({ t: now, x, z, ry, a });
+      r.buf.push({ t: now, x, z, ry, a, g });
       if (r.buf.length > 8) r.buf.shift();
     }
   }
@@ -193,12 +195,22 @@ export class Remotes {
       root.position.set(rx, this.groundAt(rx, rz), rz);
       root.rotation.y = lerpAngle(s0.ry, s1.ry, k);
       const speed = s1.t > s0.t ? Math.hypot(s1.x - s0.x, s1.z - s0.z) / ((s1.t - s0.t) / 1000) : 0;
-      if (s1.a === 'walk') r.anim.to('walk', { timeScale: Math.max(0.6, speed / 1.5) });
-      else if (s1.a === 'run') r.anim.to('run', { timeScale: Math.max(0.8, speed / 3.4) });
+      if (s1.a === 'walk') r.anim.to('walk', { timeScale: Math.max(0.5, speed / 2) });
+      else if (s1.a === 'run') r.anim.to('run', { timeScale: Math.max(0.66, speed / 5) });
       else if (r.foe && (s1.a === 'dizzy' || s1.a === 'gone')) r.anim.to('hit', { once: true });
-      else if (s1.a !== 'inside') r.anim.to(s1.a, { once: ['jump', 'throw', 'mount', 'dismount', 'sitdown', 'standup', 'chairsit', 'chairup'].includes(s1.a) });
+      else if (s1.a !== 'inside') r.anim.to(s1.a, { once: ['jump', 'throw', 'mount', 'dismount', 'sitdown', 'standup', 'chairsit', 'chairup', 'pickup', 'shove'].includes(s1.a) });
       r.inside = s1.a === 'inside' || (r.foe && s1.a === 'gone'); // in an igloo (or puffed into snow): not out here
       r.dizzy = !!r.foe && s1.a === 'dizzy';
+      // on the slopes: their board (or skis) under their feet
+      if ((s1.g ?? null) !== (r.gearKind ?? null)) {
+        if (r.gearMesh) root.remove(r.gearMesh);
+        r.gearMesh = s1.g ? gearModel({ kind: s1.g, color: 'Wood' }, mat) : null;
+        if (r.gearMesh) {
+          applyToon(r.gearMesh);
+          root.add(r.gearMesh);
+        }
+        r.gearKind = s1.g ?? null;
+      }
 
       // someone walking right past the camera would fill the screen: hide them while they're that close
       const dc = Math.hypot(camera.position.x - root.position.x, camera.position.y - root.position.y - 1, camera.position.z - root.position.z);

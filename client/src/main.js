@@ -51,6 +51,9 @@ import { Wardrobe } from './ui/wardrobe.js';
 import { ShopPanel } from './ui/shops.js';
 import { Mountain } from './game/mountain.js';
 import { Wilds } from './game/wilds.js';
+import { Campfires } from './game/campfires.js';
+import { FIRES, CARRY } from '../../shared/camps.js';
+import { InkLod } from './game/inklod.js';
 import { VILLAGE_R } from '../../shared/village.js';
 import { Runs } from './game/runs.js';
 import { LENT } from './game/board.js';
@@ -146,8 +149,10 @@ async function boot() {
   // the Wilds: bandit camps, wolf dens, rogue snowmen's fields, the rogue yeti's cave; wolves, loot, Warmth
   const wilds = new Wilds(scene, groundAt, ui);
   town.colliders.push(...wilds.colliders);
+  // far buildings drop their ink outlines (a draw call each)
+  const inkLod = new InkLod([scene.getObjectByName('Town'), scene.getObjectByName('Igloos'), ...wilds.spots.map((s) => s.group)]);
   const snow = new Snowfall(scene, 1500);
-  const smoke = new ChimneySmoke(scene, [...town.chimneys, ...igloos.chimneys, ...mountain.chimneys]);
+  const smoke = new ChimneySmoke(scene, [...town.chimneys, ...igloos.chimneys, ...mountain.chimneys, ...FIRES.map((f) => new THREE.Vector3(f.x, groundAt(f.x, f.z) + 2.2, f.z))]);
   const glows = new Glows(scene, [...town.glows, ...igloos.glows, ...mountain.glows, ...wilds.glows]);
   const input = new Input();
   const follow = new FollowCam(camera, renderer.domElement);
@@ -258,6 +263,9 @@ async function boot() {
   const net = new Net();
   // townsfolk: snowmen at their posts (yeti NPCs come through remotes), talk, jobs, snowballs
   const puffs = new Puffs(scene, 260);
+  // campfires: live flames, a kettle, a woodpile; warm up, sit, roast, cocoa, stoke, nap (game/campfires.js)
+  const camps = new Campfires(scene, groundAt, { send: (m) => net.ready && net.send(m), hud, sound, puffs });
+  let campMenu = null; // the fire whose menu is open
   const tracks = new Tracks(scene); // footprints and slide trails in the snow
   const vehicles = new Vehicles(scene, groundAt, tracks); // snowmobiles and sleds
   const ride = new Ride(groundAt); // the one you're on
@@ -407,6 +415,11 @@ async function boot() {
   let mirror = null; // the camera before the Wardrobe turned it round to face you
   const dialogue = new Dialogue(ui, {
     onChoose: (npc, c) => {
+      if (npc === 'camp') {
+        dialogue.close();
+        if (c !== 'bye' && campMenu && player) setTimeout(() => camps.begin(c, campMenu, player), 0);
+        return;
+      }
       if (npc === 'runs') {
         dialogue.close();
         if (['descent', 'avalanche', 'downhill'].includes(c)) setTimeout(() => startRun(c), 0);
@@ -471,6 +484,9 @@ async function boot() {
     }
     for (const b of welcome.loot ?? []) wilds.addBag(b);
     if (typeof welcome.warmth === 'number') wilds.setWarmth(welcome.warmth, false);
+    camps.setAll(welcome.fires);
+    camps.setLogs(welcome.logs ?? 0, player);
+    camps.checkpoint = welcome.checkpoint ?? null;
     myHomes = welcome.homes ?? [];
     town.colliders.push(...igloos.setHomes(myHomes));
     const myIgloo = igloos.list.find((i) => i.mine && i.door);
@@ -561,6 +577,7 @@ async function boot() {
     if (!player) return;
     if (ride.v) ride.stop();
     if (runs.active) runs.stop();
+    camps.stop(player);
     liftRide = null;
     const fade = document.querySelector('.scene-fade') ?? Object.assign(document.createElement('div'), { className: 'scene-fade' });
     if (!fade.parentNode) ui.appendChild(fade);
@@ -574,8 +591,19 @@ async function boot() {
       wilds.setWarmth(m.w, false);
       fade.classList.remove('on');
       const who = { bandit: 'The Grumble Gang', wolf: 'The wolves', rogue: 'The rogue snowmen', brute: 'The rogue yeti' }[m.by] ?? 'The cold';
-      hud.toast(`${who} knocked you out! Doc Cozy warmed you up${m.fee ? ` (-${m.fee} Flakes)` : ''}.`, 4200);
+      if (m.at === 'camp') hud.toast(`${who} knocked you out! You came round by your campfire${m.fee ? ` (a bandit pinched ${m.fee} Flakes)` : ''}.`, 4200);
+      else hud.toast(`${who} knocked you out! Doc Cozy warmed you up${m.fee ? ` (-${m.fee} Flakes)` : ''}.`, 4200);
     }, 900);
+  });
+  // campfires
+  net.on('fire', (m) => camps.setFire(m.id, m.until, m.lit, m.by === net.id));
+  net.on('pile', (m) => camps.setPile(m.id, m.n));
+  net.on('logs', (m) => camps.setLogs(m.n, player));
+  net.on('cocoa', () => hud.toast('A hot mug of cocoa. +30 Warmth!', 2400));
+  net.on('toasty', (m) => wilds.toasty(m.left));
+  net.on('checkpoint', (m) => {
+    camps.checkpoint = m.id;
+    hud.toast('If the Wilds knock you out, you\u2019ll wake up by this fire (while it\u2019s still going).', 3400);
   });
   net.on('lootadd', (m) => wilds.addBag(m.bag));
   net.on('lootdel', (m) => wilds.removeBag(m.id));
@@ -890,6 +918,7 @@ async function boot() {
   // test hooks (tools/npc.mjs): the townsfolk layer
   window.__sound = sound;
   window.__town = {
+    inkLod,
     ride,
     vehicles,
     follow,
@@ -1030,19 +1059,32 @@ async function boot() {
 
   // auto quality: only steps down if this PC can't keep up
   let slow = 0;
+  // auto quality, one rung at a time: bloom, the shadow map size, then draw calls (the real cost in the village):
+  // outlines only up close, then no shadows from tiny props
+  let rung = 0;
   const degrade = () => {
     if (useBloom) {
       useBloom = false;
       return 'bloom off';
     }
-    for (const l of [dayNight.sun, dayNight.moon]) {
-      if (l.shadow.mapSize.x > 1024) {
+    if (dayNight.sun.shadow.mapSize.x > 1024) {
+      for (const l of [dayNight.sun, dayNight.moon]) {
         l.shadow.mapSize.set(1024, 1024);
         l.shadow.map?.dispose();
         l.shadow.map = null;
       }
+      return 'shadows 1024';
     }
-    return 'shadows 1024';
+    if (rung === 0) {
+      rung = 1;
+      inkLod.far = 40;
+      return 'outlines near';
+    }
+    if (rung === 1) {
+      rung = 2;
+      return `small shadows off (${inkLod.smallShadowsOff()})`;
+    }
+    return 'lowest';
   };
 
   let showStats = P.get('stats') === '1';
@@ -1121,6 +1163,9 @@ async function boot() {
           player.to('idle', { fade: 0.2 });
           hud.toast('The Summit Hut! Walk to the start gate to ride down.', 3000);
         }
+      } else if (camps.busy) {
+        // at a campfire: warming your hands, sat on a log, roasting, sipping cocoa, napping in a tent
+        camps.update1(dt, input, player);
       } else if (runs.active) {
         // a run down the mountain: the board rides, the camera swings round behind you
         const res = runs.update(dt, input, town.colliders.concat(forest.colliders(pp.x, pp.z, treeBodies), mountain.bodies()));
@@ -1290,6 +1335,7 @@ async function boot() {
     terrain.update(camera.position);
     igloos.update(camera.position);
     mountain.update(dt, camera.position);
+    inkLod.update(camera.position);
     wilds.update(dt, camera.position);
     // dizzy stars over whatever's just been beaten
     if (player) {
@@ -1316,6 +1362,7 @@ async function boot() {
     forest.update(camera.position);
     smoke.update(dt, st.day, time);
     glows.update(st.day);
+    camps.update(dt, camera.position, st.day, player?.root.position);
     if (bloom) {
       bloom.strength = 0.22 + 0.55 * (1 - st.day);
       bloom.threshold = 0.9 - 0.25 * (1 - st.day);
@@ -1325,7 +1372,7 @@ async function boot() {
       const pp = player.root.position;
       if (net.ready && now - lastSend > 100) {
         lastSend = now;
-        net.send({ t: 'move', x: pp.x, z: pp.z, ry: player.root.rotation.y, a: player.activeName ?? 'idle' });
+        net.send({ t: 'move', x: pp.x, z: pp.z, ry: player.root.rotation.y, a: camps.netAnim ?? player.activeName ?? 'idle', g: runs.active ? (runs.gear?.kind === 'skis' ? 'skis' : 'board') : undefined });
       }
       remotes.update(dt, camera, now, innerWidth, innerHeight);
       snowmen.update(dt, camera, now, innerWidth, innerHeight);
@@ -1435,12 +1482,39 @@ async function boot() {
       } else if (home?.key === 'games') {
         prompt = 'Press E · Games Hall';
         if (input.consume('KeyE') && !hud.chatOpen) openGames();
+      } else if (camps.busy) {
+        prompt = { sit: 'Sat by the fire · E or move to get up', warm: 'Warming your hands · move to stop', nap: 'Napping in the tent · E or move to get up' }[camps.act.kind] ?? null;
       } else if (liftRide || runs.active) {
         prompt = null;
       } else if (wilds.bagNear(p)) {
         const bag = wilds.bagNear(p);
         prompt = `Press E · Search the ${bag.kind === 'chest' ? 'chest' : 'loot'}`;
-        if (input.consume('KeyE') && !hud.chatOpen && net.ready) net.send({ t: 'search', id: bag.id });
+        if (input.consume('KeyE') && !hud.chatOpen && net.ready) {
+          net.send({ t: 'search', id: bag.id });
+          player.to('pickup', { once: true, fade: 0.1 });
+        }
+      } else if (camps.near(p)) {
+        const cp = camps.near(p);
+        // the Grumble Gang's fire, while any of them are about
+        const gang = cp.F.kind === 'bandit' && [...remotes.map.values()].some((r) => r.foe === 'bandit' && !r.inside && r.yeti.root.position.distanceTo(new THREE.Vector3(cp.F.x, r.yeti.root.position.y, cp.F.z)) < 22);
+        if (gang) prompt = "The Grumble Gang's camp · clear them out first";
+        else if (cp.what === 'tent') {
+          prompt = 'Press E · Nap in the tent';
+          if (input.consume('KeyE') && !hud.chatOpen) camps.begin('tent', cp.F, player);
+        } else if (cp.what === 'pile') {
+          prompt = `Press E · Take a log (${cp.F.n} left · carrying ${camps.logs}/${CARRY})`;
+          if (input.consume('KeyE') && !hud.chatOpen) camps.begin('take', cp.F, player);
+        } else {
+          const st = camps.state(cp.F);
+          prompt = `Press E · Campfire (${{ roaring: 'roaring', burning: 'burning', low: 'burning low', out: 'out' }[st]})`;
+          if (input.consume('KeyE') && !hud.chatOpen) {
+            campMenu = cp.F;
+            const mnu = camps.menu(cp.F);
+            input.enabled = false;
+            input.keys.clear();
+            dialogue.open({ npc: 'camp', name: 'Campfire', line: mnu.line, choices: mnu.choices, mood: st === 'out' ? 'sad' : 'happy' });
+          }
+        }
       } else if (!folk && Math.hypot(p.x - LIFT.base.x, p.z - LIFT.base.z) < 4) {
         prompt = 'Press E · Ride the chairlift up to the Summit Hut';
         if (input.consume('KeyE') && !hud.chatOpen) liftRide = { u: 0 };

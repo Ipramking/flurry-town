@@ -536,8 +536,8 @@ export class IceSumo {
         else if (fl & 8) r.anim.to('hit', { once: true, fade: 0.05 });
         else if (fl & 2) r.anim.to('slide', { fade: 0.1 });
         else if (fl & 1) r.anim.to('run', { timeScale: 2.2, fade: 0.05 });
-        else if (sp > 3.2) r.anim.to('run', { timeScale: 0.8 + sp / 6 });
-        else if (sp > 0.5) r.anim.to('walk', { timeScale: 0.8 + sp / 2.5 });
+        else if (sp > 3.2) r.anim.to('run', { timeScale: Math.max(0.66, sp / 5) });
+        else if (sp > 0.5) r.anim.to('walk', { timeScale: Math.max(0.5, sp / 2) });
         else r.anim.to('idle');
         if (fl & 1 && Math.random() < 0.6) this.puffs.emit(px, 0.15, pz, 1, { vy: 0.8, spread: 0.6, size: 0.45, life: 0.45, color: 0xe6f6ff });
       }

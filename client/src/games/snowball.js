@@ -584,8 +584,8 @@ export class SnowballShowdown {
       else if (r.anim.name === 'throw' || r.anim.name === 'hit') {
         if (!r.anim.active?.isRunning()) r.anim.to(sp > 0.5 ? 'run' : 'idle', { fade: 0.15 });
       } else if (this.phase === 'over' && r.team === this.lastWinner) r.anim.to('cheer');
-      else if (sp > 3) r.anim.to('run', { timeScale: 0.7 + sp / 6 });
-      else if (sp > 0.4) r.anim.to('walk', { timeScale: 0.8 + sp / 2.5 });
+      else if (sp > 3) r.anim.to('run', { timeScale: Math.max(0.66, sp / 5) });
+      else if (sp > 0.4) r.anim.to('walk', { timeScale: Math.max(0.5, sp / 2) });
       else r.anim.to('idle');
       r.y.mixer.update(fl & 1 ? 0 : dt);
       this.tags.place(r.tag, root.position, this.camera, now, innerWidth, innerHeight, 60);
