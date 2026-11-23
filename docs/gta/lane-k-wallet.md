@@ -46,14 +46,12 @@
     igloo's walls, for visitors to see.
   - Read-only: nothing moves out of the wallet.
   - The picks are remembered (lane I).
-- [ ] ~~**K4 Holder perks**~~ **Dropped** (the owner decided not to contact the Lofi team). Was: If a player holds a Lofi NFT, a special in-game look and a badge (checked
-  read-only from their wallet). A strong hook for a hackathon judged by the Lofi team. See HACKATHON.md: ask them first.
+- [ ] ~~**K4 Holder perks**~~ **Dropped:** the owner decided not to contact the Lofi team. (It was a special look and a
+  badge for Lofi NFT holders, checked read-only.)
 - [ ] **K5 Game activity.** A short history of on-chain things you did in the game (minted a trophy, won a prize), with
   explorer links.
-- [ ] ~~**K6 No gas needed**~~ **No** (owner). Players pay their own gas for anything they sign; the server keeps paying
-  for what it mints (trophies, looks, prize spins), so most players never need SUI. Was: Sponsored transactions, so new players can mint trophies without holding SUI. The
-  game's server pays the gas; the player still approves each one in their wallet. Needs a funded sponsor key on the
-  server (never in the client).
+- [ ] ~~**K6 Sponsored gas**~~ **No** (owner). Players pay their own gas for anything they sign. The server keeps paying
+  for what it mints (trophies, looks, prize spins), so most players never need SUI.
 
 ## Decided (the owner, 2026-11-23)
 
@@ -63,8 +61,8 @@
 
 ## Files
 
-client/src/ui/phone.js (the Wallet app), client/src/sui/ (new: wallet reads, NFT list, network), server/src/chain.js
-(sponsoring, if yes), client/src/game/interior.js (gallery frames).
+client/src/ui/phone.js (the Wallet app), client/src/sui/ (new: wallet reads, NFT list, network),
+client/src/game/interior.js (gallery frames).
 
 ## Checks
 
