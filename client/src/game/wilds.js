@@ -7,7 +7,7 @@ import * as THREE from 'three';
 import { applyToon } from '../toon.js';
 import { Batcher, M, textTexture } from './world.js';
 import { mat } from './palette.js';
-import { BANDIT_CAMPS, WOLF_DENS, ROGUE_FIELDS, BRUTE_CAVE, WARM_MAX } from '../../../shared/wilds.js';
+import { BANDIT_CAMPS, WOLF_DENS, ROGUE_FIELDS, BRUTE_CAVE, CAVE_FACING, WARM_MAX } from '../../../shared/wilds.js';
 import { seatsOf } from '../../../shared/camps.js';
 
 const at = (base, x, y, z, ry = 0, sx = 1, sy = sx, sz = sx, rx = 0, rz = 0) => base.clone().multiply(M(x, y, z, ry, sx, sy, sz, rx, rz));
@@ -109,14 +109,21 @@ export class Wilds {
       s.userData.outline = 0;
       g.add(s);
     });
-    // the rogue yeti's cave: a rock arch on the mountainside
+    // the rogue yeti's cave: dug into the mountain's east hillside. A rock arch at the back of its shelf, where the slope
+    // rises behind it; a dark tunnel runs on into the hill; the mouth looks down the hill (shared/wilds.js CAVE_FACING)
     BRUTE_CAVE.forEach(([x, z]) => {
-      this.place(x, z, (B, base) => {
-        for (const s of [-1, 1]) B.add(new THREE.BoxGeometry(2, 5, 2.4), 'RockDark', at(base, s * 3, 2.5, -2, s * 0.2));
-        B.add(new THREE.BoxGeometry(8.5, 1.8, 2.8), 'RockDark', at(base, 0, 5.6, -2));
-        B.add(new THREE.BoxGeometry(4, 4.8, 0.2), 'Ink', at(base, 0, 2.4, -3));
-        B.add(new THREE.BoxGeometry(9, 0.6, 3.2), 'Snow', at(base, 0, 6.7, -2));
-        for (const s of [-1, 1]) this.colliders.push({ type: 'c', x: x + s * 3, z: z - 2, r: 1.4, crown: 1.6, tall: 6 });
+      this.place(x, z, (B, base0) => {
+        const base = base0.clone().multiply(M(0, 0, 0, CAVE_FACING));
+        for (const s of [-1, 1]) B.add(new THREE.BoxGeometry(2, 5, 2.4), 'RockDark', at(base, s * 3, 2.5, -4.5, s * 0.2));
+        B.add(new THREE.BoxGeometry(8.5, 1.8, 2.8), 'RockDark', at(base, 0, 5.6, -4.5));
+        B.add(new THREE.BoxGeometry(4, 4.8, 5), 'Ink', at(base, 0, 2.4, -8)); // the tunnel's throat, on into the slope
+        B.add(new THREE.BoxGeometry(9, 0.6, 3.2), 'Snow', at(base, 0, 6.7, -4.5));
+        // boulders half-buried round the mouth
+        for (const [ox, oz, r] of [[-5.2, -3, 1.3], [5.4, -3.4, 1.5], [-6.5, -0.5, 0.9], [6.2, 0.2, 1]]) B.add(new THREE.DodecahedronGeometry(r), 'Rock', at(base, ox, r * 0.35, oz, ox + oz));
+        for (const s of [-1, 1]) {
+          const p = new THREE.Vector3(s * 3, 0, -4.5).applyMatrix4(base);
+          this.colliders.push({ type: 'c', x: p.x, z: p.z, r: 1.4, crown: 1.6, tall: 6 });
+        }
       });
     });
   }

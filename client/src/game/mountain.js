@@ -48,6 +48,13 @@ export class Mountain {
     const y = this.groundAt(x, z);
     const base = M(x, y, z, ry);
     B.add(new THREE.BoxGeometry(w, 3.2, d), 'Wood', at(base, 0, 1.6, 0));
+    // snowed in: drifts banked against its walls (over the short bank of its pad, too); the door stays clear
+    const drift = (lx, lz, sx, sz) => B.add(new THREE.SphereGeometry(1, 10, 5, 0, Math.PI * 2, 0, Math.PI / 2), 'Snow', at(base, lx, -0.05, lz, 0, sx, 0.5, sz));
+    for (const s of [-1, 1]) {
+      drift(s * (w / 2 - 1), d / 2 + 0.15, 1.2, 0.75);
+      drift(s * (w / 4), -d / 2 - 0.15, w / 4 + 0.4, 0.85);
+      drift(s * (w / 2 + 0.15), 0, 0.85, d / 2 + 0.3);
+    }
     for (let k = 0; k < 7; k++) B.add(new THREE.CylinderGeometry(0.14, 0.14, w + 0.1, 6), 'WoodDark', at(base, 0, 0.25 + k * 0.45, d / 2 + 0.02, 0, 1, 1, 1, 0, Math.PI / 2));
     for (const s of [-1, 1]) {
       B.add(new THREE.BoxGeometry(w + 0.8, 0.18, d / 2 + 0.9), 'WoodDark', at(base, 0, 3.95, s * (d / 4 + 0.1), 0, 1, 1, 1, s * 0.62));
@@ -72,9 +79,12 @@ export class Mountain {
     const fbase = M(FINISH.x, fy, FINISH.z, fin.dir + Math.PI / 2); // its beam runs across the course
     const half = COURSES.descent.width / 2 + 1.2;
     for (const s of [-1, 1]) {
-      B.add(new THREE.BoxGeometry(0.7, 9, 0.7), 'WoodDark', at(fbase, s * half, 4.5, 0));
-      B.add(new THREE.BoxGeometry(1.3, 0.5, 1.3), 'RockDark', at(fbase, s * half, 0.25, 0));
+      // each leg reaches down to its own ground (the course crosses a slope here); the beam stays level
       const p = V(s * half, 0, 0).applyMatrix4(fbase);
+      const dy = this.groundAt(p.x, p.z) - fy;
+      const leg = 9 - dy + 0.3;
+      B.add(new THREE.BoxGeometry(0.7, leg, 0.7), 'WoodDark', at(fbase, s * half, dy - 0.3 + leg / 2, 0));
+      B.add(new THREE.BoxGeometry(1.3, 0.5, 1.3), 'RockDark', at(fbase, s * half, dy + 0.25, 0));
       this.colliders.push({ type: 'c', x: p.x, z: p.z, r: 0.6, crown: 0.7, tall: 9.5 });
     }
     B.add(new THREE.BoxGeometry(half * 2 + 1.2, 0.6, 0.8), 'Wood', at(fbase, 0, 7.6, 0));
@@ -97,8 +107,11 @@ export class Mountain {
     const sy = this.groundAt(SUMMIT.x, SUMMIT.z);
     const sbase = M(SUMMIT.x, sy, SUMMIT.z, s0.dir + Math.PI / 2);
     for (const s of [-1, 1]) {
-      B.add(new THREE.BoxGeometry(0.5, 4.2, 0.5), 'WoodDark', at(sbase, s * 4, 2.1, 0));
+      // each post reaches its own ground (the crest isn't quite level); the beam stays level
       const p = V(s * 4, 0, 0).applyMatrix4(sbase);
+      const dy = this.groundAt(p.x, p.z) - sy;
+      const post = 4.2 - dy + 0.3;
+      B.add(new THREE.BoxGeometry(0.5, post, 0.5), 'WoodDark', at(sbase, s * 4, dy - 0.3 + post / 2, 0));
       this.colliders.push({ type: 'c', x: p.x, z: p.z, r: 0.45, crown: 0.5, tall: 4.5 });
     }
     B.add(new THREE.BoxGeometry(9, 0.5, 0.5), 'Wood', at(sbase, 0, 4.2, 0));

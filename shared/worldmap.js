@@ -8,6 +8,8 @@
 //                      /        |
 //          Campfire Flats    Frozen Lake (south-east)
 import { VILLAGE_R, VILLAGE_ROADS, CAMPS, CABINS, RIDGE } from './village.js';
+import { BANDIT_CAMPS, WOLF_DENS, ROGUE_FIELDS, BRUTE_CAVE } from './wilds.js';
+import { LODGE, SUMMIT_HUT, LIFT } from './mountain.js';
 
 export const HALF = 320; // the map is x, z in [-HALF, HALF]
 export const BOUND = 300; // how far you can walk
@@ -155,19 +157,31 @@ export function distToRoad(x, z) {
 }
 
 // everything built out in the Outskirts gets a level pad pressed into the hillside, so nothing hangs off a slope
-// (the village inside the fence is flat already). [x, z, radius, height]
+// (the village inside the fence is flat already). [x, z, radius, height, blend (how far it eases back out; 7 m)]
 const PADS = [
   ...CAMPS.map(([x, z]) => [x, z, 9, baseHeight(x, z)]),
   ...CABINS.map(([x, z]) => [x, z, 6, baseHeight(x, z)]),
   ...RIDGE.map((p) => [p.x - Math.sin(p.ry) * -1.5, p.z - Math.cos(p.ry) * -1.5, 8.5, baseHeight(p.x, p.z)]),
+  // the Wilds (R8) and Mount Frosty's buildings (R7) came after the pads: theirs too, so none of them floats (not the
+  // Finish Tower or the start gate: a pad there would put a step in the runs; their posts reach their own ground)
+  ...BANDIT_CAMPS.map(([x, z]) => [x, z, 10, baseHeight(x, z)]),
+  ...WOLF_DENS.map(([x, z]) => [x, z, 5.5, baseHeight(x, z)]),
+  ...ROGUE_FIELDS.map(([x, z]) => [x, z, 12, baseHeight(x, z)]),
+  ...BRUTE_CAVE.map(([x, z]) => [x, z, 6, baseHeight(x, z)]), // a shelf cut into the hillside: the slope behind is its back wall
+  [LODGE.x, LODGE.z, 7, baseHeight(LODGE.x, LODGE.z)],
+  // by the start the runs pass close: these ease back out over 2.5 m (a short bank under the snow skirt) so the courses
+  // keep their shape; the start gate's posts stand on their own ground instead
+  [SUMMIT_HUT.x, SUMMIT_HUT.z, 5.5, baseHeight(SUMMIT_HUT.x, SUMMIT_HUT.z), 2.5],
+  [LIFT.base.x, LIFT.base.z, 4.5, baseHeight(LIFT.base.x, LIFT.base.z)],
+  [LIFT.top.x, LIFT.top.z, 4.5, baseHeight(LIFT.top.x, LIFT.top.z), 2.5],
 ];
 
 // height of the ground (snow, roads, the lake bed, building pads) at (x, z)
 export function heightAt(x, z) {
   let h = baseHeight(x, z);
-  for (const [px, pz, r, y] of PADS) {
+  for (const [px, pz, r, y, b = 7] of PADS) {
     const d = Math.hypot(x - px, z - pz);
-    if (d < r + 7) h += (y - h) * smooth(r + 7, r, d);
+    if (d < r + b) h += (y - h) * smooth(r + b, r, d);
   }
   return h;
 }

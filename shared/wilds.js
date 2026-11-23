@@ -21,7 +21,10 @@ export const FOES = {
 export const BANDIT_CAMPS = [[-214, 140], [226, -112], [170, 196]];
 export const WOLF_DENS = [[-205, -140], [-250, -8]];
 export const ROGUE_FIELDS = [[236, 70], [-90, 235]];
-export const BRUTE_CAVE = [[165, -205]];
+// the rogue yeti's cave is dug into the mountain's east hillside (a 27° slope: the flank further up is a cliff), its
+// mouth looking down the hill (east-south-east)
+export const BRUTE_CAVE = [[160, -145]];
+export const CAVE_FACING = 1.2;
 
 // everyone out there: { id, kind, home: [x, z], camp (a bandit camp's index) }
 export const SPAWNS = (() => {

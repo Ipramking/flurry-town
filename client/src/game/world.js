@@ -358,6 +358,10 @@ export function buildTown({ quality = 'high' } = {}) {
     spot(cx, cz, (B, base0) => {
       const base = base0.clone().multiply(M(0, 0, 0, face));
       B.add(new THREE.BoxGeometry(4.6, 2.6, 3.8), 'Wood', at(base, 0, 1.3, 0));
+      // snowed in: drifts against the walls (the door, front right, stays clear)
+      for (const [lx, lz, sx, sz] of [[-1.5, 2.05, 0.9, 0.6], [-1.2, -2.05, 1.4, 0.7], [1.2, -2.05, 1.4, 0.7], [-2.45, 0, 0.7, 2], [2.45, 0, 0.7, 2]]) {
+        B.add(new THREE.SphereGeometry(1, 10, 5, 0, Math.PI * 2, 0, Math.PI / 2), 'Snow', at(base, lx, -0.05, lz, 0, sx, 0.45, sz));
+      }
       for (let k = 0; k < 6; k++) B.add(new THREE.CylinderGeometry(0.13, 0.13, 4.7, 6), 'WoodDark', at(base, 0, 0.25 + k * 0.42, 1.92, 0, 1, 1, 1, 0, Math.PI / 2));
       for (const s of [-1, 1]) {
         B.add(new THREE.BoxGeometry(5.2, 0.16, 2.6), 'WoodDark', at(base, 0, 3.25, s * 1.05, 0, 1, 1, 1, s * 0.62));

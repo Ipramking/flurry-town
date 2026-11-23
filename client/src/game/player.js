@@ -4,6 +4,15 @@ import { EMOTE_KEYS } from './input.js';
 import { WALK_RADIUS } from './world.js';
 import { Animator } from './yeti.js';
 
+// on a slope the body stands at the ground under its middle, so the downhill foot hangs in the air: drop the body a
+// little so both feet touch (the uphill one sinks a touch into the snow). Players, others and townsfolk (remotes.js).
+export function standDrop(groundAt, x, z) {
+  const e = 0.35;
+  const gx = groundAt(x + e, z) - groundAt(x - e, z);
+  const gz = groundAt(x, z + e) - groundAt(x, z - e);
+  return Math.min(0.16, (Math.hypot(gx, gz) / (2 * e)) * 0.22);
+}
+
 const WALK = 2.1;
 const RUN = 4.6;
 const RADIUS = 0.45;
@@ -130,7 +139,7 @@ export class Player {
       if (p.y - ground > 0.45) {
         this.onGround = false;
         this.vy = 0;
-      } else p.y = ground;
+      } else p.y = ground - standDrop(this.groundAt, p.x, p.z);
     }
     if (!this.onGround) {
       this.vy -= GRAVITY * dt;

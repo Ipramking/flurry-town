@@ -4,6 +4,9 @@ import * as THREE from 'three';
 import { makeYeti, dress, Animator } from './yeti.js';
 import { tintFur, applyToon } from '../toon.js';
 import { gearModel } from './board.js';
+import { standDrop } from './player.js';
+
+const SEATED_ANIMS = new Set(['ride', 'rideidle', 'sled', 'sledidle', 'mount', 'dismount', 'sitdown', 'standup', 'sit', 'chair', 'chairsit', 'chairup']);
 import { mat } from './palette.js';
 
 const NEAR = 14;
@@ -192,7 +195,9 @@ export class Remotes {
       const root = r.yeti.root;
       const rx = s0.x + (s1.x - s0.x) * k;
       const rz = s0.z + (s1.z - s0.z) * k;
-      root.position.set(rx, this.groundAt(rx, rz), rz);
+      // (on foot only: riders sit on their vehicle, boarders stand on their board)
+      const onFoot = r.lod === 'near' && !r.gearKind && !SEATED_ANIMS.has(s1.a);
+      root.position.set(rx, this.groundAt(rx, rz) - (onFoot ? standDrop(this.groundAt, rx, rz) : 0), rz);
       root.rotation.y = lerpAngle(s0.ry, s1.ry, k);
       const speed = s1.t > s0.t ? Math.hypot(s1.x - s0.x, s1.z - s0.z) / ((s1.t - s0.t) / 1000) : 0;
       if (s1.a === 'walk') r.anim.to('walk', { timeScale: Math.max(0.5, speed / 2) });
