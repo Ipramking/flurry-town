@@ -1,5 +1,8 @@
 # Brainstorm: going all out (2026-11-23)
 
+> **The owner's decision (2026-11-23):** add everything except section 12 (parked for now). Section 13 stays, except the
+> owner wants betting and buying power (lane P: with Flakes by default). Built as lane O.
+
 The owner asked to "go all out". This is a menu, not a commitment. Each idea is one line.
 - **★** marks my top picks: the ones that most help fun, coming back, and the hackathon.
 - **Ground rules hold:** family-friendly, our own designs, Flakes only for real work, PC only, no real-money anything.
@@ -152,7 +155,7 @@ The owner asked to "go all out". This is a menu, not a commitment. Each idea is 
 
 - A chat filter, plus report, mute and block in the phone.
 - Players can't hurt each other outside the games and the Wilds (lane G6).
-- No betting and no buying power.
+- ~~No betting and no buying power.~~ The owner wants both: lane P (Flakes only by default, with limits).
 - Flakes only for real work, checked by the server.
 - No seed phrases or keys, ever.
 - Wallet actions are approved in the player's own wallet.

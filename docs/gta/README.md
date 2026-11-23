@@ -17,7 +17,9 @@ part. Each lane has its own file.
 - **GTA's loop, our own game.** Free roam, driving, heat and chases, missions, side jobs, collectibles and stunts are the
   inspiration. Every name, character, map, UI and look is ours; nothing is copied from GTA.
 - **Flakes** come from missions, jobs and games (and Wilds loot, agreed in R8). Fines and repairs spend Flakes.
-- **Real-time clock** per player; PC only; the server decides anything that pays or hurts.
+  Betting (lane P) moves Flakes between players and never creates new ones.
+- **Real-time clock** per player; PC only; the server decides anything that pays, hurts or settles a bet.
+- **No real money** in betting or buying power unless the owner decides otherwise (lane P open questions).
 - **Pushing and deploying** still need the owner's OK each time.
 
 ## Lanes
@@ -31,6 +33,8 @@ part. Each lane has its own file.
 | [K Wallet](lane-k-wallet.md) | Your real Sui wallet in the phone: balance, your Flurry items, NFT gallery, sponsored gas | J | M |
 | [L Mountain](lane-l-mountain.md) | Mountain staff, walk-in lodge and hut, summit shops, gliding, more runs, mountain jobs | A, C | L |
 | [N Frozen Lake](lane-n-lake.md) | Frostbite Rink, skating, Frost Cup figure skating, speed skating, **Ice Brawl**, curling, Snow Puck, ice yacht | C, G (shove) | L |
+| [O Brainstorm](lane-o-brainstorm.md) | Every BRAINSTORM.md idea except section 12: signature moments, new places, getting around, games, social, making it yours, daily reasons to return, AI, Sui and Walrus, feel and polish, onboarding | many | L |
+| [P Betting and buying power](lane-p-betting-power.md) | Bet Flakes on events and duels (shared pools, limits), gear with real stats, Open and Equal classes | C, N | M |
 | [M Jobs](lane-m-jobs.md) | Every building staffed, shift jobs for players, townsfolk asking for help, standing that pays off | C | M |
 | [C Health and HUD](lane-c-health-hud.md) | A health bar (and padding), Warmth as the cold meter, a GTA-style HUD cluster, knockout screen | nothing | M |
 | [G Gear and scuffles](lane-g-gear.md) | Gear wheel, aiming with lock-on, melee, dodge, hit reactions | C | M |
@@ -51,9 +55,10 @@ Set by the hackathon cut line (HACKATHON.md: the demo path first, the big GTA sy
 6. **N:** the Frozen Lake: the rink, skating, **Ice Brawl**, then the Frost Cup and the rest.
 7. **K:** the wallet in the phone. K1 and K2 are small and can run alongside J.
 8. **M**, then **F**: jobs everywhere, then one story arc and the side jobs.
-9. **G**, **D**, **E:** gear, heat and the Snow Patrol, traffic. These are the GTA systems: under the deadline cut line
+9. **O** (★ first) and **P**, slotted in alongside, each where the lanes it builds on are done.
+10. **G**, **D**, **E:** gear, heat and the Snow Patrol, traffic. These are the GTA systems: under the deadline cut line
    unless time allows.
-10. **H** alongside throughout. H1 (plaza frame rate) comes early, before anything adds more to draw.
+11. **H** alongside throughout. H1 (plaza frame rate) comes early, before anything adds more to draw.
 
 ## Contracts between lanes (agree before building)
 
@@ -107,7 +112,8 @@ Set by the hackathon cut line (HACKATHON.md: the demo path first, the big GTA sy
 - **Story missions pay once.** Replaying one is for fun, with no pay.
 - **Side jobs get their own daily cap** (default 400 Flakes a day, separate from the 600). Each job pays a little less
   each time you repeat it on the same day, so a mix of jobs pays best.
-- **No other way in.** The phone only shows your balance; Flakes can't be bought or passed between players (as now).
+- **No other way in.** The phone only shows your balance; Flakes can't be bought or passed between players, except
+  through betting pools and duels (lane P), where every stake was earned first.
 
 ## Defaults I've picked (the owner can change any)
 
@@ -143,6 +149,13 @@ Set by the hackathon cut line (HACKATHON.md: the demo path first, the big GTA sy
 11. **An ice skating competition with ice fighting:** lane N (the Frozen Lake, Ice Brawl).
 12. **BRAINSTORM.md** is the all-out menu. The owner picks from it; my top ten are listed at its end.
 
+13. **Every BRAINSTORM.md idea goes in** except section 12 (parked): lane O.
+14. **Betting and buying power: yes.** This replaces the brainstorm's "no betting, no buying power". It's planned with
+    Flakes only by default (lane P).
+
 ## Open questions
 
-1. Which BRAINSTORM.md ideas go in? (My top ten are at its end.)
+1. **Betting:** with Flakes only (my default), or with real SUI? Real money needs gambling licences and 18+ checks, and
+   doesn't fit a family-friendly game.
+2. **Buying power:** with Flakes only (my default), or also gear sold for real SUI (pay-to-win with real money)?
+3. **Lane P's limits:** 100 Flakes a day, 25 per bet, a 5% fee, level 5 to start betting. OK?

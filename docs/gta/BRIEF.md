@@ -35,3 +35,11 @@ Read as:
 4. Every idea in IDEAS.md goes in.
 
 Plus an ice skating competition with ice fighting (lane N), and an all-out brainstorm (BRAINSTORM.md).
+
+## The brainstorm decision (verbatim)
+
+> add all except 12 for now. i like 13 except i want betting and buying power
+
+Read as: every brainstorm idea goes in except section 12 (the judges' extras), which is parked; section 13's safety rules
+stay, but betting and buying power are wanted. That's lanes O and P; lane P plans both with Flakes by default and asks
+about real money.

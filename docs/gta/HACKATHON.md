@@ -60,6 +60,11 @@ entry the most fun, most polished and most "Lofi" thing they see, and make it ef
 The GTA-style systems (heat, traffic, gear) are the biggest lanes. They're great for the long game, but they're also the
 riskiest to polish before a deadline, so they sit under the cut line unless time allows.
 
+## A note on betting (lane P)
+
+Flakes-only betting with limits is fine for a demo. Anything that looks like real-money gambling would likely hurt with
+a judged, family-friendly entry, so I'd keep betting out of the demo video, or show only a friendly duel.
+
 ## Shipping checklist (needs the owner's OK to deploy)
 
 - [ ] The deadline checked on the hackathon page (no contact with the Lofi team, owner's decision).

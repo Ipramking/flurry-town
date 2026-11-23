@@ -66,6 +66,99 @@ Nothing starts until the owner says go. Order (README): A and B, then C, I, J, L
 | N8 Spectators and the hype meter | [ ] | [ ] | [ ] |
 | N9 Curling, Snow Puck, pairs dance, ice polisher, ice yacht, aurora skate party | [ ] | [ ] | [ ] |
 | N10 Lake shared with fishing | [ ] | [ ] | [ ] |
+| **O Brainstorm (all but section 12)** | | | |
+| O1.1 First flight ★ | [ ] | [ ] | [ ] |
+| O1.2 Aurora night ★ | [ ] | [ ] | [ ] |
+| O1.3 New Year at your real midnight ★ | [ ] | [ ] | [ ] |
+| O1.4 Winter Solstice ★ | [ ] | [ ] | [ ] |
+| O1.5 Golden hour | [ ] | [ ] | [ ] |
+| O1.6 The blizzard warning | [ ] | [ ] | [ ] |
+| O2.1 Hot springs ★ | [ ] | [ ] | [ ] |
+| O2.2 Frozen Falls ★ | [ ] | [ ] | [ ] |
+| O2.3 The Old Observatory | [ ] | [ ] | [ ] |
+| O2.4 Lighthouse Point | [ ] | [ ] | [ ] |
+| O2.5 Timberline Lumber Camp | [ ] | [ ] | [ ] |
+| O2.6 The Gorge and the ice bridge | [ ] | [ ] | [ ] |
+| O2.7 Beneath the ice | [ ] | [ ] | [ ] |
+| O2.8 Market Street | [ ] | [ ] | [ ] |
+| O3.1 Dog sled team ★ | [ ] | [ ] | [ ] |
+| O3.2 Ziplines ★ | [ ] | [ ] | [ ] |
+| O3.3 Ice yacht | [ ] | [ ] | [ ] |
+| O3.4 Cable car | [ ] | [ ] | [ ] |
+| O3.5 Snowshoes | [ ] | [ ] | [ ] |
+| O3.6 Hot-air balloon tours | [ ] | [ ] | [ ] |
+| O3.7 Ice-pick climbing | [ ] | [ ] | [ ] |
+| O3.8 Belly slide anywhere | [ ] | [ ] | [ ] |
+| O4.1 Treasure hunts ★ | [ ] | [ ] | [ ] |
+| O4.2 Snowman Showdown ★ | [ ] | [ ] | [ ] |
+| O4.3 Snowball biathlon ★ | [ ] | [ ] | [ ] |
+| O4.4 Trivia night at the inn ★ | [ ] | [ ] | [ ] |
+| O4.5 Snow bowling | [ ] | [ ] | [ ] |
+| O4.6 Mini-golf in the snow | [ ] | [ ] | [ ] |
+| O4.7 Hide and seek in the forest | [ ] | [ ] | [ ] |
+| O4.8 Frost Cards | [ ] | [ ] | [ ] |
+| O4.9 The Games Hall arcade | [ ] | [ ] | [ ] |
+| O4.10 Dance-offs in the plaza at night | [ ] | [ ] | [ ] |
+| O4.11 Log rolling | [ ] | [ ] | [ ] |
+| O4.12 Kite flying | [ ] | [ ] | [ ] |
+| O4.13 Bird and wildlife spotting | [ ] | [ ] | [ ] |
+| O4.14 Stargazing | [ ] | [ ] | [ ] |
+| O5.1 Parties ★ | [ ] | [ ] | [ ] |
+| O5.2 Postcards ★ | [ ] | [ ] | [ ] |
+| O5.3 Igloo visits ★ | [ ] | [ ] | [ ] |
+| O5.4 Crews | [ ] | [ ] | [ ] |
+| O5.5 Host an event | [ ] | [ ] | [ ] |
+| O5.6 Gifts | [ ] | [ ] | [ ] |
+| O5.7 Mentors | [ ] | [ ] | [ ] |
+| O5.8 Roommates | [ ] | [ ] | [ ] |
+| O5.9 Proximity voice | [ ] | [ ] | [ ] |
+| O6.1 Igloo upgrades ★ | [ ] | [ ] | [ ] |
+| O6.2 Character style ★ | [ ] | [ ] | [ ] |
+| O6.3 Vehicle styling | [ ] | [ ] | [ ] |
+| O6.4 Crafting at the workshop | [ ] | [ ] | [ ] |
+| O6.5 An ice garden | [ ] | [ ] | [ ] |
+| O6.6 Signature emote | [ ] | [ ] | [ ] |
+| O7.1 Daily tasks and a streak ★ | [ ] | [ ] | [ ] |
+| O7.2 The Flurry Times ★ | [ ] | [ ] | [ ] |
+| O7.3 Seasons ★ | [ ] | [ ] | [ ] |
+| O7.4 Friendship levels with townsfolk | [ ] | [ ] | [ ] |
+| O7.5 Pets that grow | [ ] | [ ] | [ ] |
+| O7.6 Achievements and titles, | [ ] | [ ] | [ ] |
+| O7.7 Rotating shop stock | [ ] | [ ] | [ ] |
+| O7.8 "While you were away" | [ ] | [ ] | [ ] |
+| O8.1 Townsfolk who remember ★ | [ ] | [ ] | [ ] |
+| O8.2 An AI town director ★ | [ ] | [ ] | [ ] |
+| O8.3 A safe chat filter ★ | [ ] | [ ] | [ ] |
+| O8.4 AI commentary | [ ] | [ ] | [ ] |
+| O8.5 Talk to townsfolk in your own words | [ ] | [ ] | [ ] |
+| O8.6 A pet that learns | [ ] | [ ] | [ ] |
+| O9.1 Badges you keep forever ★ | [ ] | [ ] | [ ] |
+| O9.2 Records that last ★ | [ ] | [ ] | [ ] |
+| O9.3 Your memories on Walrus ★ | [ ] | [ ] | [ ] |
+| O9.4 Trophies that grow | [ ] | [ ] | [ ] |
+| O9.5 Provably fair | [ ] | [ ] | [ ] |
+| O10.1 Footprints that stay ★ | [ ] | [ ] | [ ] |
+| O10.2 Breath clouds ★ | [ ] | [ ] | [ ] |
+| O10.3 Wildlife | [ ] | [ ] | [ ] |
+| O10.4 Music by place and time | [ ] | [ ] | [ ] |
+| O10.5 Townsfolk chatter | [ ] | [ ] | [ ] |
+| O10.6 Snow that reacts | [ ] | [ ] | [ ] |
+| O10.7 Accessibility | [ ] | [ ] | [ ] |
+| O11.1 A guided first day ★ | [ ] | [ ] | [ ] |
+| O11.2 One-click start | [ ] | [ ] | [ ] |
+| O11.3 A "What's on" board | [ ] | [ ] | [ ] |
+| **P Betting and buying power** | | | |
+| P1a What you can bet on | [ ] | [ ] | [ ] |
+| P1b Shared pools, 5% burned, live odds | [ ] | [ ] | [ ] |
+| P1c Flurry Tote booths and the phone Bets page | [ ] | [ ] | [ ] |
+| P1d Duels with held stakes | [ ] | [ ] | [ ] |
+| P1e Fair play (no betting on yourself, server results, anti-fixing) | [ ] | [ ] | [ ] |
+| P1f Limits (daily and per-bet caps, level gate, take a break, history) | [ ] | [ ] | [ ] |
+| P2a Gear with real stats, Basic to Legend | [ ] | [ ] | [ ] |
+| P2b Tuning and upgrades | [ ] | [ ] | [ ] |
+| P2c Consumables | [ ] | [ ] | [ ] |
+| P2d Open and Equal classes | [ ] | [ ] | [ ] |
+| P2e Real money (only if the owner says so) | [ ] | [ ] | [ ] |
 | **M Jobs** | | | |
 | M1 Every building staffed | [ ] | [ ] | [ ] |
 | M2 Player shift jobs | [ ] | [ ] | [ ] |
