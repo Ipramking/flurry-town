@@ -1,0 +1,72 @@
+# Checklist: the GTA pass
+
+Each part has three gates:
+- **Started:** someone (or some AI) has claimed it. Write the name next to it.
+- **Done:** built, with its checks passing.
+- **Audited:** someone else has checked it against the lane file.
+
+Nothing starts until the owner says go. Order: A and B, then C, G, D, E, F, with H alongside (H1 before E).
+
+| Part | Started | Done | Audited |
+|---|---|---|---|
+| **A Ground** | | | |
+| A1 Terrain pads (Wilds spots, mountain buildings; ski courses untouched) | [ ] | [ ] | [ ] |
+| A2 The cave set into the mountainside | [ ] | [ ] | [ ] |
+| A3 Every piece on its own ground | [ ] | [ ] | [ ] |
+| A4 Float check test (tools/float-check.mjs) | [ ] | [ ] | [ ] |
+| A5 Snow skirts | [ ] | [ ] | [ ] |
+| A6 Feet on slopes | [ ] | [ ] | [ ] |
+| **B Vehicles** | | | |
+| B0 Reproduce the spin (log, GIF) | [ ] | [ ] | [ ] |
+| B1 Wider turns, turn-rate cap, self-centring | [ ] | [ ] | [ ] |
+| B2 Handbrake slides | [ ] | [ ] | [ ] |
+| B3 Rider locked to the seat (local and remote) | [ ] | [ ] | [ ] |
+| B4 Chase camera, look back, cinematic cam | [ ] | [ ] | [ ] |
+| B5 Vehicle health, breakdown, respawn | [ ] | [ ] | [ ] |
+| B6 Plough, Patrol snowmobile, bus, second sled | [ ] | [ ] | [ ] |
+| **C Health and HUD** | | | |
+| C1 Health and `hurt()` | [ ] | [ ] | [ ] |
+| C2 Healing (regen to 60, food, clinic, sleep) | [ ] | [ ] | [ ] |
+| C3 Padding | [ ] | [ ] | [ ] |
+| C4 Warmth as the cold meter | [ ] | [ ] | [ ] |
+| C5 HUD cluster | [ ] | [ ] | [ ] |
+| C6 Hurt feedback | [ ] | [ ] | [ ] |
+| C7 Knocked out and caught screens | [ ] | [ ] | [ ] |
+| C8 Overhead bars | [ ] | [ ] | [ ] |
+| **G Gear and scuffles** | | | |
+| G1 Gear wheel and gear | [ ] | [ ] | [ ] |
+| G2 Aim with lock-on | [ ] | [ ] | [ ] |
+| G3 Melee combo | [ ] | [ ] | [ ] |
+| G4 Dodge roll | [ ] | [ ] | [ ] |
+| G5 Hit reactions | [ ] | [ ] | [ ] |
+| G6 Server rules | [ ] | [ ] | [ ] |
+| **D Heat and the Snow Patrol** | | | |
+| D1 Heat stars | [ ] | [ ] | [ ] |
+| D2 Patrol units by star level | [ ] | [ ] | [ ] |
+| D3 Losing them (search circle, hiding, Snow & Spray) | [ ] | [ ] | [ ] |
+| D4 Caught (fine, the Cooler) | [ ] | [ ] | [ ] |
+| D5 Patrol post and the Chief's bounties | [ ] | [ ] | [ ] |
+| D6 Fair play rules | [ ] | [ ] | [ ] |
+| **E Streets** | | | |
+| E1 Traffic | [ ] | [ ] | [ ] |
+| E2 Pedestrians react | [ ] | [ ] | [ ] |
+| E3 Borrowing a ride | [ ] | [ ] | [ ] |
+| E4 Snow bus | [ ] | [ ] | [ ] |
+| E5 Garage ("Snow & Spray") | [ ] | [ ] | [ ] |
+| E6 Parking stands | [ ] | [ ] | [ ] |
+| **F Missions** | | | |
+| F1 Mission framework | [ ] | [ ] | [ ] |
+| F2 Story arcs (Gang, Patrol rookie, Snowglobe Caper) | [ ] | [ ] | [ ] |
+| F3 Frostphone | [ ] | [ ] | [ ] |
+| F4 Side jobs (taxi, plough, rescues, bounties, parcels) | [ ] | [ ] | [ ] |
+| F5 Golden Flakes, stunt jumps, photo spots | [ ] | [ ] | [ ] |
+| F6 Big map, waypoint, GPS route | [ ] | [ ] | [ ] |
+| **H Refine** | | | |
+| H1 Plaza frame rate (before E) | [ ] | [ ] | [ ] |
+| H2 Vehicle radio | [ ] | [ ] | [ ] |
+| H3 Camera | [ ] | [ ] | [ ] |
+| H4 Animation pass | [ ] | [ ] | [ ] |
+| H5 Sound pass | [ ] | [ ] | [ ] |
+| H6 Save carried items | [ ] | [ ] | [ ] |
+| H7 Known gaps | [ ] | [ ] | [ ] |
+| H8 Settings menu | [ ] | [ ] | [ ] |

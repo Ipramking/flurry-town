@@ -727,6 +727,8 @@ Each step ends in something to play, in my copy first.
 
 ---
 
+**Next, planned 2026-11-23 (no code yet): the GTA pass** — nothing floats, vehicles without the spin, a health bar, heat and the Snow Patrol, traffic, missions and more. Plan, lanes and checklist: [docs/gta/README.md](gta/README.md).
+
 ## 11. Build order
 
 Each phase ends with a build the owner can play. Phases are merged into the owner's copy when the owner
