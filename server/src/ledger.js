@@ -135,6 +135,11 @@ export class Ledger extends DurableObject {
     // homes: the plot each wallet has bought in each town room (one each per room; Igloo Estates sells them)
     this.sql.exec('CREATE TABLE IF NOT EXISTS homes (room TEXT NOT NULL, id INTEGER NOT NULL, addr TEXT NOT NULL, name TEXT, at INTEGER NOT NULL, PRIMARY KEY (room, id))');
     this.sql.exec('CREATE TABLE IF NOT EXISTS trophies (addr TEXT NOT NULL, key TEXT NOT NULL, rank INTEGER NOT NULL DEFAULT 0, at INTEGER NOT NULL, PRIMARY KEY (addr, key))');
+    // the world remembers (GTA pass, lane I): where each wallet's vehicles were left, where they were themselves, and what
+    // they were carrying
+    this.sql.exec('CREATE TABLE IF NOT EXISTS belongings (addr TEXT NOT NULL, kind TEXT NOT NULL, x REAL NOT NULL, z REAL NOT NULL, ry REAL NOT NULL, hp REAL NOT NULL, at INTEGER NOT NULL, PRIMARY KEY (addr, kind))');
+    this.sql.exec('CREATE TABLE IF NOT EXISTS spots (addr TEXT PRIMARY KEY, x REAL NOT NULL, z REAL NOT NULL, ry REAL NOT NULL, at INTEGER NOT NULL)');
+    this.sql.exec('CREATE TABLE IF NOT EXISTS carried (addr TEXT NOT NULL, item TEXT NOT NULL, n INTEGER NOT NULL, PRIMARY KEY (addr, item))');
     // replays waiting to go to Walrus (then their board post goes on-chain with the blob id)
     this.sql.exec('CREATE TABLE IF NOT EXISTS replay_queue (id INTEGER PRIMARY KEY AUTOINCREMENT, op TEXT NOT NULL, tries INTEGER NOT NULL DEFAULT 0, at INTEGER NOT NULL)');
     try {
@@ -600,6 +605,29 @@ export class Ledger extends DurableObject {
     if (won > 0) balance = (await this.earn(addr, name, won, 'lucky', { uncapped: true })).flakes;
     const trophy = PRIZES[draw.slot].weight / TOTAL <= 0.01 ? await this.award(addr, name, 'jackpot') : null;
     return { ok: true, slot: draw.slot, flakes: won, item, roll: draw.roll, digest: draw.digest, balance, spinsLeft: SPINS_PER_DAY - used - 1, owned: await this.owned(addr), trophies: trophy ? [trophy] : [] };
+  }
+
+  // what the world remembers for a wallet (lane I): { vehicles: [{ kind, x, z, ry, hp }], spot: { x, z, ry } | null,
+  // carried: { item: n } }
+  async remembered(addr) {
+    const vehicles = this.sql.exec('SELECT kind, x, z, ry, hp FROM belongings WHERE addr = ?', addr).toArray();
+    const spot = this.sql.exec('SELECT x, z, ry FROM spots WHERE addr = ?', addr).toArray()[0] ?? null;
+    const carried = Object.fromEntries(this.sql.exec('SELECT item, n FROM carried WHERE addr = ?', addr).toArray().map((r) => [r.item, r.n]));
+    return { vehicles, spot, carried };
+  }
+
+  // remember some of it: { vehicles: [{ kind, x, z, ry, hp }], spot: { x, z, ry }, carried: { item: n } }
+  async remember(addr, { vehicles = null, spot = null, carried = null } = {}) {
+    const now = Date.now();
+    for (const v of vehicles ?? []) {
+      this.sql.exec('INSERT INTO belongings (addr, kind, x, z, ry, hp, at) VALUES (?, ?, ?, ?, ?, ?, ?) ON CONFLICT(addr, kind) DO UPDATE SET x = excluded.x, z = excluded.z, ry = excluded.ry, hp = excluded.hp, at = excluded.at', addr, String(v.kind), Number(v.x), Number(v.z), Number(v.ry) || 0, Number(v.hp) || 100, now);
+    }
+    if (spot) this.sql.exec('INSERT INTO spots (addr, x, z, ry, at) VALUES (?, ?, ?, ?, ?) ON CONFLICT(addr) DO UPDATE SET x = excluded.x, z = excluded.z, ry = excluded.ry, at = excluded.at', addr, Number(spot.x), Number(spot.z), Number(spot.ry) || 0, now);
+    if (carried) {
+      this.sql.exec('DELETE FROM carried WHERE addr = ?', addr);
+      for (const [item, n] of Object.entries(carried)) if (n > 0) this.sql.exec('INSERT INTO carried (addr, item, n) VALUES (?, ?, ?)', addr, String(item).slice(0, 40), Math.min(999, Math.floor(n)));
+    }
+    return { ok: true };
   }
 
   async owned(addr) {

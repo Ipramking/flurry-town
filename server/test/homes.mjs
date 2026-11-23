@@ -3,8 +3,9 @@
 // - everyone in town hears about it (their igloo goes up)
 // - gear costs Flakes once; a sled you buy is parked at your door, and only you can ride it
 // - guests can't buy
+import { doorOf } from '../../shared/townsfolk.js';
 import { Ed25519Keypair } from '@mysten/sui/keypairs/ed25519';
-import { PLOTS, PLOT_SIZES } from '../../shared/village.js';
+import { PLOTS, PLOT_SIZES, SERVICES } from '../../shared/village.js';
 
 const API = process.env.API ?? 'http://127.0.0.1:8788';
 const ORIGIN = process.env.ORIGIN ?? 'http://localhost:5174';
@@ -75,7 +76,7 @@ a.send({ t: 'buyHome', id: p2.id });
 r = await w;
 ok(r && !r.ok, `Ana can't buy a second igloo here: "${r?.error}"`);
 
-// Ana buys a sled: it's parked at her door, and only she can ride it
+// Ana buys a sled: it waits outside the Powder Garage, ready to ride (lane I), and only she can ride it
 const parked = b.next('vehadd');
 w = a.next('shop');
 await sleep(900);
@@ -84,8 +85,8 @@ r = await w;
 ok(r?.ok, `Ana buys a sled (120 Flakes): ${r?.error ?? 'ok'}`);
 const v = (await parked)?.v;
 ok(v && v[1] === 'sled' && v[7] === 'Ana', `her sled is parked for everyone to see (${v ? `${v[2]}, ${v[3]}` : 'not seen'})`);
-const door = p1;
-ok(v && Math.hypot(v[2] - door.x, v[3] - door.z) < 14, 'by her new igloo');
+const garage = doorOf(SERVICES.find((q) => q.key === 'garage'), 3.2);
+ok(v && Math.hypot(v[2] - garage.x, v[3] - garage.z) < 6, 'waiting outside the Powder Garage');
 // Bo walks up and tries to ride it
 if (v) {
   let bx = 0;

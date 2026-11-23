@@ -27,6 +27,7 @@ export const VehicleMethods = {
 
   // poof: it's gone for a few minutes; whoever was on it is thrown clear (their client plays the tumble)
   breakVehicle(v) {
+    this.lentBroken?.(v); // a borrowed one: its owner won't be pleased (lane I)
     const p = v.rider ? [...this.players.values()].find((q) => q.id === v.rider) : null;
     if (p) p.v = null;
     v.rider = 0;
@@ -45,7 +46,7 @@ export const VehicleMethods = {
       if (v.owner) {
         const owner = [...this.players.values()].find((q) => q.id === v.owner);
         if (!owner) continue; // they've gone home, and it went with them
-        Object.assign(v, this.parkSpot(owner, v.kind === 'sled' ? 1 : 0));
+        Object.assign(v, v.lastParked ?? this.parkSpot(owner, v.kind === 'sled' ? 1 : 0)); // where you last left it
       } else if (v.home) Object.assign(v, v.home);
       Object.assign(v, { hp: VEH_HP, broken: false, rider: 0 });
       this.vehicles.set(v.id, v);

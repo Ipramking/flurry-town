@@ -49,6 +49,8 @@ const walk = async (tx, tz, stop = 0) => {
   }
 };
 await walk(row[2], row[3], 1.2);
+// (a townsfolk's ride: as if you'd asked and they'd said yes)
+await fetch(`${API}/dev/lend?room=town-1&id=${row[0]}&to=${me}`);
 send({ t: 'mount', id: row[0] });
 const on = await until(() => inbox.find((m) => m.t === 'veh' && m.id === row[0] && m.rider === me));
 ok(!!on, 'got on it');

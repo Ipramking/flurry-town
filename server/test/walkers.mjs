@@ -9,6 +9,8 @@ const ok = (c, msg) => {
   if (!c) process.exitCode = 1;
 };
 const { room } = await (await fetch(`${API}/join`, { headers: { Origin: ORIGIN } })).json();
+// noon on the townsfolk's clock (at night they're home in bed, and nobody's about to watch)
+await fetch(`${API}/dev/clock?room=${room}&h=12`).catch(() => {});
 const ws = new WebSocket(`${API.replace(/^http/, 'ws')}/ws?room=${room}`, { headers: { Origin: ORIGIN } });
 let welcome = null;
 const frames = [];
@@ -24,6 +26,7 @@ const park = setInterval(() => ws.send(JSON.stringify({ t: 'move', x: 0, z: 40, 
 await new Promise((r) => setTimeout(r, SECONDS * 1000));
 clearInterval(park);
 ws.close();
+await fetch(`${API}/dev/clock?room=${room}&h=clear`).catch(() => {});
 
 const bots = new Set((welcome?.players ?? []).filter((p) => p.npc).map((p) => p.id));
 const snow = new Set((welcome?.npcs ?? []).map((n) => n.id));

@@ -85,6 +85,7 @@ const veh = SPAWNS.find((s) => s.kind === 'snowmobile' && s.id === 2);
 await A.walk(veh.x - 10, veh.z, 0, 'walk');
 const B = await join('Driver', 0, 30);
 await B.walk(veh.x + 1.2, veh.z, 0);
+await fetch(`${API}/dev/lend?room=town-1&id=${veh.id}&to=${B.welcome.id}`); // (as if they'd asked)
 B.send({ t: 'mount', id: veh.id });
 await B.until(() => B.inbox.find((m) => m.t === 'veh' && m.id === veh.id && m.rider === B.welcome.id));
 n = A.inbox.length;

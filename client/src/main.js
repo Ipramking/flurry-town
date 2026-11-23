@@ -338,6 +338,7 @@ async function boot() {
   const lerpAng = (a, b, t) => a + Math.atan2(Math.sin(b - a), Math.cos(b - a)) * t;
   tracks.groundAt = groundAt;
   let airborne = false;
+  let firstVisit = true; // this page's first time joining the town (a reconnect after a blip isn't)
   let rideCam = null; // the camera distance to go back to after a ride
   // riding views (V cycles them): the chase cam, further back, and low and close
   const RIDE_VIEWS = [{ dist: 10.5, name: 'Chase' }, { dist: 16, name: 'Far' }, { dist: 5.5, pitch: 0.06, name: 'Low' }];
@@ -516,7 +517,7 @@ async function boot() {
       /* offline: stays town-1 and the connect below fails fast */
     }
     const at = player ? { x: player.root.position.x, z: player.root.position.z } : {};
-    const welcome = await net.connect(`${WS}/ws?room=${room}`, { t: 'hello', token: who.token ?? null, name: who.name, fur: prefs.fur, acc: prefs.acc, paint: stored('ft.paint') ?? 'Red', tz: localZone(), ...at });
+    const welcome = await net.connect(`${WS}/ws?room=${room}`, { t: 'hello', token: who.token ?? null, name: who.name, fur: prefs.fur, acc: prefs.acc, paint: stored('ft.paint') ?? 'Red', tz: localZone(), fresh: firstVisit, ...at });
     if (!welcome) {
       hud.setOnline(0, false);
       hud.toast('Town server offline: exploring solo');
@@ -526,6 +527,14 @@ async function boot() {
     for (const n of welcome.npcs ?? []) snowmen.add(n);
     ride.stop();
     vehicles.me = welcome.you.name;
+    vehicles.myId = welcome.id;
+    // back where you logged out last time (lane I: the server remembers it, and picks somewhere safe if that was the Wilds)
+    if (firstVisit && welcome.spot && player && !P.has('at')) {
+      player.root.position.set(welcome.spot.x, groundAt(welcome.spot.x, welcome.spot.z), welcome.spot.z);
+      player.root.rotation.y = welcome.spot.ry;
+      follow.yaw = welcome.spot.ry + Math.PI;
+    }
+    firstVisit = false;
     vehicles.set(welcome.vehicles);
     owned = new Set(welcome.you.owned ?? []);
     myFlakes = welcome.balance ?? 0;
@@ -720,6 +729,15 @@ async function boot() {
       rideCam.pitch = follow.pitch;
       rideView = 0;
     }
+  });
+  // borrowing (lane I): a townsfolk lent you their ride, or took it back
+  net.on('vehlend', (m) => {
+    vehicles.lend(m.id, m.to);
+    const v = vehicles.map.get(m.id);
+    if (v && m.to === net.id) hud.toast(`You can ride ${v.owner}'s ${v.kind}: it's beside their igloo. Bring it back within ten minutes!`, 4200);
+  });
+  net.on('vehtaken', (m) => {
+    if (ride.v && ride.v.id === m.id && player && ride.phase === 'go') throwOff();
   });
   // vehicle health (lane B5): dents, and breaking down in a poof
   net.on('vehhp', (m) => vehicles.setHp(m.id, m.hp));
@@ -1561,6 +1579,8 @@ async function boot() {
           dots.push({ x: q.x, z: q.z, kind: r.npc ? 'yeti' : 'player' });
         }
         for (const it of markers.items.values()) dots.push({ x: it.x, z: it.z, kind: 'item' });
+        // your own rides (and one you've borrowed): always on the map, pinned to the rim when far
+        for (const v of vehicles.map.values()) if (!v.rider && ((!v.npc && v.owner === vehicles.me) || (v.npc && v.lentTo === net.id))) dots.push({ x: v.x, z: v.z, kind: 'ride' });
         const goal = quest?.goal ? npcPos(quest.goal) : null;
         if (goal) dots.push({ x: goal.x, z: goal.z, kind: 'goal' });
         minimap.draw({ x: pp.x, z: pp.z, ry: player.root.rotation.y }, dots, time);
@@ -1598,8 +1618,11 @@ async function boot() {
           player.to(ride.v.kind === 'sled' ? 'standup' : 'dismount', { once: true, fade: 0.1 });
         } else if (ride.phase === 'go' && Math.abs(ride.speed) >= 6 && input.consume('KeyF')) hud.toast('Slow down first (S)', 1200);
       } else if (wheels && !atDoor) {
-        prompt = `Press F · Ride the ${wheels.kind}`;
-        if (input.consume('KeyF') && !hud.chatOpen && net.ready) net.send({ t: 'mount', id: wheels.id });
+        if (wheels.npc && wheels.lentTo !== net.id) prompt = `${wheels.owner}'s ${wheels.kind} · ask ${wheels.owner} if you can borrow it`;
+        else {
+          prompt = `Press F · Ride ${wheels.npc ? `${wheels.owner}'s ${wheels.kind}` : `the ${wheels.kind}`}`;
+          if (input.consume('KeyF') && !hud.chatOpen && net.ready) net.send({ t: 'mount', id: wheels.id });
+        }
       } else if (atDoor) {
         prompt = 'Press E · Lucky Igloo';
         if (input.consume('KeyE') && !hud.chatOpen) {

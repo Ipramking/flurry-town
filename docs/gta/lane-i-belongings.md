@@ -18,18 +18,18 @@ straight away; and the world remembers where you left things.
 
 ## Parts
 
-- [ ] **I1 Town vehicles live at their owners' homes.**
+- [x] **I1 Town vehicles live at their owners' homes.**
   - Every town vehicle belongs to a townsfolk: about 16 home owners, the cabin folk and some shopkeepers.
   - It's parked in a spot beside their house: side of the door, facing the road, on a flattened pad (lane A).
   - The 11 loose spawns at the gates, plaza and mountain go. Shared stands stay only for the bus and the Patrol.
   - Owners use their vehicle in their routine (lane E1). They drive to work in the morning and park beside the shop,
     drive home in the evening and park beside the house, and leave it at home in bad weather.
   - Wherever it is, it's theirs, and borrowing it means asking them (lane E3).
-- [ ] **I2 Buy it, ride it.**
+- [x] **I2 Buy it, ride it.**
   - Buying at the gear shop puts your new vehicle right outside the shop door, facing the road, with a prompt:
     "Your new snowmobile is outside: hop on!"
   - It's yours from that moment: locked to everyone else, in your paint, on your minimap.
-- [ ] **I3 The world remembers where you left things.** Saved in the ledger, so it survives logging off, reloading,
+- [x] **I3 The world remembers where you left things.** Saved in the ledger, so it survives logging off, reloading,
   changing towns and server restarts.
 
   | Thing | What's remembered |
@@ -50,13 +50,13 @@ straight away; and the world remembers where you left things.
   - The Frostphone has a "My things" page (lane F3): where they are, and "Bring it to me".
   - "Bring it to me": the garage drives it to the nearest road near you in about 30 seconds. It's free, but not while
     you have heat (lane D).
-- [ ] **I5 Keeping the town tidy.**
+- [x] **I5 Keeping the town tidy.**
   - A vehicle left blocking a door, a gate, a road crossing or the plaza is moved to the nearest proper parking spot
     after you log off, still close to where you left it.
   - One left inside places where vehicles don't belong (the ski runs, inside a building's footprint, the Games Hall) is
     moved to the nearest legal spot.
   - You'll find it nearby, with a note on the phone: "Moved off the gate, it's just round the side."
-- [ ] **I6 Server and ledger.**
+- [x] **I6 Server and ledger.**
   - A `belongings` table: owner, kind, sku, x, z, heading, paint, health, updated-at.
   - Your last spot goes on your profile (x, z, heading).
   - Saved when you get off, when you leave, and every 30 seconds while you ride.
@@ -87,3 +87,29 @@ leave and join), server/src/ledger.js (belongings, last spot), Durable Object st
 - **Borrowed rides:** left out, the owner fetches it.
 - **Tidying:** blocked spots get moved.
 - **Town vehicles:** every one is parked beside its owner's house at night (screenshot of a home with its sled).
+
+## Done (2026-11-23)
+
+- **I1, and the core of E3:**
+  - 16 town vehicles, each belonging to a townsfolk and parked beside their igloo (shared/vehicles.js FLEET).
+  - Mayor Plume and Mortimer never lend.
+  - Hopping on someone else's ride without asking is refused ("Ask Mochi if you can borrow it").
+  - Asking happens in conversation ("Could I borrow your sled?"), using their standing with you: a yes, "do me a
+    favour first" (strangers, when they have a job for you), "not after what you did!", or never.
+  - Bring it back beside their igloo within ten minutes and they thank you (and like you a little more). Late, or
+    broken, and they're cross.
+  - An overdue ride is fetched home: for now it goes straight back, rather than its owner walking over for it.
+- **I2:** a vehicle you buy waits outside the Powder Garage, ready to ride.
+- **I3:**
+  - Your rides are remembered where you left them (and their dents).
+  - You come back where you logged out (or by the nearest campfire, if that was among the Wilds' camps).
+  - What you carry (logs, Wilds finds) is kept.
+  - The town's fires and woodpiles are saved in its own storage.
+  - Wallets only: guests start fresh each visit.
+- **I4 (part):** your rides (and a borrowed one) show as green dots on the minimap, pinned to its edge when far. The
+  phone's "My things" and "Bring it to me" come with lane J.
+- **I5:** a vehicle left across a door, a gate, the plaza or a ski run is moved a few metres when its spot is saved.
+- **I6:** a ledger with `belongings`, `spots` and `carried` tables; your own vehicles keep the same id every
+  visit (from your address).
+- **Test:** `server/test/belongings.mjs` (14 checks: asking, a favour, a return, an overdue fetch, buy-and-ride, and
+  coming back to your spot, your log and your sled). Test hook: `/dev/lend`.

@@ -10,6 +10,7 @@ export const CampMethods = {
     const now = Date.now();
     // the day starts with every fire going (the bandits keep theirs roaring) and every woodpile full
     this.fires = FIRES.map((f) => ({ ...f, until: now + (f.kind === 'bandit' ? MAX_LOGS : 2) * LOG_MS, pile: PILE_MAX, restock: 0 }));
+    this.applySavedTown?.(); // as they were when the town last saved (lane I)
   },
 
   fireRows() {

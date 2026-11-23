@@ -107,6 +107,14 @@ export default {
         return json(r, 200, cors);
       }
 
+      // test hook for local runs only: lend a townsfolk's vehicle (id) to a player (to: their id; 0 takes it back)
+      if (url.pathname === '/dev/lend' && env.DEV_TOOLS === '1' && ['127.0.0.1', 'localhost'].includes(url.hostname)) {
+        const room = url.searchParams.get('room') ?? 'town-1';
+        if (!/^town-\d{1,3}$/.test(room)) return json({ error: 'bad room' }, 400, cors);
+        const r = await env.TOWN.get(env.TOWN.idFromName(room)).forceLend(Number(url.searchParams.get('id')), Number(url.searchParams.get('to') ?? 0), Number(url.searchParams.get('ms') ?? 0));
+        return json(r, 200, cors);
+      }
+
       // test hook for local runs only: how long a vehicle breakdown lasts in a town room (ms=…, or clear for 3 minutes)
       if (url.pathname === '/dev/wrecks' && env.DEV_TOOLS === '1' && ['127.0.0.1', 'localhost'].includes(url.hostname)) {
         const room = url.searchParams.get('room') ?? 'town-1';

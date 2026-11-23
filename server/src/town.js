@@ -22,12 +22,13 @@ import { VILLAGE_R, PLOTS, PLOT_SIZES, SERVICES } from '../../shared/village.js'
 import { CampMethods } from './camps.js';
 import { VehicleMethods, VEH_HP } from './vehiclehp.js';
 import { HealthMethods } from './health.js';
+import { BelongingsMethods } from './belongings.js';
 import { HP_MAX } from '../../shared/health.js';
 import { seatsOf } from '../../shared/camps.js';
 import { FOES, SPAWNS as FOE_SPAWNS, BANDIT_CAMPS, LOOT, WARM_MAX, CLINIC_FEE, BANDIT_PINCH, RESPAWN_MS, SAFE_R } from '../../shared/wilds.js';
 import { doorOf } from '../../shared/townsfolk.js';
 import { SHOP_SKU } from '../../shared/shop.js';
-import { SPAWNS, MOUNT_RANGE } from '../../shared/vehicles.js';
+import { SPAWNS, MOUNT_RANGE, vehicleId } from '../../shared/vehicles.js';
 import { ROADS } from '../../shared/worldmap.js';
 
 // living streets: townsfolk out walking the roads, and a few riding snowmobiles along them
@@ -103,7 +104,9 @@ export class TownRoom extends DurableObject {
     this.snowmen = [];
     this._bodies = [];
     // snowmobiles and sleds: where each is parked, and who's riding it (0: nobody)
-    this.vehicles = new Map(SPAWNS.map((v) => [v.id, { ...v, rider: 0, hp: VEH_HP, home: { x: v.x, z: v.z, ry: v.ry } }]));
+    // the townsfolk's own vehicles, each beside its owner's igloo (shared/vehicles.js FLEET: lane I)
+    this.vehicles = new Map(SPAWNS.map((v) => [v.id, { ...v, rider: 0, hp: VEH_HP, lentTo: 0, home: { x: v.x, z: v.z, ry: v.ry } }]));
+    ctx.blockConcurrencyWhile(() => this.loadTown()); // the fires and woodpiles as the town last saved them
     this.quests = new Map(); // player id -> active job
     this.guestStanding = new Map(); // `${npc}|${playerId}` -> standing (guests are remembered for the session only)
     this.nextId = 1;
@@ -184,6 +187,7 @@ export class TownRoom extends DurableObject {
 
   stopWorldIfEmpty() {
     if (this.players.size === 0 && this.timer) {
+      this.saveTown();
       clearInterval(this.timer);
       this.timer = null;
     }
@@ -213,6 +217,7 @@ export class TownRoom extends DurableObject {
       this.warmUp();
       this.tickCamps(now);
       this.tickVehicles(now);
+      this.tickBelongings(now);
     }
     if (this.ticks % 50 === 0) this.sweepLoot(now);
     const p = [];
@@ -942,6 +947,7 @@ export class TownRoom extends DurableObject {
       const v = this.vehicles.get(Number(m.id));
       if (!v || v.rider || p.v || Math.hypot(v.x - p.x, v.z - p.z) > MOUNT_RANGE + 1.5) return;
       if (v.owner && v.owner !== p.id) return this.send(ws, { t: 'toast', text: `That's ${v.ownerName}'s ${v.kind}.` });
+      if (v.npc && v.lentTo !== p.id) return this.send(ws, { t: 'toast', text: `That's ${v.npcName}'s ${v.kind}. Ask ${v.npcName} if you can borrow it.` });
       v.rider = p.id;
       p.v = v.id;
       this.broadcast({ t: 'veh', id: v.id, rider: p.id, x: r2(v.x), z: r2(v.z), ry: r2(v.ry) });
@@ -1061,6 +1067,7 @@ export class TownRoom extends DurableObject {
       }
     }
     this.healthInit(p); // full Health (and padding, if you own a vest)
+    await this.loadRemembered(p); // where you were, your rides, what you were carrying (lane I)
     Object.assign(p, allowedLook(m.fur, m.acc, p.owned)); // you can only wear what's free or yours
     // reconnecting after a blip: carry on from where you were (anywhere inside the town)
     const sx = Number(m.x);
@@ -1069,6 +1076,9 @@ export class TownRoom extends DurableObject {
       p.x = sx;
       p.z = sz;
     }
+    // a fresh visit: back where you logged out (somewhere safe, if that was out among the Wilds' camps)
+    const spot = m.fresh ? this.safeSpot(p.remembered?.spot) : null;
+    if (spot) Object.assign(p, { x: spot.x, z: spot.z, ry: spot.ry });
     this.players.set(id, p);
     ws.serializeAttachment(this.attachment(p));
     this.startWorld();
@@ -1111,6 +1121,7 @@ export class TownRoom extends DurableObject {
       fires: this.fireRows(),
       logs: p.logs ?? 0,
       checkpoint: p.checkpoint ?? null,
+      spot: spot ? { x: r2(spot.x), z: r2(spot.z), ry: r2(spot.ry) } : null,
       room: this.room,
     });
     this.broadcast({ t: 'join', ...this.look(p) }, ws);
@@ -1120,7 +1131,7 @@ export class TownRoom extends DurableObject {
 
   // a vehicle for the client: [id, kind, x, z, ry, rider, paint, owner's name]
   vehRow(v) {
-    return [v.id, v.kind, r2(v.x), r2(v.z), r2(v.ry), v.rider, v.paint ?? null, v.ownerName ?? null, Math.round(v.hp ?? VEH_HP)];
+    return [v.id, v.kind, r2(v.x), r2(v.z), r2(v.ry), v.rider, v.paint ?? null, v.ownerName ?? v.npcName ?? null, Math.round(v.hp ?? VEH_HP), v.npc ?? null, v.lentTo ?? 0];
   }
 
   // the homes in this town for one player: [[plot id, owner's name, is it yours]]
@@ -1139,14 +1150,16 @@ export class TownRoom extends DurableObject {
   }
 
   // your own snowmobile and sled (bought at the Powder Garage): parked for you while you're in town
-  parkGear(p, paint = 'Red') {
+  parkGear(p, paint = 'Red', { justBought = null } = {}) {
     const kinds = ['snowmobile', 'sled'].filter((k) => p.owned?.has(`gear:${k}`));
     kinds.forEach((kind, k) => {
-      const id = 5000 + p.id * 2 + (kind === 'sled' ? 1 : 0);
+      const id = p.addr ? vehicleId(p.addr, kind) : 5000 + p.id * 2 + (kind === 'sled' ? 1 : 0);
       if (this.vehicles.has(id)) return;
-      const at = this.parkSpot(p, k);
+      // a new one waits outside the Powder Garage; yours are where you left them; otherwise by your door (or the inn)
+      const saved = p.remembered?.vehicles?.find((r) => r.kind === kind);
+      const at = kind === justBought ? this.garageSpot(kind) : saved ? { x: saved.x, z: saved.z, ry: saved.ry } : this.parkSpot(p, k);
       const ok = paint === 'Red' || p.owned.has(`paint:${paint}`);
-      const v = { id, kind, ...at, rider: 0, owner: p.id, ownerName: p.name, paint: kind === 'snowmobile' ? (ok ? paint : 'Red') : null, hp: VEH_HP };
+      const v = { id, kind, ...at, rider: 0, owner: p.id, ownerName: p.name, paint: kind === 'snowmobile' ? (ok ? paint : 'Red') : null, hp: saved?.hp ?? VEH_HP, lastParked: { ...at } };
       this.vehicles.set(id, v);
       this.broadcast({ t: 'vehadd', v: this.vehRow(v) }, p.ws);
       if (p.ws) this.send(p.ws, { t: 'vehadd', v: this.vehRow(v) });
@@ -1165,6 +1178,7 @@ export class TownRoom extends DurableObject {
 
   // you've left: your own vehicles go home with you
   unparkGear(p) {
+    this.rememberVehicles(p);
     for (const [id, v] of this.vehicles) {
       if (v.owner !== p.id) continue;
       this.vehicles.delete(id);
@@ -1231,7 +1245,10 @@ export class TownRoom extends DurableObject {
       p.owned = new Set(r.owned);
       this.send(ws, { t: 'bal', n: r.flakes });
       const item = SHOP_SKU[sku];
-      if (item?.kind === 'snowmobile' || item?.kind === 'sled') this.parkGear(p);
+      if (item?.kind === 'snowmobile' || item?.kind === 'sled') {
+        this.parkGear(p, 'Red', { justBought: item.kind });
+        this.send(ws, { t: 'toast', text: `Your new ${item.kind} is waiting outside the Powder Garage: hop on!` });
+      }
       if (item?.kind === 'paint') this.repaint(p, item.color);
     }
     this.send(ws, { t: 'shop', ...r, sku, owned: [...(p.owned ?? [])] });
@@ -1415,6 +1432,8 @@ export class TownRoom extends DurableObject {
     } else if (await this.jobAvailable(p, key)) {
       choices.push(['job', 'Any jobs for me?']);
     }
+    const ride = this.fleetOf(key);
+    if (ride && !ride.broken) choices.push(['borrow', ride.lentTo === p.id ? `About your ${ride.kind}...` : `Could I borrow your ${ride.kind}?`]);
     choices.push(['news', "What's the news?"]);
     if (!p.guest || p.flakes >= 5) choices.push(['gift', 'Give 5 Flakes']);
     choices.push(['bye', 'Bye!']);
@@ -1434,6 +1453,7 @@ export class TownRoom extends DurableObject {
       this.send(ws, { t: 'npc', npc: key, name: def.name, line: text, choices, mood });
     };
     const q = this.quests.get(p.id);
+    if (c === 'borrow') return this.borrow(ws, p, key, say);
     if (c === 'job') {
       const job = q ? null : await this.jobAvailable(p, key);
       if (!job) return say("That's all for today. Come back tomorrow!");
@@ -1901,12 +1921,14 @@ export class TownRoom extends DurableObject {
     }
     Object.assign(v, { rider: 0, x, z, ry });
     this.broadcast({ t: 'veh', id: v.id, rider: 0, x: r2(v.x), z: r2(v.z), ry: r2(v.ry) });
+    this.afterDismount(p, v); // a borrowed ride brought home; your own remembered where you left it
   }
 
   drop(ws) {
     const p = this.byWs(ws);
     if (!p) return;
     this.dismount(p); // leaving on a vehicle parks it where you were
+    this.rememberMe(p); // where you were and what you carry, for next time
     this.unparkGear(p);
     this.players.delete(p.id);
     this.quests.delete(p.id);
@@ -1920,3 +1942,4 @@ export class TownRoom extends DurableObject {
 Object.assign(TownRoom.prototype, CampMethods); // campfires: server/src/camps.js
 Object.assign(TownRoom.prototype, VehicleMethods); // vehicle health: server/src/vehiclehp.js
 Object.assign(TownRoom.prototype, HealthMethods); // Health, falls, being run over, the counters: server/src/health.js
+Object.assign(TownRoom.prototype, BelongingsMethods); // borrowing, buying, remembering: server/src/belongings.js

@@ -258,11 +258,18 @@ export class Vehicles {
   }
 
   // one more (someone's own snowmobile or sled, parked at their door)
-  add([id, kind, x, z, ry, rider, paint = null, owner = null, hp = 100]) {
+  // a row: [id, kind, x, z, ry, rider, paint, owner (a name), hp, npc (a townsfolk owner's key), lentTo (a player id)]
+  add([id, kind, x, z, ry, rider, paint = null, owner = null, hp = 100, npc = null, lentTo = 0]) {
     this.remove(id);
     const mesh = this.model(kind, id, paint);
     this.scene.add(mesh);
-    this.map.set(id, { id, kind, x, z, ry, rider, paint, owner, hp, mesh, pitch: 0, roll: 0, mark: null });
+    this.map.set(id, { id, kind, x, z, ry, rider, paint, owner, hp, npc, lentTo, mesh, pitch: 0, roll: 0, mark: null });
+  }
+
+  // a townsfolk lent theirs out (to: a player id, or 0 when it's home again)
+  lend(id, to) {
+    const v = this.map.get(id);
+    if (v) v.lentTo = to;
   }
 
   // its health, from the server (lane B5): under 50 a snowmobile smokes, under 25 it sputters
@@ -318,11 +325,11 @@ export class Vehicles {
     if (m.x !== undefined) Object.assign(v, { x: m.x, z: m.z, ry: m.ry });
   }
 
-  // the free vehicle you're standing by
+  // the vehicle you're standing by: one nobody's on (townsfolk's ones too: theirs need asking for first)
   nearFree(p) {
     let best = null;
     for (const v of this.map.values()) {
-      if (v.rider || (v.owner && v.owner !== this.me)) continue; // someone else's own snowmobile or sled
+      if (v.rider || (!v.npc && v.owner && v.owner !== this.me)) continue; // another player's own snowmobile or sled
       const d = Math.hypot(v.x - p.x, v.z - p.z);
       if (d < MOUNT_RANGE && (!best || d < best.d)) best = { v, d };
     }

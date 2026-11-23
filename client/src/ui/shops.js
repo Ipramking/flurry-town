@@ -97,7 +97,7 @@ export class ShopPanel {
       };
       html += '<div class="wr-label">Boards and skis <span>(for the mountain runs)</span></div><div class="wr-grid">';
       html += GEAR.filter((g) => g.kind === 'board' || g.kind === 'skis').map(item).join('');
-      html += '</div><div class="wr-label">Rides <span>(parked at your door while you\'re in town)</span></div><div class="wr-grid">';
+      html += '</div><div class="wr-label">Rides <span>(waiting outside when you buy one; remembered wherever you leave it)</span></div><div class="wr-grid">';
       html += GEAR.filter((g) => g.kind === 'sled' || g.kind === 'snowmobile').map(item).join('');
       html += '</div>';
       if (st.owned.has('gear:snowmobile')) {
@@ -166,7 +166,7 @@ export class ShopPanel {
     if (state?.owned) this.state.owned = new Set(state.owned);
     this.render();
     if (m.t === 'home') this.say(m.ok ? `Plot ${m.id} is yours! Your igloo is going up on the Igloo Ring.` : m.error, m.ok ? 'good' : 'warn');
-    else if (m.ok) this.say(`${SHOP_SKU[m.sku]?.name ?? 'It'} is yours!${SHOP_SKU[m.sku]?.kind === 'snowmobile' || SHOP_SKU[m.sku]?.kind === 'sled' ? ' It\'s parked at your door.' : ''}`, 'good');
+    else if (m.ok) this.say(`${SHOP_SKU[m.sku]?.name ?? 'It'} is yours!${SHOP_SKU[m.sku]?.kind === 'snowmobile' || SHOP_SKU[m.sku]?.kind === 'sled' ? ' It\'s waiting outside: hop on!' : ''}`, 'good');
     else this.say(m.error ?? 'That did not work.', 'warn');
   }
 }

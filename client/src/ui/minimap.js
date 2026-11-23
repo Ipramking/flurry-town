@@ -210,10 +210,11 @@ export class Minimap {
       player: ['#2f6bd1', 9],
       item: ['#ffd27a', 10 + Math.sin(time * 6) * 3],
       goal: ['#ffd27a', 12 + Math.sin(time * 6) * 3],
+      ride: ['#5fd38a', 10],
     };
     for (const d of dots) {
       const far = Math.hypot(d.x - me.x, d.z - me.z) > R - 2;
-      if (far && d.kind !== 'goal' && d.kind !== 'item') continue; // only the things you're after pin to the rim
+      if (far && d.kind !== 'goal' && d.kind !== 'item' && d.kind !== 'ride') continue; // only the things you're after (and your rides) pin to the rim
       const [color, r] = style[d.kind] ?? style.yeti;
       const [x, y] = px(d.x, d.z);
       g.beginPath();

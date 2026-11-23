@@ -26,12 +26,12 @@ The owner said go on 2026-11-23. Order (README): A and B, then C, I, J, L, N, K,
 | B5 Vehicle health, breakdown, respawn | [x] | [x] | [ ] |
 | B6 (moved: plough to M/F4, Patrol snowmobile to D, bus to E4, second sled to H7) | | | |
 | **I Belongings** | | | |
-| I1 Town vehicles beside their owners' homes, used in routines | [ ] | [ ] | [ ] |
-| I2 Buy it, ride it (outside the shop) | [ ] | [ ] | [ ] |
-| I3 The world remembers: your vehicles, you, what you carry, borrowed rides, town state | [ ] | [ ] | [ ] |
-| I4 Finding your things (map icons, phone, bring it to me) | [ ] | [ ] | [ ] |
-| I5 Keeping the town tidy | [ ] | [ ] | [ ] |
-| I6 Belongings table, last spot, stable ids, town storage | [ ] | [ ] | [ ] |
+| I1 Town vehicles beside their owners' homes, used in routines | [x] | [x] | [ ] |
+| I2 Buy it, ride it (outside the shop) | [x] | [x] | [ ] |
+| I3 The world remembers: your vehicles, you, what you carry, borrowed rides, town state | [x] | [x] | [ ] |
+| I4 Finding your things (map icons, phone, bring it to me) | [x] | [ ] | [ ] |
+| I5 Keeping the town tidy | [x] | [x] | [ ] |
+| I6 Belongings table, last spot, stable ids, town storage | [x] | [x] | [ ] |
 | **J Phone and map** | | | |
 | J1 The Frostphone and its apps | [ ] | [ ] | [ ] |
 | J2 The map, drawn from the world (zoom, layers, search, discovery) | [ ] | [ ] | [ ] |
@@ -191,7 +191,7 @@ The owner said go on 2026-11-23. Order (README): A and B, then C, I, J, L, N, K,
 | **E Streets** | | | |
 | E1 Traffic | [ ] | [ ] | [ ] |
 | E2 Pedestrians react | [ ] | [ ] | [ ] |
-| E3 Borrowing a ride, only by asking | [ ] | [ ] | [ ] |
+| E3 Borrowing a ride, only by asking | [x] | [ ] | [ ] |
 | E4 Snow bus | [ ] | [ ] | [ ] |
 | E5 Garage ("Snow & Spray") | [ ] | [ ] | [ ] |
 | E6 Stands for the bus and the Patrol | [ ] | [ ] | [ ] |

@@ -1,24 +1,77 @@
-// Vehicles (Phase 2): snowmobiles and sleds parked round the open world. Shared so the server knows who's riding
-// what and where each was left, and the client can draw them all.
+// Vehicles: snowmobiles and sleds. Shared so the server knows who's riding what and where each was left, and the
+// client can draw them all.
+//
+// GTA pass, lane I: every town vehicle belongs to a townsfolk and is parked beside their igloo. Borrowing one means
+// asking its owner (server/src/belongings.js; a couple never lend theirs). Players' own vehicles are remembered where
+// they were left.
+import { HOMES, SERVICES, GATES, PLAZA_R } from './village.js';
+import { doorOf } from './townsfolk.js';
+import { onRuns } from './mountain.js';
+
 export const KINDS = {
   snowmobile: { name: 'snowmobile', max: 19, reverse: 4, seat: 0.95 },
   sled: { name: 'sled', max: 24, reverse: 0, seat: 0.32 },
 };
 
-// where they start, [id, kind, x, z, ry]: on Flurry Village's main roads (pointing out of town), just outside the
-// east gate, and sleds up the slopes of Mount Frosty past the north gate
-export const SPAWNS = [
-  [1, 'snowmobile', 60, -2.6, Math.PI / 2],
-  [2, 'snowmobile', -60, 2.6, -Math.PI / 2],
-  [3, 'snowmobile', 125, 3, Math.PI / 2],
-  [4, 'snowmobile', -2.6, 60, 0],
-  [5, 'snowmobile', -2.4, -66, Math.PI],
-  [6, 'snowmobile', 2.4, -64, Math.PI],
-  [7, 'sled', -3, -58, Math.PI],
-  [8, 'sled', 3, -58, Math.PI],
-  [9, 'sled', -6, -121, 0.2],
-  [10, 'sled', 12, -140, -0.1],
-  [11, 'sled', -14, -150, 0.3],
-].map(([id, kind, x, z, ry]) => ({ id, kind, x, z, ry }));
-
 export const MOUNT_RANGE = 3.2; // how close you need to be to hop on
+export const LEND_MS = 10 * 60 * 1000; // a borrowed ride is wanted back within ten minutes
+
+// the townsfolk's own: [owner (a townsfolk key), kind, lends it out?]
+export const FLEET = [
+  ['hailey', 'snowmobile'],
+  ['brr', 'snowmobile'],
+  ['sprocket', 'snowmobile'],
+  ['postie', 'snowmobile'],
+  ['doc', 'snowmobile'],
+  ['sleet', 'snowmobile'],
+  ['juniper', 'snowmobile'],
+  ['mayor', 'snowmobile', false],
+  ['mochi', 'sled'],
+  ['biscuit', 'sled'],
+  ['nana', 'sled'],
+  ['pebble', 'sled'],
+  ['velvet', 'sled'],
+  ['gill', 'sled'],
+  ['frosty', 'sled'],
+  ['mortimer', 'sled', false],
+];
+
+// beside its owner's igloo: a little out from the door and to one side, lined up with the ring road
+function parkBeside(home) {
+  const d = doorOf(home, 2.4);
+  const rx = Math.cos(home.ry);
+  const rz = -Math.sin(home.ry);
+  return { x: d.x + rx * 3.6, z: d.z + rz * 3.6, ry: home.ry + Math.PI / 2 };
+}
+
+// where each one lives: { id, kind, npc (its owner, a townsfolk key), npcName, lends, x, z, ry }
+export const SPAWNS = FLEET.map(([npc, kind, lends = true], i) => {
+  const home = HOMES.find((h) => h.npc === npc);
+  return { id: i + 1, kind, npc, npcName: home.owner, lends, ...parkBeside(home) };
+});
+
+// a player's own vehicle keeps the same id every visit (from who owns it and what it is)
+export function vehicleId(addr, kind) {
+  let h = 2166136261;
+  for (const c of `${addr}:${kind}`) {
+    h ^= c.charCodeAt(0);
+    h = Math.imul(h, 16777619);
+  }
+  return 100000 + ((h >>> 0) % 800000);
+}
+
+// somewhere tidy to leave it: not across a door, a gate, the plaza or a ski run. Returns { x, z, moved }
+const DOORS = [...SERVICES, ...HOMES].map((s) => doorOf(s, 1.2));
+const blocking = (x, z) => Math.hypot(x, z) < PLAZA_R + 2 || DOORS.some((d) => Math.hypot(x - d.x, z - d.z) < 3.5) || GATES.some(([gx, gz]) => Math.hypot(x - gx, z - gz) < 8) || onRuns(x, z, 3);
+export function tidySpot(x, z) {
+  if (!blocking(x, z)) return { x, z, moved: false };
+  for (let r = 2; r <= 16; r += 2) {
+    for (let k = 0; k < 12; k++) {
+      const a = (k / 12) * Math.PI * 2;
+      const px = x + Math.cos(a) * r;
+      const pz = z + Math.sin(a) * r;
+      if (!blocking(px, pz) && Math.hypot(px, pz) < 295) return { x: px, z: pz, moved: true };
+    }
+  }
+  return { x, z, moved: false };
+}
