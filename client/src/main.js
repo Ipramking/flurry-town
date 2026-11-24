@@ -69,6 +69,7 @@ import { LAUNCH_TOP, SLALOM } from '../../shared/glider.js';
 import { Glider } from './game/glider.js';
 import { Ice } from './game/ice.js';
 import { SkiFish } from './game/fish.js';
+import { Rink } from './game/rink.js';
 import { GEAR } from '../../shared/shop.js';
 import { LuckyWheel } from './ui/lucky.js';
 import { Minimap } from './ui/minimap.js';
@@ -160,6 +161,8 @@ async function boot() {
   const mountain = new Mountain(scene, groundAt);
   const glider = new Glider(scene, groundAt, ui); // gliding off the crest (lane L4)
   const ice = new Ice(scene); // the frozen sea past the shore, and the endless ice (lane Q)
+  const rink = new Rink(scene, groundAt); // Frostbite Rink on the Frozen Lake (lane N)
+  town.colliders.push(...rink.colliders);
   const fish = new SkiFish(scene, groundAt); // the ski fish that rides you home off the ice (lane Q4)
   let seaTime = 0; // how long you've been out on the open ice (the fish comes after a while, or when you're cold)
   const iceHud = document.createElement('div');
@@ -342,7 +345,7 @@ async function boot() {
   const inkLod = new InkLod([scene.getObjectByName('Town'), scene.getObjectByName('Igloos'), ...wilds.spots.map((s) => s.group)]);
   const snow = new Snowfall(scene, 1500);
   const smoke = new ChimneySmoke(scene, [...town.chimneys, ...igloos.chimneys, ...mountain.chimneys, ...FIRES.map((f) => new THREE.Vector3(f.x, groundAt(f.x, f.z) + 2.2, f.z))]);
-  const glows = new Glows(scene, [...town.glows, ...igloos.glows, ...mountain.glows, ...wilds.glows]);
+  const glows = new Glows(scene, [...town.glows, ...igloos.glows, ...mountain.glows, ...wilds.glows, ...rink.glows]);
   const input = new Input();
   const follow = new FollowCam(camera, renderer.domElement);
   follow.showcase = SHOWCASE_AT;

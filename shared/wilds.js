@@ -18,7 +18,7 @@ export const FOES = {
 
 // where they live: [x, z]. All about 250 m out: the world ends at 300 (shared/worldmap.js BOUND), and they need room
 // to chase you about
-export const BANDIT_CAMPS = [[-214, 140], [226, -112], [170, 196]];
+export const BANDIT_CAMPS = [[-214, 140], [226, -112], [250, 175]]; // (the third was 14 m off the Frozen Lake's shore: lane N moved it east)
 export const WOLF_DENS = [[-205, -140], [-250, -8]];
 export const ROGUE_FIELDS = [[236, 70], [-90, 235]];
 // the rogue yeti's cave is dug into the mountain's east hillside (a 27° slope: the flank further up is a cliff), its

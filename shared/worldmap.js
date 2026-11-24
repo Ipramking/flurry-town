@@ -9,6 +9,7 @@
 //          Campfire Flats    Frozen Lake (south-east)
 import { VILLAGE_R, VILLAGE_ROADS, CAMPS, CABINS, RIDGE } from './village.js';
 import { BANDIT_CAMPS, WOLF_DENS, ROGUE_FIELDS, BRUTE_CAVE } from './wilds.js';
+import { LAKE_PADS } from './lake.js';
 import { LODGE, SUMMIT_HUT, LIFT } from './mountain.js';
 
 export const HALF = 448; // the map (and its painted ground) is x, z in [-HALF, HALF]: the valley, its rim, the shore
@@ -189,6 +190,8 @@ const PADS = [
   // the Wilds (R8) and Mount Frosty's buildings (R7) came after the pads: theirs too, so none of them floats (not the
   // Finish Tower or the start gate: a pad there would put a step in the runs; their posts reach their own ground)
   ...BANDIT_CAMPS.map(([x, z]) => [x, z, 10, baseHeight(x, z)]),
+  // the rink's buildings on the Frozen Lake's east shore (lane N)
+  ...LAKE_PADS.map(([x, z, r]) => [x, z, r, baseHeight(x, z)]),
   ...WOLF_DENS.map(([x, z]) => [x, z, 5.5, baseHeight(x, z)]),
   ...ROGUE_FIELDS.map(([x, z]) => [x, z, 12, baseHeight(x, z)]),
   ...BRUTE_CAVE.map(([x, z]) => [x, z, 6, baseHeight(x, z)]), // a shelf cut into the hillside: the slope behind is its back wall

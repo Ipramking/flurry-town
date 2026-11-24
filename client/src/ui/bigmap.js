@@ -8,6 +8,7 @@ import { doorOf } from '../../../shared/townsfolk.js';
 import { HALF, LAKE, ROADS, DISTRICTS } from '../../../shared/worldmap.js';
 import { LODGE, FINISH, SUMMIT, SUMMIT_HUT, LIFT, HUT_DOOR, POSTS, COURSES } from '../../../shared/mountain.js';
 import { LAUNCH_TOP, TARGETS } from '../../../shared/glider.js';
+import { RINK, RENTAL, COCOA_CART, STANDS } from '../../../shared/lake.js';
 import { FIRES } from '../../../shared/camps.js';
 import { WOLF_DENS, ROGUE_FIELDS, BRUTE_CAVE } from '../../../shared/wilds.js';
 import { ICONS, SEA } from './minimap.js';
@@ -43,6 +44,11 @@ function places() {
   for (const t of TARGETS) out.push({ label: `Landing target (${t.name.replace(/^the /, '')})`, x: t.x, z: t.z, kind: 'mountain', icon: '◎', color: '#d9453d', find: 'landing target glider bullseye' });
   out.push({ label: 'The start gate', x: SUMMIT.x, z: SUMMIT.z + 4, kind: 'mountain', icon: '▶', color: '#1da78c', find: 'start gate runs downhill descent' });
   out.push({ label: 'Frozen Lake', x: LAKE.x - LAKE.r - 3, z: LAKE.z, kind: 'place', icon: '≈', color: '#38bdf8', find: 'frozen lake ice fishing' });
+  // lane N: Frostbite Rink and what's round it
+  out.push({ label: 'Frostbite Rink', x: RINK.x - RINK.a - 2, z: RINK.z, kind: 'place', icon: '◎', color: '#7cd8ff', find: 'frostbite rink skating ice brawl frost cup' });
+  out.push({ label: 'Skate rental', x: RENTAL.x - 3, z: RENTAL.z, kind: 'shop', icon: 'K', color: '#38bdf8', find: 'skates skate rental hire' });
+  out.push({ label: 'Cocoa cart', x: COCOA_CART.x - 2.5, z: COCOA_CART.z, kind: 'shop', icon: '☕', color: '#e8761c', find: 'cocoa cart drink' });
+  out.push({ label: 'The stands', x: STANDS.x - 6, z: STANDS.z, kind: 'place', icon: '▤', color: '#c7d5ea', find: 'stands watch rink' });
   for (const [x, z] of WOLF_DENS) out.push({ label: 'Wolf den', x, z, kind: 'danger', icon: '!', color: '#e14b4b', find: 'wolf wolves den' });
   for (const [x, z] of ROGUE_FIELDS) out.push({ label: 'Rogue snowmen', x, z, kind: 'danger', icon: '!', color: '#e14b4b', find: 'rogue snowmen field' });
   for (const [x, z] of BRUTE_CAVE) out.push({ label: "The rogue yeti's cave", x, z, kind: 'danger', icon: '!', color: '#e14b4b', find: 'rogue yeti cave brute' });

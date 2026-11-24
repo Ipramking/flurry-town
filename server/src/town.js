@@ -33,6 +33,7 @@ import { doorOf } from '../../shared/townsfolk.js';
 import { SHOP_SKU } from '../../shared/shop.js';
 import { SPAWNS, MOUNT_RANGE, vehicleId } from '../../shared/vehicles.js';
 import { ROADS, BOX_OUT } from '../../shared/worldmap.js';
+import { LAKE_AT, LAKE_SAFE, nearLake } from '../../shared/lake.js';
 
 // living streets: townsfolk out walking the roads, and a few riding snowmobiles along them
 const WALKER_NAMES = ['Holly', 'Wren', 'Flurrie', 'Bram', 'Nix', 'Pip'];
@@ -1655,7 +1656,7 @@ export class TownRoom extends DurableObject {
     let target = null;
     let best = Infinity;
     for (const p of this.players.values()) {
-      if (p.a === 'inside' || p.koUntil > now || Math.hypot(p.x, p.z) < SAFE_R) continue;
+      if (p.a === 'inside' || p.koUntil > now || Math.hypot(p.x, p.z) < SAFE_R || nearLake(p.x, p.z)) continue; // (the village and the lake are safe)
       const d = Math.hypot(p.x - f.x, p.z - f.z);
       const fromHome = Math.hypot(p.x - f.home[0], p.z - f.home[1]);
       const sight = f.target === p.id ? S.sight * 1.6 : S.sight; // once they're after you, they keep you in sight longer
@@ -1716,11 +1717,18 @@ export class TownRoom extends DurableObject {
       f.z += (dz / d) * step;
       f.ry = turnTo(f.ry, Math.atan2(dx, dz), dt * 4);
     }
-    // never into the village
+    // never into the village, or onto the Frozen Lake (lane N: skaters are safe there)
     const r = Math.hypot(f.x, f.z);
     if (r < SAFE_R) {
       f.x *= SAFE_R / r;
       f.z *= SAFE_R / r;
+    }
+    const lx = f.x - LAKE_AT.x;
+    const lz = f.z - LAKE_AT.z;
+    const lr = Math.hypot(lx, lz);
+    if (lr < LAKE_SAFE && lr > 1e-6) {
+      f.x = LAKE_AT.x + (lx / lr) * LAKE_SAFE;
+      f.z = LAKE_AT.z + (lz / lr) * LAKE_SAFE;
     }
   }
 
