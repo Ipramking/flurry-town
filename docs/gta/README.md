@@ -32,6 +32,7 @@ part. Each lane has its own file.
 | [J Phone and map](lane-j-phone-map.md) | The Frostphone, an upgraded map, directions, auto-drive and auto-walk, taxis | I | M |
 | [K Wallet](lane-k-wallet.md) | Your real Sui wallet in the phone: balance, your Flurry items, NFT gallery, sponsored gas | J | M |
 | [L Mountain](lane-l-mountain.md) | Mountain staff, walk-in lodge and hut, summit shops, gliding, more runs, mountain jobs | A, C | L |
+| [Q The Endless Ice](lane-q-endless-ice.md) | No wall at the edge: a frozen sea past the mountains that never ends, "Take me home" from the map, the ski fish | J, C | L |
 | [N Frozen Lake](lane-n-lake.md) | Frostbite Rink, skating, Frost Cup figure skating, speed skating, **Ice Brawl**, curling, Snow Puck, ice yacht | C, G (shove) | L |
 | [O Brainstorm](lane-o-brainstorm.md) | Every BRAINSTORM.md idea except section 12: signature moments, new places, getting around, games, social, making it yours, daily reasons to return, AI, Sui and Walrus, feel and polish, onboarding | many | L |
 | [P Betting and buying power](lane-p-betting-power.md) | Bet Flakes on events and duels (shared pools, limits), gear with real stats, Open and Equal classes | C, N | M |
@@ -52,6 +53,8 @@ Set by the hackathon cut line (HACKATHON.md: the demo path first, the big GTA sy
 3. **I:** vehicles at home, buy-and-ride, remembering where things are.
 4. **J:** the phone, the map, directions, auto-drive.
 5. **L:** the mountain: staff, walk-in cabins, summit shop, **gliding**, then more runs.
+   **Q** comes straight after L4: the endless ice in place of the wall at 300 m (the wall is what moved the glider
+   launch), "Take me home" and the ski fish. Then the rest of L.
 6. **N:** the Frozen Lake: the rink, skating, **Ice Brawl**, then the Frost Cup and the rest.
 7. **K:** the wallet in the phone. K1 and K2 are small and can run alongside J.
 8. **M**, then **F**: jobs everywhere, then one story arc and the side jobs.
@@ -155,6 +158,9 @@ Set by the hackathon cut line (HACKATHON.md: the demo path first, the big GTA sy
 
 15. **No real money** for betting or buying power: Flakes only. Lane P's limits are confirmed.
 16. **Go** (2026-11-23): building starts with lanes A and B.
+17. **No wall at the edge of the world** (2026-11-24): past the mountains, a sheet of ice that goes on forever (a box that
+    makes it seem endless). Two ways home: click your house on the map and your yeti takes you there on whatever you're
+    using, with no steering till you arrive; or a fish on skis follows you until you ride it to the village gate. Lane Q.
 
 ## Open questions
 

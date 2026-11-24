@@ -49,3 +49,10 @@ about real money.
 > 1 no 2 no, limits are fine. go
 
 Read as: no real SUI for betting, no real SUI for buying power, lane P's limits are fine, and start building.
+
+## The edge of the world (verbatim, 2026-11-24)
+
+> i was thinking, rather than adding a boundary at the egdr of the map that the player cant go past, why not let us add an ice mink after the mountains and we'll structure it in a way where once the user stray away form land past a certain distance ice mink just become endless in reality they are just stuck in a box that makes everything seem endless, we just have to think of a way to make the plays able to return to their hose . for example, they open the map, it expands, they click on their house and the ai/their character is taken over and they go to the players house on their own using the mood of tranmsport the player was using. and till the character reach home, they wont be able to control their character. and we can just add another way in which a fish riding a ski, slides up to the user and keeps following them till they decide to ride it. once they do, it takes them to the village entrance and the user can then continue with their thing
+
+Read as: an ice rink (a sheet of ice) past the mountains, endless out past a certain distance; "mood of transport" is
+the mode of transport; "hose" is house. Planned as lane Q (lane-q-endless-ice.md).
