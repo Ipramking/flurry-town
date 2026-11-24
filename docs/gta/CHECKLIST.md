@@ -69,7 +69,7 @@ The owner said go on 2026-11-23. Order (README): A and B, then C, I, J, L, N, K,
 | N4 Skates as gear | [ ] | [ ] | [ ] |
 | N5 Frost Cup figure skating | [ ] | [ ] | [ ] |
 | N6 Speed skating | [ ] | [ ] | [ ] |
-| N7 Ice Brawl (moves, power-ups, cracking ice, modes, Brawl Night) | [ ] | [ ] | [ ] |
+| N7 Ice Brawl (moves, power-ups, cracking ice, modes, Brawl Night) | [x] | [x] | [ ] |
 | N8 Spectators and the hype meter | [ ] | [ ] | [ ] |
 | N9 Curling, Snow Puck, pairs dance, ice polisher, ice yacht, aurora skate party | [ ] | [ ] | [ ] |
 | N10 Lake shared with fishing | [ ] | [ ] | [ ] |
