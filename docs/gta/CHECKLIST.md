@@ -64,10 +64,10 @@ The owner said go on 2026-11-23. Order (README): A and B, then C, I, J, L, N, K,
 | Q6 The map (the shore, the distance, Take me home first) | [x] | [x] | [ ] |
 | **N Frozen Lake** | | | |
 | N1 Frostbite Rink (and move bandit camp 3, no foes on the lake) | [x] | [x] | [ ] |
-| N2 Rink staff | [ ] | [ ] | [ ] |
+| N2 Rink staff | [x] | [ ] | [ ] |
 | N3 Skating physics and moves | [x] | [x] | [ ] |
 | N4 Skates as gear | [ ] | [ ] | [ ] |
-| N5 Frost Cup figure skating | [ ] | [ ] | [ ] |
+| N5 Frost Cup figure skating | [x] | [x] | [ ] |
 | N6 Speed skating | [ ] | [ ] | [ ] |
 | N7 Ice Brawl (moves, power-ups, cracking ice, modes, Brawl Night) | [x] | [x] | [ ] |
 | N8 Spectators and the hype meter | [ ] | [ ] | [ ] |

@@ -135,7 +135,7 @@ pay).
 - Figure: a scripted program scores the same every time (deterministic judges, plus small seeded personality swings).
 - No foes ever enter the lake (a wilds test).
 
-## Status (2026-11-24): N1 and N3 built
+## Status (2026-11-24): N1, N3, N5 and N7 built, N2 in part
 
 - **N1 Frostbite Rink** (shared/lake.js, client/src/game/rink.js).
   - **The rink:** an oval on the lake's east half (30 × 60 m) with painted lines and a yeti-paw centre circle, inside
@@ -179,3 +179,38 @@ pay).
   - **Checked so far:** 20 simulated bot rounds (19 with a winner, 55 to 94 s each; every move and power-up used).
   - **Checked on the server:** a brawl room, bots filling it, the stick, the Belly Slide, the Spin, the shove, power-ups,
     sliding out, and places at the end.
+- **N5 The Frost Cup: built and checked** (server/test/figure.mjs: 7 checks, all passing; a whole program skated in a
+  headless browser, and clean single jumps landed after the jump tuning).
+  - **Where:** on skates, press E at the judges' table. You start in the middle of the rink and skate a one-minute
+    program to the beat of the town's music (shared/figure.js, client/src/game/frostcup.js).
+  - **The elements:**
+    - jumps: Space, then A/D to spin in the air. Whole turns land clean. A faster skater jumps higher, so a double
+      fits at full speed.
+    - the spin: hold Q;
+    - the spiral: hold Shift at speed;
+    - footwork: quick A/D.
+    - Each one started on the beat scores more; a fall costs 1.5.
+  - **The judges:** three snowmen hold up their cards one by one, each with a reaction: Judge Ivy (generous), Judge
+    Frostbite (strict) and Judge Velour (only cares about style). The cards come from the technical score, the
+    artistry (timing, flow, using the whole rink, variety) and the run's own seed.
+  - **The Flakes rule:** the server
+    - scores the elements again itself;
+    - refuses a program that ends early, or one a minute couldn't hold;
+    - counts artistry as 10 at most;
+    - pays by the total: 15, 10, 6 or 3 Flakes, double for the day's first.
+  - **Not yet:**
+    - the 90-second program and a choice of tracks (waltz, lofi, jig);
+    - contests at set local times;
+    - the crowd's cheer meter (N8);
+    - a double jump checked in the browser.
+- **N2 Rink staff: built in part** (shared/lake.js RINK_POSTS and JUDGE_SEATS, shared/townsfolk.js, server/src/npcs.js;
+  the npc, routines and walkers tests pass).
+  - **Four yetis** stay at the Snowdrift Inn and walk over to the lake each morning: Coach Glide (on the ice by the
+    west gate), Manager Blades (under the scoreboard), DJ Drift (by the stands) and Mugsy (at the cocoa cart).
+  - **The three judges** are snowmen who keep their seats behind the judges' table.
+  - **Not yet:**
+    - Coach Glide's lessons and drills;
+    - the manager's schedule board;
+    - the DJ choosing the music;
+    - the ice polisher (N9).
+- **Next:** N6 speed skating. Then the coach's lessons (N2), skate tiers (N4), the crowd (N8) and the extras (N9).
