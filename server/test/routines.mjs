@@ -20,10 +20,13 @@ const ok = (cond, msg) => {
 // ---- the plan, on paper
 const keys = Object.keys(TOWNSFOLK);
 const at = (h, storm = 0) => keys.map((k) => plan(k, h, storm));
-const night = at(2);
+const nights = keys.filter((k) => TOWNSFOLK[k].shift === 'night'); // the night shift (lane M1): awake at night, asleep by day
+const dayFolk = keys.filter((k) => !nights.includes(k));
+const night = dayFolk.map((k) => plan(k, 2));
 const owls = night.filter((p) => !p.inside).length;
 ok(owls >= 4 && owls <= 7, `at 2am most are home in bed (${night.length - owls} in, ${owls} night owls out)`);
-const day = at(10);
+ok(nights.length >= 2 && nights.every((k) => plan(k, 2).why === 'work' && plan(k, 10).why === 'sleep'), `the night shift works at 2am and sleeps at 10am (${nights.join(', ')})`);
+const day = dayFolk.map((k) => plan(k, 10));
 ok(day.filter((p) => p.why === 'work').length >= 12 && day.every((p) => !p.inside || p.why === 'out'), 'at 10am they are out at work');
 ok(at(12.5).some((p) => p.why === 'lunch'), 'at 12:30 some are on their lunch');
 ok(at(19).filter((p) => p.why === 'evening').length >= 10, 'at 7pm most are out on the plaza');

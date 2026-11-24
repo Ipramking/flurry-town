@@ -29,6 +29,7 @@ export const PLACES = {
   stars: { x: 3, z: 15, door: false, area: 3, label: 'stargazing by the tree' },
   cocoa: { x: -7.6, z: -3.6, door: false, area: 2.5, label: "Coco's cocoa stand" },
   beat: { beat: true, label: 'on the beat' }, // walking the rings (the Snow Patrol)
+  round: { beat: true, label: 'on the post round' }, // Postie's deliveries, round the rings (lane M1)
   ...Object.fromEntries(SERVICES.map((s) => [s.key, at(s, s.title)])),
   ...Object.fromEntries(CABINS.map(([x, z, face], i) => [`cabin${i}`, { x: x + Math.sin(face) * 3.4, z: z + Math.cos(face) * 3.4, ry: face + Math.PI, door: true, area: 3, out: true, label: 'the cabin' }])),
   ...Object.fromEntries(CAMPS.map(([x, z], i) => [`camp${i}`, { x: x + 2.6, z, door: false, area: 3, out: true, label: 'the campfire' }])),
@@ -48,16 +49,20 @@ export const TOWNSFOLK = {
   juniper: { work: 'plaza', owl: 'stars' }, // the forest keeper loves the aurora
   sleet: { work: 'hall' },
   biscuit: { work: 'cafe' },
-  nana: { work: 'inn', owl: 'inn' }, // the innkeeper keeps the door for late visitors
+  nana: { work: 'inn', owl: 'inn', late: true }, // the innkeeper keeps the door for late visitors, and the evenings
   doc: { work: 'clinic' },
-  postie: { work: 'post' },
+  poppy: { work: 'clinic', stay: 'inn', shift: 'night' }, // the clinic's night nurse (lane M1)
+  postie: { work: 'post', round: [9, 12] }, // mornings: the delivery round
+  stamp: { work: 'post', stay: 'inn' }, // keeps the post office counter while Postie's out
   mayor: { work: 'hall' },
   hailey: { work: 'patrol' },
+  dusk: { work: 'patrol', stay: 'inn', shift: 'night' }, // the Patrol post's night desk
   brr: { work: 'beat', owl: 'beat' }, // the night patrol
   velvet: { work: 'outfits' },
   sprocket: { work: 'garage' },
   mortimer: { work: 'estates' },
   gill: { work: 'fish' },
+  pixel: { work: 'hq', stay: 'inn' }, // keeps the Coding HQ's screens glowing
   // out past the fence (they don't commute: they live and work where they are)
   tundra: { home: 'cabin0', work: 'camp0', owl: 'camp0' },
   moss: { home: 'cabin1', work: 'cabin1' },
@@ -79,10 +84,24 @@ export const TOWNSFOLK = {
 };
 export const HOSTS = new Set(['pebble', 'bucket']); // talk to them and they open the Games Hall's board
 
-// where someone lives (a place)
+// when each building is open (local hours): someone works there all that time (lane M1, server/test/staffing.mjs)
+export const OPEN = {
+  ...Object.fromEntries(SERVICES.map((s) => [s.key, [7, 17]])),
+  inn: [0, 24],
+  clinic: [0, 24],
+  patrol: [0, 24],
+};
+
+// who keeps each building by day, in order: the first has lunch at noon, the next at one, and so on. Someone who
+// works alone has lunch at the counter, so the shop stays open
+const KEEPERS = {};
+for (const [k, t] of Object.entries(TOWNSFOLK)) if (!t.home && !t.shift && PLACES[t.work]?.door) (KEEPERS[t.work] ??= []).push(k);
+
+// where someone lives (a place): a village home, an Outskirts place, or a room at the inn (stay)
 export function homePlace(key) {
   const t = TOWNSFOLK[key];
   if (t?.home) return PLACES[t.home];
+  if (t?.stay) return PLACES[t.stay];
   const h = homeOf(key);
   return h ? { ...doorOf(h), door: true, area: 2, label: 'home' } : PLACES.plaza;
 }
@@ -103,6 +122,15 @@ export function plan(key, hour, storm = 0) {
   const home = homePlace(key);
   const off = h01(key) * 0.9; // a little early or late
   const h = (hour - off + 24) % 24;
+  if (t.shift === 'night') {
+    // the night shift: at work from four in the afternoon till eight in the morning, then breakfast, then asleep
+    const on = h >= 16 || h < 8;
+    if (storm >= 0.3) return { place: on ? work : home, inside: true, why: on ? 'shelter' : 'sleep' };
+    if (on) return { place: work, inside: false, why: 'work' };
+    if (h < 9) return { place: PLACES.cafe, inside: false, why: 'lunch' };
+    if (h < 15) return { place: home, inside: true, why: 'sleep' };
+    return { place: PLACES.plaza, inside: false, why: 'evening' };
+  }
   if (storm >= 0.3 && !t.home) {
     // heavy snow or a blizzard: in, to whichever is handier (the night patrol keeps going)
     if (t.work === 'beat') return { place: work, inside: false, why: 'beat' };
@@ -110,10 +138,18 @@ export function plan(key, hour, storm = 0) {
   }
   if (h >= 22 || h < 6) return t.owl ? { place: PLACES[t.owl], inside: false, why: 'owl' } : { place: home, inside: true, why: 'sleep' };
   if (t.home) return { place: h >= 20.5 && !t.owl ? home : work, inside: h >= 20.5 && !t.owl, why: 'out' };
-  if (h < 8) return { place: work, inside: false, why: 'work' };
-  if (h < 12) return { place: work, inside: false, why: 'work' };
-  if (h < 13) return { place: t.work === 'cafe' ? work : h01(`${key}lunch`) < 0.5 ? PLACES.cafe : PLACES.cocoa, inside: false, why: 'lunch' };
-  if (h < 17) return { place: work, inside: false, why: 'work' };
+  if (t.late && h >= 17) return { place: work, inside: false, why: 'work' }; // till ten
+  if (h < 17) {
+    if (t.round && h >= t.round[0] && h < t.round[1]) return { place: PLACES.round, inside: false, why: 'round' };
+    // lunch by the clock (not a little early or late), so keepers of the same building never go at once
+    const crew = KEEPERS[t.work] ?? [];
+    const at = 12 + Math.max(0, crew.indexOf(key));
+    if (hour >= at && hour < at + 1 && t.work !== 'cafe') {
+      if (crew.length < 2) return { place: work, inside: false, why: 'work' }; // lunch at the counter
+      return { place: h01(`${key}lunch`) < 0.5 ? PLACES.cafe : PLACES.cocoa, inside: false, why: 'lunch' };
+    }
+    return { place: work, inside: false, why: 'work' };
+  }
   if (h < 20.5) return { place: PLACES.plaza, inside: false, why: 'evening' };
   return { place: home, inside: true, why: 'home' };
 }
@@ -121,7 +157,7 @@ export function plan(key, hour, storm = 0) {
 // organisations: a base, members, and (later) a standing with you that unlocks discounts, outfits and missions
 export const ORGS = {
   council: { name: 'Town Council', base: 'hall', members: ['mayor', 'sleet'] },
-  patrol: { name: 'Snow Patrol', base: 'patrol', members: ['hailey', 'brr'] },
+  patrol: { name: 'Snow Patrol', base: 'patrol', members: ['hailey', 'brr', 'dusk'] },
   riders: { name: 'Board Riders Club', base: 'garage', members: ['sprocket', 'pebble'] },
   fishers: { name: "Ice Fishers' Guild", base: 'fish', members: ['gill', 'tundra'] },
   cocoa: { name: 'Cocoa Co.', base: 'cafe', members: ['biscuit', 'mochi', 'nana', 'coco'] },

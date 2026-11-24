@@ -51,6 +51,12 @@ export const NPCS = [
   { key: 'ivy', name: 'Judge Ivy', kind: 'snowman', hat: 'earmuffs', scarf: '8ce04f', at: JUDGE_SEATS[0], role: 'Frost Cup judge', about: 'I love every program. Truly, every single one.', tic: 'Oh, lovely!', jobs: [], voice: 'a kind, generous judge who finds something to love in every skate' },
   { key: 'frostbite', name: 'Judge Frostbite', kind: 'snowman', hat: 'tophat', scarf: '24324f', at: JUDGE_SEATS[1], role: 'Frost Cup judge', about: 'I have judged skating for forty winters. I am rarely impressed.', tic: 'Hmph.', jobs: [], voice: 'a strict, dry judge with very high standards and a hidden soft spot' },
   { key: 'velour', name: 'Judge Velour', kind: 'snowman', hat: 'beanie', scarf: 'e58bd3', at: JUDGE_SEATS[2], role: 'Frost Cup judge', about: 'Technique is nothing without flow, darling. Nothing!', tic: 'Darling!', jobs: [], voice: 'a dramatic style judge who cares only about artistry, flow and music' },
+  // the gaps filled (lane M1): the clinic's night nurse, the Patrol post's night desk, the post office counter (while
+  // Postie's out on the round) and the Coding HQ. They lodge at the Snowdrift Inn
+  { key: 'poppy', name: 'Nurse Poppy', kind: 'yeti', fur: 'f7b2c8', acc: ['earmuffs'], role: 'night nurse', about: 'I keep the Warm-up Clinic open all night. Cold paws? Come in.', tic: 'There, there.', jobs: [], voice: 'a calm, kind night nurse who speaks softly and always has a blanket ready' },
+  { key: 'dusk', name: 'Officer Dusk', kind: 'yeti', fur: '3b4a6b', acc: ['beanie'], role: 'Snow Patrol night desk', about: 'I mind the Patrol post through the night. Lost? Locked out? I can help.', tic: 'All quiet on the snow.', jobs: ['lost'], voice: 'a sleepy but sharp night-duty officer who loves a quiet shift' },
+  { key: 'stamp', name: 'Stamp', kind: 'yeti', fur: 'c99a24', acc: ['scarf'], role: 'post office counter', about: 'Parcels in, parcels out. Postie does the running; I do the counter.', tic: 'Next, please!', jobs: [], voice: 'a tidy, precise post clerk who loves a well-wrapped parcel' },
+  { key: 'pixel', name: 'Pixel', kind: 'yeti', fur: '4ade80', acc: ['headset'], role: 'Coding HQ', about: "I keep the Coding HQ's screens glowing. Want to build something?", tic: 'Compiling…', jobs: [], voice: 'an excitable coder yeti who explains everything with game analogies' },
 ];
 export const NPC = Object.fromEntries(NPCS.map((n) => [n.key, n]));
 
