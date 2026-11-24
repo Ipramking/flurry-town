@@ -171,32 +171,36 @@ export class Mountain {
   // ---- the glider launch (lane L4): a timber ramp down the crest's south side on stilts, rails, a windsock and a sign
   buildLaunch(B) {
     const { x, z } = LAUNCH_TOP;
+    const ry = LAUNCH.ry;
     const L = LAUNCH.length;
+    // a point lx across, lz down the ramp, in the world (and the ground there)
+    const W = (lx, lz) => [x + lx * Math.cos(ry) + lz * Math.sin(ry), z - lx * Math.sin(ry) + lz * Math.cos(ry)];
+    const gAt = (lx, lz) => this.groundAt(...W(lx, lz));
+    const P = (lx, y, lz, rot = 0, sx = 1, sy = 1, sz = 1, rx = 0, rz = 0) => {
+      const [wx, wz] = W(lx, lz);
+      return M(wx, y, wz, ry + rot, sx, sy, sz, rx, rz);
+    };
     const y0 = deckY(0, this.groundAt);
     const y1 = deckY(1, this.groundAt);
     const len = Math.hypot(L, y0 - y1);
-    const deck = M(x, (y0 + y1) / 2 - 0.11, z + L / 2, 0, 1, 1, 1, Math.atan2(y0 - y1, L));
+    const deck = P(0, (y0 + y1) / 2 - 0.11, L / 2, 0, 1, 1, 1, Math.atan2(y0 - y1, L));
     B.add(new THREE.BoxGeometry(3.2, 0.22, len + 0.3), 'Wood', deck);
     for (let k = 0; k < 12; k++) B.add(new THREE.BoxGeometry(3.24, 0.05, 0.09), 'WoodDark', deck.clone().multiply(M(0, 0.12, -len / 2 + 0.5 + (k * (len - 1)) / 11)));
     for (const sx of [-1, 1]) B.add(new THREE.BoxGeometry(0.12, 0.12, len), 'WoodDark', deck.clone().multiply(M(sx * 1.52, 0.8, 0)));
     // stilts down to the snow (which falls away under the lip), and the rail posts on top of them
     for (let k = 0; k <= 5; k++) {
       const u = k / 5;
-      const pz = z + L * u;
       const py = y0 + (y1 - y0) * u;
       for (const sx of [-1, 1]) {
-        const px = x + sx * 1.48;
-        const g = this.groundAt(px, pz);
+        const g = gAt(sx * 1.48, L * u);
         const hgt = py - g + 0.92;
-        B.add(new THREE.BoxGeometry(0.16, hgt, 0.16), 'WoodDark', M(px, g + hgt / 2 - 0.05, pz));
+        B.add(new THREE.BoxGeometry(0.16, hgt, 0.16), 'WoodDark', P(sx * 1.48, g + hgt / 2 - 0.05, L * u));
       }
     }
-    // a little platform at the top to stand on, with a snowy edge
-    const ty = this.groundAt(x, z - 2);
-    B.add(new THREE.BoxGeometry(3.6, 0.3, 3.0), 'Wood', M(x, Math.max(ty, y0) - 0.12, z - 1.5));
+    // a little platform at the top to stand on
+    B.add(new THREE.BoxGeometry(3.6, 0.3, 3.0), 'Wood', P(0, Math.max(gAt(0, -1.5), y0) - 0.12, -1.5));
     // a windsock on a tall pole (which way the wind blows), striped flags along the rails
-    const wx = x - 3.4;
-    const wz = z - 0.5;
+    const [wx, wz] = W(-3.4, -0.5);
     const wy = this.groundAt(wx, wz);
     B.add(new THREE.CylinderGeometry(0.09, 0.12, 6.2, 6), 'WoodDark', M(wx, wy + 3.1, wz));
     B.add(new THREE.ConeGeometry(0.5, 1.9, 10, 1, true), 'Orange', M(wx + 0.55, wy + 5.7, wz + 0.85, 0.6, 1, 1, 1, Math.PI / 2 + 0.25));
@@ -204,11 +208,11 @@ export class Mountain {
     for (let k = 1; k <= 4; k++) {
       const u = k / 5;
       const py = y0 + (y1 - y0) * u;
-      for (const sx of [-1, 1]) B.add(new THREE.ConeGeometry(0.22, 0.6, 3), k % 2 ? 'Gold' : 'Purple', M(x + sx * 1.52, py + 1.35, z + L * u, sx * Math.PI / 2, 1, 1, 1, 0, Math.PI / 2));
+      for (const sx of [-1, 1]) B.add(new THREE.ConeGeometry(0.22, 0.6, 3), k % 2 ? 'Gold' : 'Purple', P(sx * 1.52, py + 1.35, L * u, sx * Math.PI / 2, 1, 1, 1, 0, Math.PI / 2));
     }
-    const sy = this.groundAt(x + 2.8, z - 3);
-    B.add(new THREE.BoxGeometry(0.16, 2.2, 0.16), 'WoodDark', M(x + 2.8, sy + 1.1, z - 3));
-    this.sign('Glider launch', 2.6, 0.62, M(x + 2.8, sy + 2.3, z - 2.9), { size: 100 });
+    const sy = gAt(2.8, -3);
+    B.add(new THREE.BoxGeometry(0.16, 2.2, 0.16), 'WoodDark', P(2.8, sy + 1.1, -3));
+    this.sign('Glider launch', 2.6, 0.62, P(2.8, sy + 2.3, -2.9), { size: 100 });
   }
 
   // ---- the chairlift: two stations, towers, the cable (up one side, down the other) and chairs going round

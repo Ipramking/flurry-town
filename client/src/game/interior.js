@@ -147,7 +147,7 @@ function trailMap() {
   line(COURSES.descent.gates, '#2f6bd1', 9);
   line(COURSES.downhill.gates, '#d9453d', 7);
   line([[LIFT.base.x, LIFT.base.z], [LIFT.top.x, LIFT.top.z]], '#24324f', 4, [10, 8]);
-  line([[LAUNCH.x, LAUNCH.z], [LAUNCH.x, LAUNCH.z + LAUNCH.length]], '#8657da', 8);
+  line([[LAUNCH.x, LAUNCH.z], [LAUNCH.x + Math.sin(LAUNCH.ry) * LAUNCH.length, LAUNCH.z + Math.cos(LAUNCH.ry) * LAUNCH.length]], '#8657da', 8);
   const label = (text, wx, wz, color = '#24324f', size = 24) => {
     x.font = `900 ${size}px Nunito, sans-serif`;
     x.fillStyle = color;
@@ -156,7 +156,7 @@ function trailMap() {
   };
   label('TRAIL MAP', 0, -322, '#8a6a3e', 34);
   label('Summit Hut', SUMMIT_HUT.x + 32, SUMMIT_HUT.z + 2);
-  label('Glider launch', LAUNCH.x + 6, LAUNCH.z - 8, '#8657da');
+  label('Glider launch', LAUNCH.x - 22, LAUNCH.z - 6, '#8657da');
   label('Chairlift', LIFT.base.x - 22, -205, '#24324f', 20);
   label('Frosty Descent', 72, -232, '#2f6bd1', 22);
   label('Downhill', -66, -212, '#d9453d', 22);
@@ -399,7 +399,7 @@ const ROOMS = {
     armchair(g, c, 2.4, 0.9, -2.2, 'Purple');
     framed(g, trailMap(), onWall(-Math.PI / 2 - 0.15, 1.8), 1.4, 1.12);
     sign(g, [{ text: 'Summit Shop', size: 110, y: 90 }, { text: 'the highest shop in the valley', size: 56, y: 195, color: '#ffd27a' }], onWall(Math.PI, 2.45), 1.6, 0.48, { w: 1024, h: 300, bg: '#24324f' });
-    sign(g, [{ text: 'Glider launch', size: 96, y: 90 }, { text: 'out of the door and west along the crest', size: 50, y: 190, color: '#ffd27a' }], onWall(0.55, 2.3), 1.3, 0.4, { w: 1024, h: 300, bg: '#3b2f57' });
+    sign(g, [{ text: 'Glider launch', size: 96, y: 90 }, { text: 'out of the door and west, past the chairlift', size: 50, y: 190, color: '#ffd27a' }], onWall(0.55, 2.3), 1.3, 0.4, { w: 1024, h: 300, bg: '#3b2f57' });
   },
   shop(g, c, spec) {
     rug(g, 'Purple');

@@ -42,7 +42,8 @@ const until = async (fn, ms = 6000) => {
 await until(() => welcome);
 const send = (m) => ws.send(JSON.stringify(m));
 const snow = Object.fromEntries((welcome.npcs ?? []).map((n) => [n.npc, n]));
-ok(Object.keys(snow).length === 4, `4 snowmen at their posts (${Object.keys(snow).join(', ')})`);
+// the village's four, and Starter Flagg at the top of Mount Frosty (lane L1)
+ok(['sirflake', 'coco', 'bucket', 'muffin', 'flagg'].every((k) => snow[k]), `5 snowmen at their posts (${Object.keys(snow).join(', ')})`);
 ok(welcome.players.filter((p) => p.npc).length >= 19, `${welcome.players.filter((p) => p.npc).length} yeti townsfolk with names and roles`);
 
 let pos = { x: 0, z: 7 };

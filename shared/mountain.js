@@ -9,11 +9,14 @@
 
 export const SUMMIT = { x: 0, z: -293 }; // the start, outside the Summit Hut
 export const FINISH = { x: 0, z: -126 }; // under the Finish Tower, on Frosty Road
-export const SUMMIT_HUT = { x: 16, z: -295, ry: Math.PI }; // its door faces the start
+export const SUMMIT_HUT = { x: 16, z: -295, ry: -Math.PI / 2 }; // its door faces the start gate (west)
 export const LODGE = { x: 26, z: -124, ry: -Math.PI / 2 }; // the ski lodge, by the road, its door facing it
 export const LIFT = { base: { x: -30, z: -121 }, top: { x: -30, z: -289 }, speed: 8, height: 7 }; // the chairlift
-// the glider launch (lane L4): a timber ramp on the crest west of the lift, running down the south face
-export const LAUNCH = { x: -95, z: -306, ry: 0, length: 15 };
+// the glider launch (lane L4): a timber ramp off the crest just west of the lift's top station, heading west-south-
+// west (clear of both courses) where the slope steepens below it; inside the 300 m you can walk
+export const LAUNCH = { x: -48, z: -288, ry: -Math.PI / 3, length: 15 };
+const LF = [Math.sin(LAUNCH.ry), Math.cos(LAUNCH.ry)]; // the way it points
+const LS = [Math.cos(LAUNCH.ry), -Math.sin(LAUNCH.ry)]; // its left (local +x)
 
 // in front of a mountain building's door: depth (its local z size), out (m past the wall), side (m along it)
 const doorFront = (b, depth, out = 0.8, side = 0) => ({
@@ -35,7 +38,7 @@ export const POSTS = {
   trailhead: [-37, -116, Math.PI / 2], // Ridge the guide, by the trail map at the foot of the lift
   patrol: [8, -120, Math.PI], // Medic Mitts, by the Finish Tower
   hut: [doorFront(SUMMIT_HUT, HUT_SIZE[1], 1.2, 2.6).x, doorFront(SUMMIT_HUT, HUT_SIZE[1], 1.2, 2.6).z, SUMMIT_HUT.ry], // Peaks
-  launch: [LAUNCH.x - 4, LAUNCH.z + 1, 0], // Captain Gale, at the top of the launch ramp
+  launch: [LAUNCH.x - LF[0] * 2.5 - LS[0] * 3.2, LAUNCH.z - LF[1] * 2.5 - LS[1] * 3.2, LAUNCH.ry], // Captain Gale, at the top of the ramp
   start: [SUMMIT.x - 7, SUMMIT.z - 2, Math.PI / 2], // Starter Flagg (a snowman), by the start gate
 };
 
@@ -154,6 +157,6 @@ export function onRuns(x, z, pad = 0) {
   if (Math.hypot(x - (base.x + (top.x - base.x) * t), z - (base.z + (top.z - base.z) * t)) < 5 + pad) return true;
   for (const p of [SUMMIT_HUT, LODGE, FINISH, LIFT.base, LIFT.top]) if (Math.hypot(x - p.x, z - p.z) < 14 + pad) return true;
   // the glider launch and the first stretch below it (no trees in a glider's way off the ramp)
-  for (let k = 0; k <= 3; k++) if (Math.hypot(x - LAUNCH.x, z - (LAUNCH.z + k * 12)) < 12 + pad) return true;
+  for (let k = 0; k <= 3; k++) if (Math.hypot(x - (LAUNCH.x + LF[0] * k * 12), z - (LAUNCH.z + LF[1] * k * 12)) < 12 + pad) return true;
   return false;
 }

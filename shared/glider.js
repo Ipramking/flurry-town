@@ -73,20 +73,20 @@ export function targetAt(x, z) {
   return null;
 }
 
-// the Sky Slalom: rings in the air from the launch down the valley, flown in order against the clock
+// the Sky Slalom: rings in the air from the launch down the valley's west side to the plaza, flown in order against
+// the clock: [x, y, z] (never less than 18 m over the snow)
 export const RING_R = 7; // a ring's radius (m)
-export const SLALOM = (() => {
-  const out = [];
-  const x0 = LAUNCH.x;
-  const z0 = LAUNCH.z + LAUNCH.length;
-  for (let i = 0; i < 9; i++) {
-    const z = z0 + 26 + i * 34;
-    const x = x0 + 34 + Math.sin(i * 1.1) * 38 + i * 6;
-    const y = 174 - i * 6.2;
-    out.push([Math.round(x), Math.max(heightAt(x, z) + 18, y), Math.round(z)]);
-  }
-  return out;
-})();
+export const SLALOM = [
+  [-87, 171, -265],
+  [-100, 165, -235],
+  [-80, 159, -200],
+  [-45, 153, -175],
+  [-50, 147, -140],
+  [-85, 141, -110],
+  [-60, 135, -75],
+  [-20, 129, -45],
+  [5, 123, -10],
+].map(([x, y, z]) => [x, Math.round(Math.max(heightAt(x, z) + 18, y)), z]);
 export const SLALOM_PAR = 30; // seconds from the launch to the last ring: gold (silver 1.25 x, bronze 1.6 x)
 export const SLALOM_PAY = { Gold: 25, Silver: 15, Bronze: 10, none: 5 };
 export function slalomMedal(seconds) {

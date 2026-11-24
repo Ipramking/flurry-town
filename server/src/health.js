@@ -139,18 +139,18 @@ export const HealthMethods = {
         p.pad = PAD_MAX;
         this.hpMsg(p);
       }
-      if (it.sku === 'gear:glider' && p.owned?.has(it.sku)) toast('A glider of your own! The launch is west along the crest from the Summit Hut.');
+      if (it.sku === 'gear:glider' && p.owned?.has(it.sku)) toast('A glider of your own! The launch is just west of the chairlift, at the top.');
       return;
     }
     if (it.rent || it.wax) {
       const what = it.rent ?? 'wax';
-      if (it.rent === 'glider' && p.owned?.has('gear:glider')) return toast('You have a glider of your own! Off you go, the launch is west along the crest.');
+      if (it.rent === 'glider' && p.owned?.has('gear:glider')) return toast('You have a glider of your own! Off you go: the launch is just west of the chairlift, at the top.');
       const paid = await this.spendFlakes(p, it.price, `${m.shop}:${m.item}`);
       if (!paid.ok) return toast(`That's ${it.price} Flakes, and you have ${paid.have}. Jobs and games pay.`);
       const until = Math.max(now, this.rentalOf(p, what)) + it.ms;
       this.setRental(p, what, until);
       this.send(ws, { t: 'rented', what, until });
-      return toast(it.wax ? 'Waxed and buffed: your board runs a touch quicker for four hours.' : `Rented ${it.name.replace(/^Rent /, '')} for ${it.note}.${it.rent === 'glider' ? ' The launch is west along the crest from the Summit Hut.' : ''}`);
+      return toast(it.wax ? 'Waxed and buffed: your board runs a touch quicker for four hours.' : `Rented ${it.name.replace(/^Rent /, '')} for ${it.note}.${it.rent === 'glider' ? ' The launch is just west of the chairlift, at the top.' : ''}`);
     }
     if (it.needs && !p.owned?.has(it.needs)) return toast("You haven't got a vest to mend. The Patrol sells them.");
     if (it.pad && p.pad >= PAD_MAX) return toast("Your vest's as good as new.");

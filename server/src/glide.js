@@ -13,7 +13,7 @@ export const GlideMethods = {
   launchGlide(ws, p) {
     const toast = (text) => this.send(ws, { t: 'toast', text });
     if (p.v || p.glide) return;
-    if (Math.hypot(p.x - LAUNCH_TOP.x, p.z - LAUNCH_TOP.z) > LAUNCH_REACH) return toast('Gliders take off from the launch ramp on the crest, west of the Summit Hut.');
+    if (Math.hypot(p.x - LAUNCH_TOP.x, p.z - LAUNCH_TOP.z) > LAUNCH_REACH) return toast('Gliders take off from the launch ramp at the top, just west of the chairlift.');
     if (!this.hasGlider(p)) return toast('You need a glider: rent one at the Summit Shop or the Ski Lodge, or buy your own at the Summit Shop.');
     if ((this.clockNow(Date.now()).storm ?? 0) >= STORM_GROUNDED) return toast("Too windy to fly: Captain Gale has grounded the gliders till the blizzard's past.");
     const now = Date.now();
