@@ -12,7 +12,7 @@ export const GLIDE = {
   vTrim: 13, // m/s: hands off, it settles here
   vMin: 8.5, // slower than this and it stalls
   vMax: 25, // a steep dive
-  sinkTrim: 1.25, // m/s at trim: about 10 m forward for every 1 m down
+  sinkTrim: 1.6, // m/s at trim: about 8 m forward for every 1 m down
   bankMax: 0.62, // rad (35 degrees)
   ceiling: 215, // m above the valley floor: the cloud base (thermals stop lifting here)
   softSink: 3.4, // land coming down slower than this (m/s) and not too fast, and it's a soft landing
@@ -23,7 +23,7 @@ export const GLIDE = {
 // how fast it sinks at airspeed v (m/s): least near trim, a lot more in a dive or when banked over
 export function sinkRate(v, bank = 0) {
   const d = v - GLIDE.vTrim;
-  return GLIDE.sinkTrim + 0.028 * d * d + 1.6 * (1 / Math.max(0.3, Math.cos(bank)) - 1);
+  return GLIDE.sinkTrim + 0.028 * d * d + 3.2 * (1 / Math.max(0.3, Math.cos(bank)) - 1); // (a tight spiral is the way down)
 }
 
 // thermals: [x, z, radius, strength m/s at the core]: over the sunny lower slopes, the fields and the lake's shore

@@ -39,7 +39,7 @@ export const POSTS = {
   patrol: [8, -120, Math.PI], // Medic Mitts, by the Finish Tower
   hut: [doorFront(SUMMIT_HUT, HUT_SIZE[1], 1.2, 2.6).x, doorFront(SUMMIT_HUT, HUT_SIZE[1], 1.2, 2.6).z, SUMMIT_HUT.ry], // Peaks
   launch: [LAUNCH.x - LF[0] * 2.5 - LS[0] * 3.2, LAUNCH.z - LF[1] * 2.5 - LS[1] * 3.2, LAUNCH.ry], // Captain Gale, at the top of the ramp
-  start: [SUMMIT.x - 7, SUMMIT.z - 2, Math.PI / 2], // Starter Flagg (a snowman), by the start gate
+  start: [SUMMIT.x - 4, SUMMIT.z - 5.5, 0.4], // Starter Flagg (a snowman), behind the start gate (off both courses)
 };
 
 // a course: gates [x, z] from the start to the finish (you ride between each gate's two flags), its width there

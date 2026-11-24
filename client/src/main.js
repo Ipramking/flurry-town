@@ -166,8 +166,8 @@ async function boot() {
   // the Ski Lodge and the Summit Hut have doors now (lane L2): timber rooms with a café, rentals and the Summit Shop
   const cabinDoor = (b, depth) => ({ x: b.x + Math.sin(b.ry) * (depth / 2 + 1.5), z: b.z + Math.cos(b.ry) * (depth / 2 + 1.5) });
   igloos.list.push(
-    { x: LODGE.x, z: LODGE.z, door: cabinDoor(LODGE, LODGE_SIZE[1]), kind: 'service', key: 'lodge', title: 'the Ski Lodge', name: 'Ski Lodge', room: 'lodge', shell: 'cabin' },
-    { x: SUMMIT_HUT.x, z: SUMMIT_HUT.z, door: cabinDoor(SUMMIT_HUT, HUT_SIZE[1]), kind: 'service', key: 'summit', title: 'the Summit Hut', name: 'Summit Hut', room: 'hut', shell: 'cabin' },
+    { x: LODGE.x, z: LODGE.z, door: cabinDoor(LODGE, LODGE_SIZE[1]), kind: 'service', key: 'lodge', title: 'Ski Lodge', name: 'Ski Lodge', room: 'lodge', shell: 'cabin' },
+    { x: SUMMIT_HUT.x, z: SUMMIT_HUT.z, door: cabinDoor(SUMMIT_HUT, HUT_SIZE[1]), kind: 'service', key: 'summit', title: 'Summit Hut', name: 'Summit Hut', room: 'hut', shell: 'cabin' },
   );
   town.colliders.push(...mountain.colliders);
   // the Wilds: bandit camps, wolf dens, rogue snowmen's fields, the rogue yeti's cave; wolves, loot, Warmth
@@ -1306,6 +1306,13 @@ async function boot() {
     phone,
     go: (x, z, label = 'there') => setDestination(x, z, label),
     openMap: () => openBigMap(),
+    glider, // lane L: gliding, and walking into the lodge and the hut (tests)
+    fly: () => startGlide(),
+    enter: (key) => {
+      const ig = igloos.list.find((i) => i.key === key);
+      if (ig) enterIgloo(ig);
+      return !!ig;
+    },
   };
   window.__game = {
     get mode() {

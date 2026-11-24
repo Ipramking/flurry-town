@@ -6,7 +6,8 @@
 import { SERVICES, HOMES, CABINS, RIDGE, GATES } from '../../../shared/village.js';
 import { doorOf } from '../../../shared/townsfolk.js';
 import { HALF, LAKE, ROADS, DISTRICTS } from '../../../shared/worldmap.js';
-import { LODGE, FINISH, SUMMIT, SUMMIT_HUT, LIFT } from '../../../shared/mountain.js';
+import { LODGE, FINISH, SUMMIT, SUMMIT_HUT, LIFT, HUT_DOOR, POSTS } from '../../../shared/mountain.js';
+import { LAUNCH_TOP, TARGETS } from '../../../shared/glider.js';
 import { FIRES } from '../../../shared/camps.js';
 import { WOLF_DENS, ROGUE_FIELDS, BRUTE_CAVE } from '../../../shared/wilds.js';
 import { ICONS } from './minimap.js';
@@ -34,7 +35,11 @@ function places() {
   out.push({ label: 'Ski Lodge', x: LODGE.x - 6, z: LODGE.z, kind: 'mountain', icon: 'L', color: '#d9453d', find: 'ski lodge mountain' });
   out.push({ label: 'Chairlift', x: LIFT.base.x + 4, z: LIFT.base.z, kind: 'mountain', icon: '⇡', color: '#2f6bd1', find: 'chairlift lift mountain' });
   out.push({ label: 'Finish Tower', x: FINISH.x + 3, z: FINISH.z + 6, kind: 'mountain', icon: '⚑', color: '#c99a24', find: 'finish tower race runs' });
-  out.push({ label: 'Summit Hut', x: SUMMIT_HUT.x, z: SUMMIT_HUT.z + 6, kind: 'mountain', icon: 'S', color: '#1da78c', find: 'summit hut top mountain' });
+  out.push({ label: 'Summit Hut', x: HUT_DOOR.x - 1.5, z: HUT_DOOR.z, kind: 'mountain', icon: 'S', color: '#1da78c', find: 'summit hut shop top mountain cocoa wax' });
+  // lane L: the glider launch, the ski school, and the landing targets
+  out.push({ label: 'Glider launch', x: LAUNCH_TOP.x + 2, z: LAUNCH_TOP.z - 2, kind: 'mountain', icon: '△', color: '#8657da', find: 'glider launch gliding fly ramp' });
+  out.push({ label: 'Ski school', x: POSTS.lessons[0], z: POSTS.lessons[1], kind: 'mountain', icon: 'K', color: '#f4c84a', find: 'ski school lessons coach powder' });
+  for (const t of TARGETS) out.push({ label: `Landing target (${t.name.replace(/^the /, '')})`, x: t.x, z: t.z, kind: 'mountain', icon: '◎', color: '#d9453d', find: 'landing target glider bullseye' });
   out.push({ label: 'The start gate', x: SUMMIT.x, z: SUMMIT.z + 4, kind: 'mountain', icon: '▶', color: '#1da78c', find: 'start gate runs downhill descent' });
   out.push({ label: 'Frozen Lake', x: LAKE.x - LAKE.r - 3, z: LAKE.z, kind: 'place', icon: '≈', color: '#38bdf8', find: 'frozen lake ice fishing' });
   for (const [x, z] of WOLF_DENS) out.push({ label: 'Wolf den', x, z, kind: 'danger', icon: '!', color: '#e14b4b', find: 'wolf wolves den' });

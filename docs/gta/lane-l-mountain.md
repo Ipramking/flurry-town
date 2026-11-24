@@ -118,3 +118,65 @@ client/src/game/interior.js (lodge and hut rooms), shared/townsfolk.js (mountain
 - Gliding: a bot flies the Sky Slalom; thermals measurably extend a glide.
 - Staff are at their posts by day and gone at night (routines test).
 - Screenshots of the lodge and hut interiors.
+
+## Status (2026-11-24): L1 to L4 built and checked; L5 to L8 next, after lane Q
+
+- **L1 The staff** (shared/townsfolk.js, server/src/npcs.js, shared/mountain.js POSTS). They live in the Ski Lodge and
+  the Summit Hut, are at their posts from six till half past eight, and go in at night:
+  - Chip, at the bottom of the chairlift;
+  - Tilly, at the top;
+  - Coach Powder's ski school;
+  - Ridge the guide, by the trail map;
+  - Medic Mitts of the ski patrol, by the Finish Tower;
+  - Chef Fondue, at the lodge door;
+  - Peaks, at the Summit Shop;
+  - Captain Gale, at the glider launch;
+  - Starter Flagg, a snowman behind the start gate.
+
+  **Directions:** every townsfolk now answers "Can you point me somewhere?" with the six places nearest them (or the
+  big map), and sets the route.
+- **L2 Walk-in Ski Lodge and Summit Hut** (client/src/game/interior.js: a timber room on the igloo's round footprint).
+  - **The lodge:** a stone fireplace with two armchairs, Chef Fondue's café counter, the rental desk with boards on the
+    wall, a table, today's best times on the courses, and a hand-drawn trail map.
+  - **The hut:** the Summit Shop's counter and shelves, a stove, an armchair, the trail map, and a sign to the launch.
+  - **The hut has turned round:** its door faced the world's back edge, and now faces the start gate.
+  - *Not yet:* the telescope, and lockers.
+- **L3 Shops:**
+  - **The lodge café:** cocoa, pancakes, fondue, chili.
+  - **The rental desk:** a pro board or skis for an hour, a glider for half an hour.
+  - **The Summit Shop:** cocoa, trail mix, board wax (3% quicker runs for four hours), glider rental, and a glider of
+    your own (400 Flakes).
+  - **Lasting:** rentals last through a reconnect while the town is up.
+  - *Not yet:* the base rental hut as its own building (the lodge's desk does the job), goggles and hats, postcards.
+- **L4 Gliding** (shared/glider.js, client/src/game/glider.js, server/src/glide.js).
+  - **The ramp:** off the crest just west of the lift's top station, inside the 300 m world (it first went on the far
+    crest, out of reach).
+  - **The flying:**
+    - bank with A/D, dive with W, slow with S;
+    - stalls;
+    - thermals (with birds circling over them) and ridge lift along the south face;
+    - the cloud base at 215 m;
+    - the valley's edge turns you back.
+  - **Landing:**
+    - a soft landing, or a tumble (Health);
+    - trees and roofs are crashes;
+    - four bullseye targets (the Ski Lodge, the plaza, the Frozen Lake, the Ridge) pay 12, 7 or 4 Flakes.
+  - **The Sky Slalom:** nine rings down the valley's west side to the plaza. Gold under 30 s pays 25 Flakes.
+  - **What the server checks:**
+    - you have a glider (your own or rented);
+    - you launch at the ramp;
+    - no flying in a blizzard;
+    - a speed allowance while flying;
+    - the rings by your track on the map, in order;
+    - targets where it last saw you;
+    - the pay goes through the daily cap.
+  - **Others see you in the air,** wing and all.
+  - **A flight hands-off** from the top lasts about two minutes; a dive brings you down in about thirty seconds.
+- **Checks:**
+  - server/test/glide.mjs (16 checks: the staff at work, renting, waxing, launching, a cheat's jump ignored, a Gold
+    slalom and a bullseye, a hard landing);
+  - the npc test counts Starter Flagg;
+  - headless Edge: the ramp, the hut, both rooms, a flight through the first rings, a dive, a hands-off flight to a
+    soft landing.
+- **Fixed along the way:** the launch and the hut's door were past the edge of the walkable world. Lane Q replaces that
+  edge with the endless ice.
