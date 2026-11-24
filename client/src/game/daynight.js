@@ -74,6 +74,7 @@ export class DayNight {
     this.auroraOn = false; // Aurora Hour (world event)
     this.auroraBoost = 0;
     this.storm = 0; // blizzard: 0..1, thickens the fog
+    this.seaFog = 0; // far out on the frozen sea: 0..1, the fog closes in (lane Q: the land must never show out there)
     this.cloud = 0; // overcast: 0..1, greys the sky, dims the sun, hides the aurora
     this.aurora = new THREE.Mesh(
       new THREE.CylinderGeometry(300, 300, 190, 96, 1, true, Math.PI - 1.25, 2.5),
@@ -190,6 +191,10 @@ export class DayNight {
     const far0 = this.fogBase.far * (1 - this.cloud * 0.55); // heavy snow: you see a lot less far
     this.scene.fog.near = near0 + (2 - near0) * this.storm;
     this.scene.fog.far = far0 + (34 - far0) * this.storm;
+    if (this.seaFog > 0) {
+      this.scene.fog.near += (25 - this.scene.fog.near) * this.seaFog;
+      this.scene.fog.far = Math.min(this.scene.fog.far, this.scene.fog.far + (190 - this.scene.fog.far) * this.seaFog);
+    }
     this.sky.position.copy(c);
     this.stars.position.copy(c);
     this.stars.material.opacity = 1 - day;

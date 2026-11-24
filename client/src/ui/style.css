@@ -478,3 +478,9 @@ body.nocursor, body.nocursor canvas { cursor: none; }
 .glidehud i.dn { color: #ff8a7a; }
 .glidehud em { font-style: normal; color: #7cd8ff; }
 .photo .glidehud { display: none !important; }
+/* out on the frozen sea (lane Q): how far out you are, bottom middle */
+.icehud { position: fixed; left: 50%; bottom: 74px; transform: translateX(-50%); display: none; gap: 10px; align-items: baseline; padding: 6px 16px; border: 3px solid var(--ink); border-radius: 999px; background: var(--glass); color: #fff; font: 800 14px Nunito, sans-serif; box-shadow: 0 3px 0 var(--ink); pointer-events: none; z-index: 2; white-space: nowrap; }
+.icehud.on { display: flex; }
+.icehud b { font: 900 20px Nunito, sans-serif; color: #9fd8ff; }
+.icehud em { font-style: normal; color: #ffd27a; }
+.photo .icehud { display: none !important; }

@@ -7,7 +7,7 @@ import { applyToon } from '../toon.js';
 import { mat } from './palette.js';
 import { GLIDE, sinkRate, liftAt, THERMALS, TARGETS, TARGET_RINGS, SLALOM, RING_R, LAUNCH_TOP, LAUNCH_LIP, deckY } from '../../../shared/glider.js';
 import { LAUNCH } from '../../../shared/mountain.js';
-import { BOUND } from '../../../shared/worldmap.js';
+import { SHORE } from '../../../shared/worldmap.js';
 
 const STEP = 1 / 60;
 const RUN_T = 1.6; // seconds running down the ramp before the wing lifts you off
@@ -242,8 +242,8 @@ export class Glider {
     this.x += Math.sin(this.heading) * this.v * h;
     this.z += Math.cos(this.heading) * this.v * h;
     this.y += this.vy * h;
-    // the valley's edge: the wind turns you back
-    const lim = BOUND - 8;
+    // out over the sea a little way and the wind off the ice turns you back (gliders don't go into the box)
+    const lim = SHORE + 90;
     if (Math.abs(this.x) > lim || Math.abs(this.z) > lim) {
       const back = Math.atan2(-this.x, -this.z);
       let d = back - this.heading;

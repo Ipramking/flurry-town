@@ -1,7 +1,7 @@
 // The local player's yeti: camera-relative movement, run, jump, emotes, collisions, animation blending.
 import * as THREE from 'three';
 import { EMOTE_KEYS } from './input.js';
-import { WALK_RADIUS } from './world.js';
+import { BOX_OUT } from './world.js';
 import { Animator } from './yeti.js';
 
 // on a slope the body stands at the ground under its middle, so the downhill foot hangs in the air: drop the body a
@@ -128,10 +128,11 @@ export class Player {
     }
     collide(p, colliders);
     if (bodies) collide(p, bodies);
-    const r = Math.hypot(p.x, p.z);
-    if (r > WALK_RADIUS) {
-      p.x *= WALK_RADIUS / r;
-      p.z *= WALK_RADIUS / r;
+    // the end of the world: past the shore the ice goes on (the box shifts you back long before this: lane Q)
+    const edge = Math.max(Math.abs(p.x), Math.abs(p.z));
+    if (edge > BOX_OUT + 4) {
+      p.x *= (BOX_OUT + 4) / edge;
+      p.z *= (BOX_OUT + 4) / edge;
     }
     const ground = this.groundAt(p.x, p.z);
     if (this.onGround) {

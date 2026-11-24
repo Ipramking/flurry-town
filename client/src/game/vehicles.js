@@ -9,7 +9,7 @@ import { applyToon } from '../toon.js';
 import { M, Batcher } from './world.js';
 import { collide } from './player.js';
 import { KINDS, MOUNT_RANGE } from '../../../shared/vehicles.js';
-import { BOUND, LAKE } from '../../../shared/worldmap.js';
+import { LAKE, SHORE, BOX_OUT } from '../../../shared/worldmap.js';
 import { MARK } from './tracks.js';
 import { mat } from './palette.js';
 
@@ -688,7 +688,7 @@ export class Ride {
     if (hb) vf -= Math.sign(vf) * Math.min(Math.abs(vf), 5 * h); // the locked back end scrubs speed off
     vf = Math.max(-this.kind.reverse, Math.min(this.kind.max * (!sled && hp < 25 ? 0.8 : 1), vf));
     // grip: sliding sideways dies away fast on snow, slowly on the ice
-    const ice = Math.hypot(this.x - LAKE.x, this.z - LAKE.z) < LAKE.r;
+    const ice = Math.hypot(this.x - LAKE.x, this.z - LAKE.z) < LAKE.r || Math.max(Math.abs(this.x), Math.abs(this.z)) > SHORE; // (the frozen sea too)
     if (!this.air) vr *= Math.exp(-(ice ? ICE_GRIP : hb ? H.grip * 0.15 : H.grip) * h);
     // turning comes from moving (stopped, it doesn't turn at all), as tight as the grip allows: a crawl turns in a few
     // metres, speed widens it. With the handbrake on, the back steps out and it swings round tighter, sliding.
@@ -723,9 +723,9 @@ export class Ride {
       }
     }
     const edge = Math.max(Math.abs(p.x), Math.abs(p.z));
-    if (edge > BOUND) {
-      p.x *= BOUND / edge;
-      p.z *= BOUND / edge;
+    if (edge > BOX_OUT + 4) {
+      p.x *= (BOX_OUT + 4) / edge;
+      p.z *= (BOX_OUT + 4) / edge;
       this.vx *= 0.5;
       this.vz *= 0.5;
     }

@@ -25,7 +25,7 @@ import { Forest } from './game/forest.js';
 import { Igloos } from './game/igloos.js';
 import { Interior } from './game/interior.js';
 import { Vehicles, Ride, lean, unlean, letGo } from './game/vehicles.js';
-import { heightAt, onLake, LAKE } from '../../shared/worldmap.js';
+import { heightAt, onLake, LAKE, ICE_Y, SHORE, edgeOf } from '../../shared/worldmap.js';
 import { weatherAt, weatherOf } from '../../shared/weather.js';
 import { localZone } from '../../shared/events.js';
 import { Input } from './game/input.js';
@@ -67,6 +67,7 @@ import { LENT } from './game/board.js';
 import { LIFT, SUMMIT, LODGE, SUMMIT_HUT, LODGE_SIZE, HUT_SIZE } from '../../shared/mountain.js';
 import { LAUNCH_TOP, SLALOM } from '../../shared/glider.js';
 import { Glider } from './game/glider.js';
+import { Ice } from './game/ice.js';
 import { GEAR } from '../../shared/shop.js';
 import { LuckyWheel } from './ui/lucky.js';
 import { Minimap } from './ui/minimap.js';
@@ -145,16 +146,22 @@ async function boot() {
   dayNight.collectEmissives(igloos.group);
   town.colliders.push(...igloos.colliders);
   const treeBodies = [];
-  // where feet land: Old Town's raised plaza and paths, the ice on the lake, otherwise the terrain
+  // where feet land: Old Town's raised plaza and paths, the ice on the lake and on the frozen sea past the shore
+  // (lane Q), otherwise the terrain
   const groundAt = (x, z) => {
     const t = town.groundAt(x, z);
     if (t > 0) return t;
     const h = heightAt(x, z);
-    return onLake(x, z) ? Math.max(h, LAKE.y) : h;
+    if (onLake(x, z)) return Math.max(h, LAKE.y);
+    return edgeOf(x, z) > SHORE - 40 ? Math.max(h, ICE_Y) : h;
   };
   // Mount Frosty's runs: the lodge, the Finish Tower, the chairlift, the Summit Hut, the courses (game/mountain.js)
   const mountain = new Mountain(scene, groundAt);
   const glider = new Glider(scene, groundAt, ui); // gliding off the crest (lane L4)
+  const ice = new Ice(scene); // the frozen sea past the shore, and the endless ice (lane Q)
+  const iceHud = document.createElement('div');
+  iceHud.className = 'icehud';
+  ui.appendChild(iceHud);
   const gliderTrees = [];
   // what a glider can fly into near (x, z): trees (about 7 m tall, their crowns wide), roofs, the lift's towers
   const glideObstacles = (x, z) => {
@@ -1468,6 +1475,28 @@ async function boot() {
   window.__fps = 0;
 
   let lastPos = null;
+  // the endless ice's box (lane Q): move you (and your ride, and the camera) by the shift, so the ice goes on
+  const shiftWorld = ({ dx, dz }) => {
+    const pp = player.root.position;
+    pp.x += dx;
+    pp.z += dz;
+    follow.focus.x += dx;
+    follow.focus.z += dz;
+    camera.position.x += dx;
+    camera.position.z += dz;
+    if (ride.v) {
+      ride.x += dx;
+      ride.z += dz;
+      ride.v.x += dx;
+      ride.v.z += dz;
+    }
+    if (lastPos) {
+      lastPos.x += dx;
+      lastPos.z += dz;
+    }
+    if (guide.route) guide.plan(pp.x, pp.z, !ride.v); // (its points were where you were)
+    if (net.ready) net.send({ t: 'icejump', dx, dz });
+  };
   let lastWind = null;
   let stepT = 0;
   let musicT = 0;
@@ -1653,7 +1682,7 @@ async function boot() {
           // riding: the vehicle's physics move you; the yeti sits on it and leans with the ride
           const pilot = guide.auto && gs?.aim ? autoRideInput(gs) : null; // auto-drive at the bars (lane J5)
           const { x: steer, y: drive } = (pilot ?? input).axis();
-          const hit = ride.update(dt, pilot ?? input, town.colliders.concat(forest.colliders(pp.x, pp.z, treeBodies), vehicles.bodies(ride.v.id)));
+          const hit = ride.update(dt, pilot ?? input, town.colliders.concat(forest.colliders(pp.x, pp.z, treeBodies), vehicles.bodies(ride.v.id), ice.colliders(pp.x, pp.z)));
           player.root.position.set(ride.x, ride.y, ride.z);
           player.root.rotation.y = ride.heading;
           player.onGround = !ride.air;
@@ -1735,7 +1764,7 @@ async function boot() {
         }
       } else {
         // a long frame walks in two halves (no stepping through things)
-        const bodies = remotes.bodies().concat(forest.colliders(pp.x, pp.z, treeBodies), vehicles.bodies(), mountain.bodies(), wilds.bodies());
+        const bodies = remotes.bodies().concat(forest.colliders(pp.x, pp.z, treeBodies), vehicles.bodies(), mountain.bodies(), wilds.bodies(), ice.colliders(pp.x, pp.z));
         const n = dt > 0.034 ? 2 : 1;
         if (guide.auto && gs?.aim) {
           // auto-walk: run along the route (lane J5)
@@ -1838,6 +1867,17 @@ async function boot() {
     glows.update(st.day);
     camps.update(dt, camera.position, st.day, player?.root.position);
     glider.tick(dt);
+    if (player && mode === 'town') {
+      const pp = player.root.position;
+      if (!glider.active) {
+        const sh = ice.check(pp.x, pp.z);
+        if (sh) shiftWorld(sh);
+      }
+      ice.update(pp.x, pp.z, dayNight);
+      const out = ice.distanceOut(pp.x, pp.z);
+      iceHud.classList.toggle('on', out > 25 && !glider.active);
+      if (out > 25) iceHud.innerHTML = `<b>${out < 1000 ? `${Math.round(out / 10) * 10} m` : `${(out / 1000).toFixed(1)} km`}</b><span>out on the frozen sea</span><em>N: the map</em>`;
+    }
     hpBars.update(camera, entPos, innerWidth, innerHeight);
     if (bloom) {
       bloom.strength = 0.22 + 0.55 * (1 - st.day);

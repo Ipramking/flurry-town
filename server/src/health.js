@@ -50,6 +50,7 @@ export const HealthMethods = {
       const c = this.clockNow(now);
       const night = c.hour >= 20 || c.hour < 6;
       let drain = c.storm > 0.5 ? COLD.storm : night ? COLD.night : COLD.day;
+      drain = this.seaCold(p, drain, night); // out on the frozen sea it bites harder (lane Q)
       if (p.toastyUntil > now) drain /= 2;
       p.warmth = Math.max(0, (p.warmth ?? WARM_MAX) - drain);
       if (p.warmth <= 0) return this.hurt(p, COLD.freeze, { by: 'cold', kind: 'cold' });

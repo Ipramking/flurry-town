@@ -24,6 +24,7 @@ import { VehicleMethods, VEH_HP } from './vehiclehp.js';
 import { HealthMethods } from './health.js';
 import { BelongingsMethods } from './belongings.js';
 import { GlideMethods } from './glide.js';
+import { IceMethods } from './ice.js';
 import { GLIDE } from '../../shared/glider.js';
 import { HP_MAX } from '../../shared/health.js';
 import { seatsOf } from '../../shared/camps.js';
@@ -31,7 +32,7 @@ import { FOES, SPAWNS as FOE_SPAWNS, BANDIT_CAMPS, LOOT, WARM_MAX, CLINIC_FEE, B
 import { doorOf } from '../../shared/townsfolk.js';
 import { SHOP_SKU } from '../../shared/shop.js';
 import { SPAWNS, MOUNT_RANGE, vehicleId } from '../../shared/vehicles.js';
-import { ROADS } from '../../shared/worldmap.js';
+import { ROADS, BOX_OUT } from '../../shared/worldmap.js';
 
 // living streets: townsfolk out walking the roads, and a few riding snowmobiles along them
 const WALKER_NAMES = ['Holly', 'Wren', 'Flurrie', 'Bram', 'Nix', 'Pip'];
@@ -935,7 +936,8 @@ export class TownRoom extends DurableObject {
       const limit = p.v ? RIDE_SPEED : gliding ? GLIDE_SPEED : BOARDING.has(m.a) ? BOARD_SPEED : MAX_SPEED;
       if (dist / dtm > limit && dist > 1.5) return; // teleport/speed hack: ignore
       const r = Math.hypot(x, z);
-      const k = r > WALK_RADIUS + 1 ? (WALK_RADIUS + 1) / r : 1;
+      const edge = Math.max(Math.abs(x), Math.abs(z)); // the end of the world: the endless ice's box (lane Q)
+      const k = edge > BOX_OUT + 4 ? (BOX_OUT + 4) / edge : 1;
       p.vx = (x * k - p.x) / dtm;
       p.vz = (z * k - p.z) / dtm;
       p.x = x * k;
@@ -961,6 +963,8 @@ export class TownRoom extends DurableObject {
       this.dismount(p, m);
     } else if (m.t === 'vehhit') {
       this.vehHit(ws, p, m);
+    } else if (m.t === 'icejump') {
+      this.iceJump(p, m);
     } else if (m.t === 'launch') {
       this.launchGlide(ws, p);
     } else if (m.t === 'land') {
@@ -1084,7 +1088,7 @@ export class TownRoom extends DurableObject {
     // reconnecting after a blip: carry on from where you were (anywhere inside the town)
     const sx = Number(m.x);
     const sz = Number(m.z);
-    if (Number.isFinite(sx) && Number.isFinite(sz) && Math.hypot(sx, sz) <= WALK_RADIUS) {
+    if (Number.isFinite(sx) && Number.isFinite(sz) && Math.max(Math.abs(sx), Math.abs(sz)) <= BOX_OUT + 4) {
       p.x = sx;
       p.z = sz;
     }
@@ -1960,3 +1964,4 @@ Object.assign(TownRoom.prototype, VehicleMethods); // vehicle health: server/src
 Object.assign(TownRoom.prototype, HealthMethods); // Health, falls, being run over, the counters: server/src/health.js
 Object.assign(TownRoom.prototype, BelongingsMethods); // borrowing, buying, remembering: server/src/belongings.js
 Object.assign(TownRoom.prototype, GlideMethods); // gliding off Mount Frosty: server/src/glide.js
+Object.assign(TownRoom.prototype, IceMethods); // the frozen sea and the endless ice: server/src/ice.js

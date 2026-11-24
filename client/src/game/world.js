@@ -12,7 +12,8 @@ import { mat } from './palette.js';
 import { BOUND, distToRoad, heightAt } from '../../../shared/worldmap.js';
 import { VILLAGE_R, GATE_HALF, GATE_ANGLES, PLAZA_R, RING_A, RING_B, SERVICES, HOMES, PLOTS, PLOT_SIZES, LAMPS, CAMPS, CABINS, FISH_HUTS, RIDGE, inGate } from '../../../shared/village.js';
 
-export const WALK_RADIUS = BOUND; // the whole open world
+export const WALK_RADIUS = BOUND; // the valley (its rim)
+export { BOX_OUT } from '../../../shared/worldmap.js'; // where the world really ends: the endless ice's box (lane Q)
 export const LUCKY_AT = { x: 10.5, z: 12.5 }; // the Lucky Igloo (prize wheel)
 
 // the village's igloos with doors: ring 1's shops and services, ring 2's homes, and a few up on the Ridge

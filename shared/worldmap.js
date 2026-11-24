@@ -11,8 +11,18 @@ import { VILLAGE_R, VILLAGE_ROADS, CAMPS, CABINS, RIDGE } from './village.js';
 import { BANDIT_CAMPS, WOLF_DENS, ROGUE_FIELDS, BRUTE_CAVE } from './wilds.js';
 import { LODGE, SUMMIT_HUT, LIFT } from './mountain.js';
 
-export const HALF = 320; // the map is x, z in [-HALF, HALF]
-export const BOUND = 300; // how far you can walk
+export const HALF = 448; // the map (and its painted ground) is x, z in [-HALF, HALF]: the valley, its rim, the shore
+export const BOUND = 300; // the valley's rim (the forest, the townsfolk and the roads all stay inside it)
+
+// past the rim (lane Q): the land runs down to the shore of a frozen sea that never ends. Distances out here are
+// measured square-on (max(|x|, |z|): edgeOf), like the rim. Past BOX_IN you're in the box: cross BOX_OUT and you're
+// quietly moved back BOX_SHIFT towards the land (client/src/game/ice.js), so the ice goes on for ever
+export const SHORE = 385; // where the sea ice starts
+export const ICE_Y = -1.0; // its surface
+export const BOX_IN = 700;
+export const BOX_OUT = 900;
+export const BOX_SHIFT = 200; // (a whole number of the ice's 40 m pattern)
+export const edgeOf = (x, z) => Math.max(Math.abs(x), Math.abs(z));
 export const TOWN_R = VILLAGE_R + 2; // the village is flat inside this
 
 // Mount Frosty (R7): a broad ridge along the north of the map, its crest at z = -296 with the summit in the middle.
@@ -115,12 +125,26 @@ function land(x, z) {
     const top = Math.min(up, 0.88) + over - (over * over) / 0.2;
     h += MOUNTAIN.h * (top / 0.93) ** 1.1 * width * (0.975 + 0.025 * noise(x / 18, z / 18));
   }
-  // the edge of the world rises into hills
+  // the valley's rim rises into hills (gently on the mountain: its summit stays flat), dipping to a saddle at the
+  // three passes down to the shore
   const edge = Math.max(Math.abs(x), Math.abs(z));
-  h += smooth(BOUND - 20, HALF, edge) * (z < MOUNTAIN.foot ? 6 : 28); // (gently on the mountain: its summit stays flat)
+  h += smooth(BOUND - 20, BOUND + 20, edge) * (z < MOUNTAIN.foot ? 6 : 28) * (1 - 0.88 * passAt(x, z));
+  // past the rim the land runs down to the frozen sea (the mountain's back is a cliff straight down onto it)
+  h += (ICE_Y - 1.2 - h) * smooth(SHORE - 50, SHORE, edge);
   // Old Town is flat, easing into the hills
   return h * smooth(TOWN_R, TOWN_R + 35, Math.hypot(x, z));
 }
+
+// the passes through the rim (lane Q): east and west either side of z = 0, south beyond the lake: 1 in the middle of
+// one, 0 away from them
+function passAt(x, z) {
+  if (Math.abs(x) >= Math.abs(z)) return Math.exp(-((z / 24) ** 2));
+  if (z > 0) return Math.exp(-(((x - 30) / 24) ** 2));
+  return 0; // the north is the mountain
+}
+
+// out on the frozen sea (where the ice is the ground)
+export const onSea = (x, z) => edgeOf(x, z) > SHORE - 40 && heightAt(x, z) < ICE_Y;
 
 // the ground before building pads: snow, roads, the lake bed
 function baseHeight(x, z) {
