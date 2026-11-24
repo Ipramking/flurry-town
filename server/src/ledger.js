@@ -6,10 +6,11 @@ import { CHECKPOINTS, FLAKES as RACE_FLAKES, IDEAL, PAR } from '../../shared/rac
 import { ChainWriter, mergeOps } from './chain.js';
 import { Walrus } from './walrus.js';
 import { SKU } from '../../shared/cosmetics.js';
-import { cleanZone } from '../../shared/events.js';
+import { cleanZone, eventsAt } from '../../shared/events.js';
 import { SHOP_SKU } from '../../shared/shop.js';
 import { COURSES, minSplits, medalFor, PAY } from '../../shared/mountain.js';
 import { PROGRAM_S, technical, plausible, cards, payFor } from '../../shared/figure.js';
+import { SHIFTS, SIDE_CAP, checkShift } from '../../shared/shifts.js';
 import { PLOTS, PLOT_SIZES } from '../../shared/village.js';
 import { SPIN_COST, SPINS_PER_DAY, PRIZES, TOTAL } from '../../shared/lucky.js';
 import { trophyInfo, HELPER_JOBS, FRIENDS, GAME_NAMES } from '../../shared/trophies.js';
@@ -105,6 +106,10 @@ GAMES.figure = {
   },
 };
 
+// Shift jobs (lane M2): the work is dealt from the run's seed and checked ticket by ticket, dent by dent, bite by bite
+// (shared/shifts.js). The pay counts toward the side-job cap, not the games' one, and never goes on a board
+for (const job of Object.keys(SHIFTS)) GAMES[`shift:${job}`] = { side: true, check: (c, elapsed, seed) => checkShift(job, c, elapsed, seed) };
+
 // a replay to race against: [[t, s, u, height, phi, spin, flags], ...] at 10 Hz. Cosmetic, but kept sane and small.
 function cleanGhost(g, durMs) {
   const samples = g?.samples;
@@ -153,6 +158,8 @@ export class Ledger extends DurableObject {
     // the phone's Wallet app (lane K): looks won at the Lucky Igloo (the rest were bought), what went on Sui for each
     // player (with the transaction), and the NFTs on their igloo's walls
     this.sql.exec('CREATE TABLE IF NOT EXISTS owned_from (addr TEXT NOT NULL, sku TEXT NOT NULL, src TEXT NOT NULL, PRIMARY KEY (addr, sku))');
+    // the time zone of the town each player last joined (its room reports it): Aurora Hour there doubles shift pay (lane M2)
+    this.sql.exec('CREATE TABLE IF NOT EXISTS zones (addr TEXT PRIMARY KEY, zone REAL NOT NULL, at INTEGER NOT NULL)');
     this.sql.exec('CREATE TABLE IF NOT EXISTS chain_items (addr TEXT NOT NULL, kind TEXT NOT NULL, ref TEXT NOT NULL, label TEXT, digest TEXT, at INTEGER NOT NULL)');
     this.sql.exec('CREATE TABLE IF NOT EXISTS gallery (addr TEXT NOT NULL, slot INTEGER NOT NULL, object TEXT NOT NULL, network TEXT NOT NULL, name TEXT, image TEXT NOT NULL, at INTEGER NOT NULL, PRIMARY KEY (addr, slot))');
     // homes: the plot each wallet has bought in each town room (one each per room; Igloo Estates sells them)
@@ -358,7 +365,10 @@ export class Ledger extends DurableObject {
     // the first finish of the day in each game pays double
     const dayStart = Date.parse(`${today()}T00:00:00Z`);
     const first = !!addr && this.sql.exec('SELECT COUNT(*) AS c FROM runs WHERE addr = ? AND game = ? AND finished IS NOT NULL AND started >= ? AND id != ?', addr, run.game, dayStart, run.id).toArray()[0].c === 0;
-    const reward = addr ? verdict.reward * (first ? 2 : 1) : 0;
+    // Aurora Hour in the player's town: every job there pays double, shifts too (lane M2)
+    const zone = game.side && addr ? this.sql.exec('SELECT zone FROM zones WHERE addr = ? AND at > ?', addr, Date.now() - 6 * 3600000).toArray()[0]?.zone : undefined;
+    const aurora = zone !== undefined && eventsAt(run.started, zone).aurora;
+    const reward = addr ? verdict.reward * (first ? 2 : 1) * (aurora ? 2 : 1) : 0;
     this.sql.exec('UPDATE runs SET finished = ?, score = ?, reward = ? WHERE id = ?', Date.now(), verdict.score, reward, run.id);
     let best = false;
     let balance = null;
@@ -386,7 +396,7 @@ export class Ledger extends DurableObject {
           ghost = true;
         }
       }
-      if (best) {
+      if (best && !game.side) {
         const post = { kind: 'post', game: run.game, lower: !!game.lowerIsBetter, addr, name, score: verdict.score, replay: '' };
         const cmpB = game.lowerIsBetter ? '<' : '>';
         const place = this.sql.exec(`SELECT COUNT(*) AS c FROM bests WHERE game = ? AND score ${cmpB} ?`, run.game, verdict.score).toArray()[0].c + 1;
@@ -394,12 +404,12 @@ export class Ledger extends DurableObject {
         if (ghost && this.walrus.on && place <= BOARD_SIZE) await this.queueReplay(post);
         else await this.queueChain(post);
       }
-      if (reward > 0) balance = await this.earn(addr, name, reward, run.game);
+      if (reward > 0) balance = await this.earn(addr, name, reward, run.game, { side: !!game.side });
     }
     const cmp = game.lowerIsBetter ? '<' : '>';
     const rank = addr ? this.sql.exec(`SELECT COUNT(*) AS c FROM bests WHERE game = ? AND score ${cmp} ?`, run.game, verdict.score).toArray()[0].c + 1 : null;
-    const trophies = best ? await this.boardTrophies(addr, name, run.game, rank) : [];
-    return { score: verdict.score, reward: balance ? balance.added : 0, capped: !!balance?.capped, best, prevBest, first, rank, balance: balance?.flakes ?? null, trophies };
+    const trophies = best && !game.side ? await this.boardTrophies(addr, name, run.game, rank) : [];
+    return { score: verdict.score, reward: balance ? balance.added : 0, capped: !!balance?.capped, best, prevBest, first, aurora, rank, balance: balance?.flakes ?? null, trophies };
   }
 
   // ---- trophies (shared/trophies.js): each earned once, minted to the player's wallet as a soulbound object
@@ -443,14 +453,20 @@ export class Ledger extends DurableObject {
   }
 
   // uncapped: wheel prizes and refunds skip the daily earn cap and don't count as "collected today"
-  async earn(addr, name, amount, source = 'town', { uncapped = false } = {}) {
+  // side: shifts and side jobs (lane M2) have a daily cap of their own (SIDE_CAP), apart from the games' one
+  async earn(addr, name, amount, source = 'town', { uncapped = false, side = false } = {}) {
     const d = today();
     const row = this.sql.exec('SELECT flakes, day, today FROM balances WHERE addr = ?', addr).toArray()[0];
     let flakes = row?.flakes ?? 0;
     let t = row && row.day === d ? row.today : 0;
-    const add = uncapped ? Math.max(0, amount) : Math.max(0, Math.min(amount, DAILY_CAP - t));
+    let add = uncapped ? Math.max(0, amount) : Math.max(0, Math.min(amount, DAILY_CAP - t));
+    if (side) {
+      const since = Date.parse(`${d}T00:00:00Z`);
+      const got = this.sql.exec("SELECT COALESCE(SUM(amount), 0) AS s FROM earn_log WHERE addr = ? AND ts >= ? AND source LIKE 'shift:%'", addr, since).toArray()[0].s;
+      add = Math.max(0, Math.min(amount, SIDE_CAP - got));
+    }
     flakes += add;
-    if (!uncapped) t += add;
+    if (!uncapped && !side) t += add;
     this.sql.exec(
       `INSERT INTO balances (addr, name, flakes, day, today) VALUES (?, ?, ?, ?, ?)
        ON CONFLICT(addr) DO UPDATE SET name = excluded.name, flakes = excluded.flakes, day = excluded.day, today = excluded.today`,
@@ -590,6 +606,11 @@ export class Ledger extends DurableObject {
       richest: one('SELECT name, flakes AS n FROM balances WHERE flakes > 0 ORDER BY flakes DESC LIMIT 1'),
       busiest: busy && busyName ? { name: busyName, n: busy.n } : null,
     };
+  }
+
+  // a town room saying which time zone a player is playing in (their town's, not the client's word)
+  async seenIn(addr, zone) {
+    this.sql.exec('INSERT INTO zones (addr, zone, at) VALUES (?, ?, ?) ON CONFLICT(addr) DO UPDATE SET zone = excluded.zone, at = excluded.at', addr, cleanZone(zone), Date.now());
   }
 
   async setLook(addr, name, fur, acc) {

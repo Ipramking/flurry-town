@@ -24,6 +24,7 @@ import { Terrain } from './game/terrain.js';
 import { Forest } from './game/forest.js';
 import { Igloos } from './game/igloos.js';
 import { WalletApp } from './ui/wallet-app.js';
+import { ShiftGame } from './ui/shift.js';
 import { suiWallets } from './sui/wallet.js';
 import { SKU, wearWith } from '../../shared/cosmetics.js';
 import { Interior } from './game/interior.js';
@@ -320,6 +321,41 @@ async function boot() {
     bigmap.update(mapState());
     bigmap.open();
   };
+  // shift jobs (lane M2): a boss's "Work a shift" starts a run that the server deals and then checks (shared/shifts.js)
+  let shiftRun = null;
+  const shiftGame = new ShiftGame(ui, {
+    sound: (name) => sound.play(name),
+    onDone: async (claim) => {
+      const run = shiftRun;
+      shiftRun = null;
+      if (!me?.token || me.guest) return shiftGame.result({ guest: true });
+      if (!run?.runId) return shiftGame.result({ error: "Not paid: the town's records were busy." });
+      try {
+        const v = await postJSON('/runs/finish', { runId: run.runId, ...claim }, me.token);
+        if (typeof v.balance === 'number') hud.setFlakes(v.balance);
+        shiftGame.result(v);
+      } catch (e) {
+        shiftGame.result({ error: `Not paid: ${e.message}` });
+      }
+    },
+    onClose: () => {
+      input.enabled = true;
+      input.keys.clear();
+    },
+  });
+  const startShift = async (job) => {
+    if (shiftGame.active) return;
+    input.enabled = false;
+    input.keys.clear();
+    let ticket = null;
+    try {
+      ticket = await postJSON('/runs/start', { game: `shift:${job}` }, me?.token);
+    } catch {
+      /* offline: a shift nobody pays for */
+    }
+    shiftRun = ticket;
+    shiftGame.start(job, ticket?.seed ?? Math.floor(Math.random() * 1e9));
+  };
   // the phone's Wallet app (lane K): your Sui wallet (read-only), your Flurry items, the NFTs on your igloo's walls
   let myGallery = []; // GET /me/gallery
   const toTitle = () => {
@@ -471,7 +507,7 @@ async function boot() {
   applyGraphics(settings.values.low || P.get('low') === '1');
   hud.el.querySelector('.gear')?.addEventListener('click', () => settings.toggle());
   // mouse look: allowed in town while nothing wants the cursor
-  follow.canLock = () => mode === 'town' && !!player && !bigmap.isOpen && !phone.isOpen && !photoMode && !dialogue.isOpen && !wardrobe.isOpen && !shop?.isOpen && !lucky.isOpen && !trophyCase.isOpen && !settings.isOpen && !hud.chatOpen && !document.querySelector('.welcome');
+  follow.canLock = () => mode === 'town' && !!player && !bigmap.isOpen && !phone.isOpen && !photoMode && !dialogue.isOpen && !wardrobe.isOpen && !shop?.isOpen && !lucky.isOpen && !shiftGame.active && !trophyCase.isOpen && !settings.isOpen && !hud.chatOpen && !document.querySelector('.welcome');
   let lookTold = false;
   let cursorHidden = false;
   follow.onLock = (on) => {
@@ -750,6 +786,11 @@ async function boot() {
   };
   const dialogue = new Dialogue(ui, {
     onChoose: (npc, c) => {
+      if (String(c).startsWith('shift:')) {
+        dialogue.close();
+        setTimeout(() => startShift(c.slice(6)), 0); // a shift job (lane M2)
+        return;
+      }
       if (c === 'way' && !npc.includes(':')) return askTheWay(npc);
       if (npc.startsWith('way:')) {
         const q = wayList[Number(c)];
@@ -1438,6 +1479,8 @@ async function boot() {
     },
     guide, // lane J: directions, the big map and the phone
     walletApp, // lane K: the phone's Wallet app
+    shift: shiftGame, // lane M2: shift jobs (tests)
+    startShift: (job) => startShift(job),
     get me() {
       return me;
     },

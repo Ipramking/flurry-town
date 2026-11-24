@@ -106,7 +106,9 @@ export default {
       if (url.pathname === '/dev/grant' && env.DEV_TOOLS === '1' && ['127.0.0.1', 'localhost'].includes(url.hostname)) {
         const addr = String(url.searchParams.get('addr') ?? '').toLowerCase();
         if (!isAddress(addr)) return json({ error: 'bad address' }, 400, cors);
-        const r = await env.LEDGER.get(env.LEDGER.idFromName('main')).earn(addr, shortName(addr), Math.min(300, Number(url.searchParams.get('n') ?? 100)), 'dev');
+        // (side=1: Flakes as if from shifts, under the side-job cap: lane M2's test fills the cap with it)
+        const side = url.searchParams.get('side') === '1';
+        const r = await env.LEDGER.get(env.LEDGER.idFromName('main')).earn(addr, shortName(addr), Math.min(300, Number(url.searchParams.get('n') ?? 100)), side ? 'shift:dev' : 'dev', { side });
         return json(r, 200, cors);
       }
 

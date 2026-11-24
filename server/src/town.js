@@ -17,7 +17,8 @@ import { flavour } from './voice.js';
 import { allowedLook } from '../../shared/cosmetics.js';
 import { eventsAt, phaseAt, cleanZone } from '../../shared/events.js';
 import { weatherAt } from '../../shared/weather.js';
-import { plan as dayPlan } from '../../shared/townsfolk.js';
+import { plan as dayPlan, OPEN } from '../../shared/townsfolk.js';
+import { BOSSES, SHIFTS } from '../../shared/shifts.js';
 import { VILLAGE_R, PLOTS, PLOT_SIZES, SERVICES } from '../../shared/village.js';
 import { CampMethods } from './camps.js';
 import { VehicleMethods, VEH_HP } from './vehiclehp.js';
@@ -1117,6 +1118,7 @@ export class TownRoom extends DurableObject {
     ws.serializeAttachment(this.attachment(p));
     this.startWorld();
     if (!guest) this.ledger().setLook(p.addr, p.name, p.fur, p.acc).catch(() => {});
+    if (!guest) this.ledger().seenIn(p.addr, this.zone ?? 0).catch(() => {}); // (Aurora Hour for shift pay: lane M2)
     // the homes sold in this town (who lives where), and your own snowmobile and sled at your door
     if (!this.homes) {
       try {
@@ -1470,6 +1472,13 @@ export class TownRoom extends DurableObject {
     }
     const ride = this.fleetOf(key);
     if (ride && !ride.broken) choices.push(['borrow', ride.lentTo === p.id ? `About your ${ride.kind}...` : `Could I borrow your ${ride.kind}?`]);
+    // a shift job (lane M2): the boss hires while their place is open (the client plays it: shared/shifts.js)
+    const shift = BOSSES[key];
+    if (shift) {
+      const { hour } = this.clockNow(Date.now());
+      const [from, to] = OPEN[SHIFTS[shift].at] ?? [8, 18];
+      if (hour >= from && hour < to) choices.push([`shift:${shift}`, `Work a shift: ${SHIFTS[shift].title}`]);
+    }
     choices.push(['way', 'Can you point me somewhere?']); // the client lists places and sets a route (lane L1)
     choices.push(['news', "What's the news?"]);
     if (!p.guest || p.flakes >= 5) choices.push(['gift', 'Give 5 Flakes']);
