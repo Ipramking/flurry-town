@@ -63,6 +63,27 @@ Set by the hackathon cut line (HACKATHON.md: the demo path first, the big GTA sy
    unless time allows.
 11. **H** alongside throughout. H1 (plaza frame rate) comes early, before anything adds more to draw.
 
+## Sharing the work (the owner, 2026-11-24)
+
+The owner asked to share the workload. The house rules for everyone (people and their AI agents) are in
+[CONTRIBUTING.md](../../CONTRIBUTING.md).
+
+- **Open to anyone, as GitHub issues (one per part):**
+  - K (the wallet);
+  - M (jobs everywhere);
+  - F (missions);
+  - G (gear and scuffles);
+  - D (heat and the Snow Patrol);
+  - E (streets, with the taxi from J6);
+  - P (betting and buying power);
+  - H (refine).
+
+  Assign yourself, put your name in the checklist's Started column, branch from , and open a pull request into
+  .
+- **Claude carries on with:** L (the rest of the mountain), Q (the endless ice), N (the Frozen Lake) and O (the
+  brainstorm).
+- **Already done:** A, B, C, I, J, and L1 to L4.
+
 ## Contracts between lanes (agree before building)
 
 - **Damage and healing (C), one entry point on the server.**
