@@ -71,7 +71,7 @@ import { Ice } from './game/ice.js';
 import { SkiFish } from './game/fish.js';
 import { Rink } from './game/rink.js';
 import { Skates } from './game/skates.js';
-import { RENTAL } from '../../shared/lake.js';
+import { RENTAL, RINK } from '../../shared/lake.js';
 import { GEAR } from '../../shared/shop.js';
 import { LuckyWheel } from './ui/lucky.js';
 import { Minimap } from './ui/minimap.js';
@@ -368,7 +368,7 @@ async function boot() {
       if (k === 'low') applyGraphics(v.low);
       if (k === 'shadows') {
         renderer.shadowMap.enabled = v.shadows && P.get('shadows') !== '0';
-        for (const s of [scene, dash?.scene, race?.scene, sumo?.scene, snowball?.scene]) {
+        for (const s of [scene, dash?.scene, race?.scene, sumo?.scene, brawl?.scene, snowball?.scene]) {
           s?.traverse((o) => {
             if (o.material) for (const m of [].concat(o.material)) m.needsUpdate = true;
           });
@@ -428,6 +428,7 @@ async function boot() {
   let dash = null; // Avalanche Dash scene, built on the first visit to its gate
   let race = null; // Snow Race course, built on the first visit to its gate
   let sumo = null; // Ice Sumo arena, built on the first visit
+  let brawl = null; // Ice Brawl (lane N7): the same arena, at the rink
   let snowball = null; // Snowball Showdown field, built on the first visit
   let inside = null; // inside an igloo, built on the first visit
   // during the title, shift the view so the yeti sits beside the title card
@@ -443,6 +444,7 @@ async function boot() {
     inside?.resize();
     race?.resize();
     sumo?.resize();
+    brawl?.resize();
     snowball?.resize();
     camera.aspect = w / h;
     if (player) camera.clearViewOffset();
@@ -702,7 +704,7 @@ async function boot() {
       }
       if (npc === 'arena' || npc === 'games') {
         dialogue.close();
-        if (['dash', 'race', 'sumo', 'snowball', 'mystery'].includes(c)) setTimeout(() => enterGame(c), 0);
+        if (['dash', 'race', 'sumo', 'brawl', 'snowball', 'mystery'].includes(c)) setTimeout(() => enterGame(c), 0);
         return;
       }
       net.send({ t: 'choose', npc, c });
@@ -1192,6 +1194,7 @@ async function boot() {
         ['dash', 'Avalanche Dash (outrun the avalanche)'],
         ['race', 'Snow Race (downhill on a board)'],
         ['sumo', 'Ice Sumo (every yeti for themselves)'],
+        ['brawl', 'Ice Brawl (at the rink: belly slides, spins, power-ups)'],
         ['snowball', 'Snowball Showdown (teams)'],
         ['mystery', 'Surprise me!'],
         ['bye', 'Not now'],
@@ -1216,7 +1219,7 @@ async function boot() {
     hud.el.style.display = 'none';
     tags.layer.style.display = 'none';
     try {
-      if (game === 'sumo' || game === 'snowball') await playArena(game);
+      if (game === 'sumo' || game === 'brawl' || game === 'snowball') await playArena(game);
       else if (game === 'race') await playRace();
       else await playDash(gateId !== 'mystery');
     } catch (e) {
@@ -1233,8 +1236,9 @@ async function boot() {
   };
   const playArena = async (kind) => {
     if (kind === 'sumo' && !sumo) sumo = new IceSumo(renderer, gltf, { ui });
+    if (kind === 'brawl' && !brawl) brawl = new IceSumo(renderer, gltf, { ui, kind: 'brawl' });
     if (kind === 'snowball' && !snowball) snowball = new SnowballShowdown(renderer, gltf, { ui });
-    const game = kind === 'sumo' ? sumo : snowball;
+    const game = kind === 'sumo' ? sumo : kind === 'brawl' ? brawl : snowball;
     game.resize();
     const res = await game.play({ prefs, token: me.token, name: me.name, guest: me.guest });
     if (typeof res?.balance === 'number') hud.setFlakes(res.balance);
@@ -1569,7 +1573,7 @@ async function boot() {
     }
     time += dt;
     uniforms.uTime.value = time;
-    const game = { dash, race, sumo, snowball, inside }[mode] ?? null;
+    const game = { dash, race, sumo, brawl, snowball, inside }[mode] ?? null;
     minimap.show(!!player && !game?.active && mode === 'town');
     vitals.show(!!player && !game?.active && mode === 'town');
     vitals.update(dt);
@@ -2231,6 +2235,9 @@ async function boot() {
       } else if (!folk && !glider.active && Math.hypot(p.x - LAUNCH_TOP.x, p.z - LAUNCH_TOP.z) < 3.5) {
         prompt = hasGlider() ? 'Press E · Fly! Run down the ramp and away' : 'The glider launch · rent a glider at the Summit Shop or the Ski Lodge';
         if (hasGlider() && input.consume('KeyE') && !hud.chatOpen) launchGlider();
+      } else if (!folk && !skates.active && Math.hypot(p.x - (RINK.x - RINK.a - 3), p.z - RINK.z) < 3) {
+        prompt = 'Press E · Ice Brawl: last yeti on the ice wins (join the next round)';
+        if (input.consume('KeyE') && !hud.chatOpen) enterGame('brawl');
       } else if (!folk && Math.hypot(p.x - (RENTAL.x - 2.8), p.z - RENTAL.z) < 3) {
         prompt = skates.on ? 'Press E · Give the skates back' : 'Press E · Borrow a pair of skates (free, for as long as you like)';
         if (input.consume('KeyE') && !hud.chatOpen) {

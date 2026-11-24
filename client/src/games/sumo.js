@@ -14,6 +14,9 @@ import { Tags } from '../game/remotes.js';
 import { sound } from '../audio/sound.js';
 import { WS, fetchJSON } from '../net/net.js';
 import { SUMO, step, floeRadius } from '../../../shared/sumo.js';
+import { BRAWL, step as brawlStep, POWER_NAMES } from '../../../shared/brawl.js';
+// Ice Brawl (lane N7) is this game's other variant: { kind: 'brawl' }
+const POWER_LOOK = { mittens: ['Red', 0xd9453d], wax: ['Gold', 0xf4c84a], grip: ['Lime', 0x8ce04f], frost: ['Ice', 0x9fdcff] };
 
 const R0 = SUMO.R0;
 const DELAY = 90; // ms: others are drawn this far in the past, between two server states
@@ -118,7 +121,9 @@ function seaMaterial() {
 }
 
 export class IceSumo {
-  constructor(renderer, gltf, { ui }) {
+  constructor(renderer, gltf, { ui, kind = 'sumo' }) {
+    this.kind = kind;
+    this.rules = kind === 'brawl' ? { step: brawlStep, R0: BRAWL.R0, R1: BRAWL.R1, title: 'Ice Brawl' } : { step, R0: SUMO.R0, R1: SUMO.R1, title: 'Ice Sumo' };
     this.renderer = renderer;
     this.gltf = gltf;
     this.scene = new THREE.Scene();
@@ -129,6 +134,7 @@ export class IceSumo {
     this.snow = new Snowfall(this.scene, 700);
     this.puffs = new Puffs(this.scene, 420);
     this.buildArena();
+    if (this.kind === 'brawl') this.buildRink();
     this.buildUI(ui);
     this.yetis = new Map();
     this.buf = [];
@@ -183,6 +189,61 @@ export class IceSumo {
     this.lastBreak = R0;
   }
 
+  // Ice Brawl's arena: the circle sits in Frostbite Rink: outer ice to the boards, a crowd in the stands, floodlights
+  buildRink() {
+    const S = this.scene;
+    const outer = new THREE.Mesh(new THREE.RingGeometry(BRAWL.R0 + 2.2, 30, 72, 1).rotateX(-Math.PI / 2), mat('Snow'));
+    outer.position.y = 0.02;
+    outer.receiveShadow = true;
+    outer.userData.outline = 0;
+    S.add(outer);
+    const ring = new THREE.Mesh(new THREE.RingGeometry(BRAWL.R0 + 2.2, BRAWL.R0 + 2.6, 72, 1).rotateX(-Math.PI / 2), mat('Jersey'));
+    ring.position.y = 0.03;
+    ring.userData.outline = 0;
+    S.add(ring);
+    const g = new THREE.Group();
+    const N = 60;
+    for (let i = 0; i < N; i++) {
+      const a = (i / N) * Math.PI * 2;
+      const b = new THREE.Mesh(new THREE.BoxGeometry(0.2, 1.1, (Math.PI * 2 * 30) / N + 0.05), mat(i % 2 ? 'Snow' : 'Ice'));
+      b.position.set(Math.cos(a) * 30, 0.55, Math.sin(a) * 30);
+      b.rotation.y = -a;
+      g.add(b);
+    }
+    // the stands, packed with cheering townsfolk (and the rest of the crowd)
+    const crowd = [];
+    const tint = ['Red', 'Jersey', 'Gold', 'Teal', 'Purple', 'Orange', 'Lime', 'Pink'];
+    for (let r = 0; r < 4; r++) {
+      const rad = 33 + r * 1.6;
+      const step = new THREE.Mesh(new THREE.CylinderGeometry(rad + 0.8, rad + 0.8, 0.6 + r * 0.7, 48, 1, true, Math.PI * 0.15, Math.PI * 0.7), mat('WoodDark'));
+      step.position.y = (0.6 + r * 0.7) / 2;
+      step.userData.outline = 0;
+      g.add(step);
+      for (let i = 0; i < 26; i++) {
+        const a = Math.PI * 0.17 + (i / 25) * Math.PI * 0.66;
+        const fan = new THREE.Mesh(new THREE.CapsuleGeometry(0.42, 0.7, 3, 8), mat(tint[(i * 3 + r * 5) % tint.length]));
+        fan.position.set(Math.cos(a) * rad, 0.6 + r * 0.7 + 0.75, Math.sin(a) * rad);
+        fan.userData.outline = 0.02;
+        g.add(fan);
+        crowd.push({ m: fan, y: fan.position.y, ph: i * 1.7 + r });
+      }
+    }
+    for (const a of [0.6, 2.5, 3.8, 5.6]) {
+      const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.25, 12, 8), mat('RockDark'));
+      pole.position.set(Math.cos(a) * 38, 6, Math.sin(a) * 38);
+      g.add(pole);
+      const lamp = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.6, 0.6), mat('EmitWarm'));
+      lamp.position.set(Math.cos(a) * 38, 12, Math.sin(a) * 38);
+      lamp.lookAt(0, 0, 0);
+      g.add(lamp);
+    }
+    applyToon(g);
+    S.add(g);
+    this.crowd = crowd;
+    // power-ups on the ice: a little glowing token each, bobbing and turning
+    this.powerMeshes = new Map();
+  }
+
   buildUI(ui) {
     this.ui = document.createElement('div');
     this.ui.className = 'dash sumo';
@@ -192,9 +253,9 @@ export class IceSumo {
         <div class="pill big"><b class="clock">0:00</b></div>
         <div class="pill meter" title="How much floe is left"><span>Floe</span><i><u></u></i></div>
       </div>
-      <div class="dash-track">Ice Sumo · knock everyone into the sea</div>
+      <div class="dash-track">${this.kind === 'brawl' ? 'Ice Brawl · last yeti on the ice wins' : 'Ice Sumo · knock everyone into the sea'}</div>
       <div class="dash-count"></div>
-      <div class="dash-hint"><b>WASD</b> move · <b>Space</b> shove · hold <b>Shift</b> to brace · <b>Esc</b> leave</div>
+      <div class="dash-hint">${this.kind === 'brawl' ? '<b>WASD</b> move · <b>Space</b> shove · hold <b>Shift</b> brace · hold <b>F</b>, let go: Belly Slide · <b>E</b> spin · grab the power-ups · <b>Esc</b> leave' : '<b>WASD</b> move · <b>Space</b> shove · hold <b>Shift</b> to brace · <b>Esc</b> leave'}</div>
       <div class="dash-panel"><h2></h2><div class="rows"></div><p class="note"></p><div class="actions"></div></div>`;
     ui.appendChild(this.ui);
     this.tags = new Tags(this.ui);
@@ -215,9 +276,9 @@ export class IceSumo {
     this.ui.style.display = '';
     this.$('.dash-hint').classList.remove('fade');
     this.panel('Finding an arena…', [], '', []);
-    let room = 'sumo-1';
+    let room = `${this.kind}-1`;
     try {
-      room = (await fetchJSON('/arena/join?mode=sumo')).room;
+      room = (await fetchJSON(`/arena/join?mode=${this.kind}`)).room;
     } catch {
       /* try the default arena */
     }
@@ -297,13 +358,14 @@ export class IceSumo {
     this.lobbyEnds = performance.now() + Math.max(0, seconds) * 1000;
     if (this.panelKey && this.panelKey !== 'lobby') return;
     this.panelKey = 'lobby';
-    this.panel('Ice Sumo', [['Yetis here', String(waiting)], ['Next round', `${Math.ceil(Math.max(0, seconds))} s`, 'lobbyT']], 'Townsfolk fill any empty spots. Last yeti on the ice wins!', [['back', 'Back to town', { hotkey: ['Escape'] }]]).then((k) => k === 'back' && this.leave());
+    this.panel(this.rules.title, [['Yetis here', String(waiting)], ['Next round', `${Math.ceil(Math.max(0, seconds))} s`, 'lobbyT']], 'Townsfolk fill any empty spots. Last yeti on the ice wins!', [['back', 'Back to town', { hotkey: ['Escape'] }]]).then((k) => k === 'back' && this.leave());
   }
 
   // ---------------------------------------------------------------- yetis
   clearYetis() {
     for (const r of this.yetis.values()) {
       this.scene.remove(r.y.root);
+      if (r.cube) this.scene.remove(r.cube, r.ring);
       r.tag.el.remove();
     }
     this.yetis.clear();
@@ -334,11 +396,12 @@ export class IceSumo {
     if (this.buf.length > 12) this.buf.shift();
     this.serverT = m.t2;
     this.R = m.R;
+    this.pw = m.pw ?? null;
     const mine = map.get(this.myId);
     if (!mine) return;
     const [, x, z, vx, vz, ry, fl] = mine;
     if (!this.local) {
-      this.local = { id: this.myId, x, z, vx, vz, ry, shoveT: 0, cool: 0, brace: false, out: false, hitT: 0 };
+      this.local = { id: this.myId, x, z, vx, vz, ry, shoveT: 0, cool: 0, brace: false, out: false, hitT: 0, charge: 0, slideT: 0, slideCool: 0, spinT: 0, spinCool: 0, power: null, powerT: 0, frozenT: 0 };
       return;
     }
     const L = this.local;
@@ -353,6 +416,10 @@ export class IceSumo {
       L.vz += (vz - L.vz) * 0.35;
     }
     L.out = !!(fl & 4);
+    L.power = mine[7] || null;
+    L.powerT = L.power ? 1 : 0;
+    L.frozenT = fl & 64 ? 0.2 : 0;
+    if (fl & 16 && L.slideT <= 0) Object.assign(L, { x, z, vx, vz });
   }
 
   event(e) {
@@ -363,6 +430,17 @@ export class IceSumo {
       this.puffs.emit(p.x, 0.5, p.z, 10 + Math.min(20, e.power * 3), { vy: 2, spread: 2.6, size: 0.5, life: 0.6, color: 0xdff2ff, gravity: 4, drag: 2 });
       if (e.id === this.myId || e.by === this.myId) this.shake = 0.35;
       sound.play('bump', e.id === this.myId || e.by === this.myId ? 1.2 : 0.5);
+    } else if (e.k === 'power') {
+      this.puffs.emit(p.x, 0.8, p.z, 14, { vy: 2.4, spread: 1.4, size: 0.4, life: 0.7, color: POWER_LOOK[e.kind]?.[1] ?? 0xffffff, gravity: 3, drag: 2 });
+      sound.play('buy', r.me ? 1 : 0.4);
+      if (r.me) this.toast(`${POWER_NAMES[e.kind]}!${e.kind === 'frost' ? ' The nearest rival is frozen solid.' : ''}`);
+    } else if (e.k === 'freeze') {
+      this.puffs.emit(p.x, 1, p.z, 18, { vy: 1.5, spread: 1.6, size: 0.55, life: 0.9, color: 0xbfe8ff, drag: 2 });
+      if (r.me) this.toast('Frozen solid! Hold on...');
+      else if (e.by === this.myId) this.toast(`You froze ${r.name}!`);
+    } else if (e.k === 'slide' || e.k === 'spin') {
+      sound.play('shove', r.me ? 1 : 0.4);
+      if (e.k === 'slide') this.puffs.emit(p.x, 0.2, p.z, 10, { vy: 1, spread: 1.2, size: 0.5, life: 0.5, color: 0xe6f6ff, drag: 2 });
     } else if (e.k === 'out') {
       r.out = true;
       r.outAt = performance.now();
@@ -466,6 +544,9 @@ export class IceSumo {
       if (this.phase === 'fight' && this.local && this.local.cool <= 0) sound.play('shove');
     }
     const brace = input.keys.has('ShiftLeft') || input.keys.has('ShiftRight');
+    const brawl = this.kind === 'brawl';
+    const charge = brawl && input.keys.has('KeyF');
+    if (brawl && input.consume('KeyE')) this.spinLatch = true;
     if (this.phase === 'fight' && input.consume('Escape')) {
       this.panel('Leave the arena?', [], 'You can always come back for another round.', [['stay', 'Keep fighting', { primary: true, hotkey: ['Enter'] }], ['back', 'Back to town', { hotkey: ['Escape'] }]]).then((k) => k === 'back' && this.leave());
     }
@@ -473,17 +554,20 @@ export class IceSumo {
     // a shove goes out at once (and is predicted this frame); otherwise inputs go at 20 Hz
     if ((this.sendT >= 0.05 || this.shoveLatch) && this.ws?.readyState === 1 && this.phase === 'fight') {
       this.sendT = 0;
-      this.ws.send(JSON.stringify({ t: 'in', mx, mz, s: this.shoveLatch ? 1 : 0, b: brace ? 1 : 0 }));
+      this.ws.send(JSON.stringify(brawl ? { t: 'in', mx, mz, s: this.shoveLatch ? 1 : 0, b: brace ? 1 : 0, c: charge ? 1 : 0, p: this.spinLatch ? 1 : 0 } : { t: 'in', mx, mz, s: this.shoveLatch ? 1 : 0, b: brace ? 1 : 0 }));
       this.predictShove = this.shoveLatch;
+      this.predictSpin = this.spinLatch;
       this.shoveLatch = false;
+      this.spinLatch = false;
     }
     if (this.local && !this.local.out && this.phase === 'fight') {
       const others = [];
       const latest = this.buf.at(-1);
-      if (latest) for (const [id, q] of latest.map) if (id !== this.myId && !(q[6] & 4)) others.push({ id, x: q[1], z: q[2], vx: q[3], vz: q[4], ry: q[5], shoveT: q[6] & 1 ? 0.1 : 0, cool: 1, brace: !!(q[6] & 2), out: false, hitT: 0 });
-      const w = { t: this.serverT ?? 0, R: this.R ?? R0, yetis: [this.local, ...others] };
-      step(w, new Map([[this.myId, { mx, mz, shove: !!this.predictShove, brace }]]), dt);
+      if (latest) for (const [id, q] of latest.map) if (id !== this.myId && !(q[6] & 4)) others.push({ id, x: q[1], z: q[2], vx: q[3], vz: q[4], ry: q[5], shoveT: q[6] & 1 ? 0.1 : 0, cool: 1, brace: !!(q[6] & 2), out: false, hitT: 0, charge: 0, slideT: q[6] & 16 ? 0.2 : 0, slideCool: 1, spinT: q[6] & 32 ? 0.2 : 0, spinCool: 1, power: q[7] || null, powerT: q[7] ? 1 : 0, frozenT: q[6] & 64 ? 0.2 : 0 });
+      const w = { t: this.serverT ?? 0, R: this.R ?? this.rules.R0, yetis: [this.local, ...others], powers: [], nextPower: 999, nextId: 0, seed: 1 };
+      this.rules.step(w, new Map([[this.myId, { mx, mz, shove: !!this.predictShove, brace, charge, spin: !!this.predictSpin }]]), dt);
       this.predictShove = false;
+      this.predictSpin = false;
       this.local.out = false; // only the referee says who's in the sea
     }
     // draw everyone
@@ -531,8 +615,12 @@ export class IceSumo {
       root.rotation.y += d * Math.min(1, dt * 14);
       const sp = Math.hypot(vx, vz);
       root.rotation.x = fl & 1 ? 0.28 : 0;
+      if (fl & 32) root.rotation.y += dt * 18; // a spin
+      if (this.kind === 'brawl') this.dressBrawler(r, fl, q1[7] || null, px, pz, time);
       if (!(fl & 4) && !r.out) {
         if (this.phase === 'over' && r.id === this.winnerId) r.anim.to('cheer');
+        else if (fl & 16) r.anim.to('bellyslide', { fade: 0.08 });
+        else if (fl & 128) r.anim.to('slide', { fade: 0.1 });
         else if (fl & 8) r.anim.to('hit', { once: true, fade: 0.05 });
         else if (fl & 2) r.anim.to('slide', { fade: 0.1 });
         else if (fl & 1) r.anim.to('run', { timeScale: 2.2, fade: 0.05 });
@@ -545,8 +633,9 @@ export class IceSumo {
       this.tags.place(r.tag, root.position, this.camera, now, innerWidth, innerHeight, 60);
     }
     // the floe melts: scale it and drop chunks off the edge
-    const R = this.R ?? R0;
+    const R = this.R ?? this.rules.R0;
     this.floe.scale.set(Math.max(0.001, R / R0), 1, Math.max(0.001, R / R0));
+    if (this.kind === 'brawl') this.updateRink(dt, time);
     this.seaMat.uniforms.uR.value = R;
     this.seaMat.uniforms.uTime.value = time;
     if (this.lastBreak - R > 0.3) {
@@ -568,8 +657,8 @@ export class IceSumo {
     this.$('.left').textContent = String(alive);
     const tt = this.serverT ?? 0;
     this.$('.clock').textContent = `${Math.floor(tt / 60)}:${String(Math.floor(tt % 60)).padStart(2, '0')}`;
-    this.$('.meter u').style.width = `${Math.round((1 - R / R0) * 100)}%`;
-    this.$('.meter').classList.toggle('hot', R < SUMO.R1 + 0.5);
+    this.$('.meter u').style.width = `${Math.round(Math.max(0, 1 - R / this.rules.R0) * 100)}%`;
+    this.$('.meter').classList.toggle('hot', R < this.rules.R1 + 0.5);
     const cd = this.$('.dash-count');
     if (this.phase === 'countdown' && this.countEnds) {
       const left = Math.ceil((this.countEnds - now) / 1000);
@@ -603,6 +692,50 @@ export class IceSumo {
     this.snow.update(dt, this.camera);
     this.puffs.update(dt);
     return st;
+  }
+
+  updateRink(dt, time) {
+    const hype = this.phase === 'fight' ? 1 : 0.4;
+    for (const c of this.crowd ?? []) c.m.position.y = c.y + Math.max(0, Math.sin(time * 6 + c.ph)) * 0.35 * hype;
+    const seen = new Set();
+    for (const [id, kind, x, z] of this.pw ?? []) {
+      seen.add(id);
+      let m = this.powerMeshes.get(id);
+      if (!m) {
+        m = new THREE.Mesh(kind === 'frost' ? new THREE.OctahedronGeometry(0.42) : kind === 'wax' ? new THREE.CylinderGeometry(0.28, 0.28, 0.5, 12) : kind === 'grip' ? new THREE.BoxGeometry(0.42, 0.5, 0.6) : new THREE.SphereGeometry(0.36, 14, 10), mat(POWER_LOOK[kind]?.[0] ?? 'Gold'));
+        m.userData.outline = 0.03;
+        applyToon(m);
+        this.scene.add(m);
+        this.powerMeshes.set(id, m);
+      }
+      m.position.set(x, 0.65 + Math.sin(time * 3 + id) * 0.15, z);
+      m.rotation.y = time * 2.2 + id;
+    }
+    for (const [id, m] of this.powerMeshes) {
+      if (seen.has(id)) continue;
+      this.scene.remove(m);
+      this.powerMeshes.delete(id);
+    }
+  }
+
+  // a brawler's extras: a block of ice when frozen, a glowing ring underfoot while a power lasts
+  dressBrawler(r, fl, power, px, pz, time) {
+    if (!r.cube) {
+      r.cube = new THREE.Mesh(new THREE.BoxGeometry(1.5, 2.6, 1.5), new THREE.MeshStandardMaterial({ color: 0xbfe8ff, transparent: true, opacity: 0.45 }));
+      r.cube.userData.outline = 0;
+      this.scene.add(r.cube);
+      r.ring = new THREE.Mesh(new THREE.RingGeometry(0.75, 1.0, 28).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.85 }));
+      this.scene.add(r.ring);
+    }
+    const out = !!(fl & 4) || r.out;
+    r.cube.visible = !out && !!(fl & 64);
+    r.cube.position.set(px, 1.3, pz);
+    r.ring.visible = !out && !!power && power !== 'frost';
+    if (r.ring.visible) {
+      r.ring.material.color.setHex(POWER_LOOK[power]?.[1] ?? 0xffffff);
+      r.ring.position.set(px, 0.05, pz);
+      r.ring.scale.setScalar(1 + Math.sin(time * 8) * 0.08);
+    }
   }
 
   breakChunk(R) {

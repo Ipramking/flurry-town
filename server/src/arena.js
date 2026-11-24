@@ -10,6 +10,7 @@
 import { DurableObject } from 'cloudflare:workers';
 import { readToken } from './auth.js';
 import * as Sumo from '../../shared/sumo.js';
+import * as Brawl from '../../shared/brawl.js';
 import * as Snow from '../../shared/snowball.js';
 import { allowedLook } from '../../shared/cosmetics.js';
 
@@ -60,6 +61,50 @@ const MODES = {
     state: (w) => ({ t2: r2(w.t), R: r2(w.R), y: w.yetis.map((q) => [q.id, r2(q.x), r2(q.z), r2(q.vx), r2(q.vz), r2(q.ry), (q.shoveT > 0 ? 1 : 0) | (q.brace ? 2 : 0) | (q.out ? 4 : 0) | (q.hitT > 0 ? 8 : 0)]) }),
     done: (w) => w.yetis.filter((y) => !y.out).length <= 1,
     // places: the last one standing first, then whoever fell last
+    places(w) {
+      const order = [...w.yetis].sort((a, b) => (a.out === b.out ? (b.outAt ?? 0) - (a.outAt ?? 0) : a.out ? 1 : -1));
+      const winner = w.yetis.find((y) => !y.out) ?? null;
+      return { winner: winner?.id ?? null, order: order.map((y, i) => ({ id: y.id, place: i + 1, win: !!winner && i === 0 })) };
+    },
+  },
+  // Ice Brawl (lane N7, room "brawl-N", shared/brawl.js): Ice Sumo with the Belly Slide, the Spin and power-ups, on
+  // a circle of rink ice. in{mx,mz,s,b,c,p}: s = shove pressed, b = brace held, c = Belly Slide wind-up held, p = spin
+  brawl: {
+    min: Brawl.BRAWL.MIN_FIGHTERS,
+    max: Brawl.BRAWL.MAX_PLAYERS,
+    pay: [15, 8, 4], // 1st, 2nd, 3rd
+    create(roster) {
+      const w = Brawl.newWorld((Date.now() % 100000) + 1);
+      roster.forEach((f, i) => w.yetis.push(Brawl.makeYeti(f.id, i, roster.length)));
+      return w;
+    },
+    idle: () => ({ mx: 0, mz: 0, shove: false, brace: false, charge: false, spin: false }),
+    read(inp, m) {
+      inp.mx = Math.max(-1, Math.min(1, Number(m.mx) || 0));
+      inp.mz = Math.max(-1, Math.min(1, Number(m.mz) || 0));
+      inp.brace = !!m.b;
+      inp.charge = !!m.c;
+      if (m.s) {
+        inp.shove = true;
+        inp.pressAt = Date.now();
+      }
+      if (m.p) inp.spin = true;
+    },
+    consume: (inp) => {
+      inp.shove = false;
+      inp.spin = false;
+    },
+    alive: (y) => !y.out,
+    step: (w, inputs) => Brawl.step(w, inputs, DT),
+    bot: (w, y) => Brawl.botInput(w, y),
+    // y: [id, x, z, vx, vz, ry, flags (1 shove, 2 brace, 4 out, 8 hit, 16 slide, 32 spin, 64 frozen, 128 winding up), power]
+    state: (w) => ({
+      t2: r2(w.t),
+      R: r2(w.R),
+      y: w.yetis.map((q) => [q.id, r2(q.x), r2(q.z), r2(q.vx), r2(q.vz), r2(q.ry), (q.shoveT > 0 ? 1 : 0) | (q.brace ? 2 : 0) | (q.out ? 4 : 0) | (q.hitT > 0 ? 8 : 0) | (q.slideT > 0 ? 16 : 0) | (q.spinT > 0 ? 32 : 0) | (q.frozenT > 0 ? 64 : 0) | (q.charge > 0 ? 128 : 0), q.power ?? 0]),
+      pw: w.powers.map((p) => [p.id, p.kind, r2(p.x), r2(p.z)]),
+    }),
+    done: (w) => w.yetis.filter((y) => !y.out).length <= 1,
     places(w) {
       const order = [...w.yetis].sort((a, b) => (a.out === b.out ? (b.outAt ?? 0) - (a.outAt ?? 0) : a.out ? 1 : -1));
       const winner = w.yetis.find((y) => !y.out) ?? null;
@@ -141,7 +186,7 @@ export class ArenaRoom extends DurableObject {
 
   setRoom(room) {
     this.room = room;
-    this.modeName = room.startsWith('snowball') ? 'snowball' : 'sumo';
+    this.modeName = room.startsWith('snowball') ? 'snowball' : room.startsWith('brawl') ? 'brawl' : 'sumo';
     this.mode = MODES[this.modeName];
   }
 
@@ -282,7 +327,7 @@ export class ArenaRoom extends DurableObject {
     this.phase = 'over';
     this.phaseEnds = Date.now() + OVER_S * 1000;
     const { winner, order } = this.mode.places(this.world);
-    const sumo = this.modeName === 'sumo';
+    const sumo = this.modeName === 'sumo' || this.modeName === 'brawl'; // last one standing (and the rest by when they fell)
     const mvp = sumo ? null : order.reduce((a, o) => (o.freezes > (a?.freezes ?? 0) ? o : a), null);
     const places = [];
     for (const [i, o] of order.entries()) {

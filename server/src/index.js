@@ -147,7 +147,8 @@ export default {
       }
 
       if (url.pathname === '/arena/join') {
-        const mode = url.searchParams.get('mode') === 'snowball' ? 'snowball' : 'sumo';
+        const want = url.searchParams.get('mode');
+        const mode = want === 'snowball' || want === 'brawl' ? want : 'sumo';
         const room = await env.LEDGER.get(env.LEDGER.idFromName('main')).pickArena(mode);
         return json({ room }, 200, cors);
       }
@@ -157,7 +158,7 @@ export default {
         const origin = req.headers.get('Origin');
         if (origin && !Object.keys(cors).length) return json({ error: 'origin not allowed' }, 403, {});
         const room = url.searchParams.get('room') ?? 'sumo-1';
-        if (!/^(sumo|snowball)-\d{1,3}$/.test(room)) return json({ error: 'bad room' }, 400, cors);
+        if (!/^(sumo|snowball|brawl)-\d{1,3}$/.test(room)) return json({ error: 'bad room' }, 400, cors);
         const stub = env.ARENA.get(env.ARENA.idFromName(room));
         const fwd = new Request(req, { headers: new Headers(req.headers) });
         fwd.headers.set('x-room', room);

@@ -165,3 +165,16 @@ pay).
   - N7 Ice Brawl: a new arena mode on top of Ice Sumo's physics, with the belly-slide charge, the spin attack, power-ups
     and a shrinking circle.
   - Then N5 the Frost Cup, N2 the staff, and N6 speed skating.
+- **N7 Ice Brawl: built, not yet played** (the arena server was stopped for low memory).
+  - **The files:** shared/brawl.js, an arena mode `brawl` in server/src/arena.js, and the Ice Sumo client given a
+    `brawl` variant.
+  - **The moves:** shove, brace, the Belly Slide (hold F to wind up, let go to launch; a big hit, but you slide on past
+    if you miss) and the Spin (E: bounces anyone who touches you).
+  - **Power-ups** turn up on the ice: Big Mittens, Super Wax, Grip Boots, Frost Puff (freezes the nearest rival).
+  - **The circle** cracks and shrinks; off the edge and you're out. Last yeti standing wins; places are paid as Ice
+    Sumo's are.
+  - **The look:** the circle sits in the rink, with the outer ice, the boards, a crowd bobbing in the stands and
+    floodlights.
+  - **Where to play:** from the rink's west gate (E), or the Games Hall.
+  - **Checked so far:** 20 simulated bot rounds (19 with a winner, 55 to 94 s each; every move and power-up used).
+  - **Waiting on the server:** server/test/brawl.mjs.
