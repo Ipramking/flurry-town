@@ -14,7 +14,7 @@ import { PLOTS, PLOT_SIZES } from '../../shared/village.js';
 import { SPIN_COST, SPINS_PER_DAY, PRIZES, TOTAL } from '../../shared/lucky.js';
 import { trophyInfo, HELPER_JOBS, FRIENDS } from '../../shared/trophies.js';
 
-export const DAILY_CAP = 600; // Flakes a wallet can earn per UTC day from jobs, games and loot (docs/PLAN.md 10.6)
+export const DAILY_CAP = 600; // Flakes a wallet can earn per UTC day from jobs, games and loot
 export const ROOM_CAP = 30;
 const today = () => new Date().toISOString().slice(0, 10);
 const BOARD_SIZE = 20; // places on each on-chain board (chain/publish.mjs opens them with 20)

@@ -125,7 +125,6 @@ client/   the game (three.js): town, games, UI, sound
 server/   Cloudflare Worker: town rooms, arenas, ledger, chain writer, NPC brain
 shared/   code the client and server both run: tracks, physics, prize table, catalogue, events
 move/     the Sui Move package
-plan/     the work plan, checklist and the owner's brief
 ```
 
 ## Credits

@@ -1,7 +1,7 @@
 // The Powder Garage's stock (R5): boards, skis, sleds and snowmobiles bought with Flakes, and paint jobs for your
 // snowmobile. Shared by the client (the shop's shelves) and the server (prices, who owns what). Homes are sold by
 // Igloo Estates (shared/village.js: PLOTS and PLOT_SIZES). Flakes come only from work: jobs, missions, finishing
-// games and, later, loot from the Wilds (docs/PLAN.md 10.6). Gear stays in the game's own records for now; outfits
+// games and, later, loot from the Wilds. Gear stays in the game's own records for now; outfits
 // are the ones minted to your wallet (shared/cosmetics.js).
 export const GEAR = [
   { sku: 'gear:board-plank', kind: 'board', name: 'Plank', blurb: 'A starter snowboard. Forgiving and slow.', price: 150, speed: 0.92, grip: 1.0, color: 'Wood' },

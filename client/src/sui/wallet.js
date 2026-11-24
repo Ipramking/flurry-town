@@ -33,7 +33,7 @@ export function newNonce() {
   return Array.from(b, (x) => x.toString(16).padStart(2, '0')).join('');
 }
 
-// contract (plan/README.md): message = "Flurry Town sign-in: <nonce>". The server issues the nonce, checks the
+// contract: message = "Flurry Town sign-in: <nonce>". The server issues the nonce, checks the
 // signature and returns a session token. If the server can't be reached, play continues offline (nothing saved).
 export async function signIn(wallet, account, fetchJSON) {
   let nonce = null;

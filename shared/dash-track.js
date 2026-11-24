@@ -4,7 +4,7 @@
 // You run down a canyon with an avalanche behind you. It gets harder the further you go, in stages: ice blocks and
 // logs; then rolling snowballs, crevasses and ice arches; then moving snowmen and icy patches; then one hit ends the
 // run; then everything keeps speeding up. Hold Shift to Rush (dive onto your belly, about 40% faster) while the Rush
-// meter lasts. No Flakes lie in the canyon: a run pays at the end, by distance (docs/PLAN.md 10.7).
+// meter lasts. No Flakes lie in the canyon: a run pays at the end, by distance.
 export const LANES = [-1.9, 0, 1.9];
 export const CHUNK = 24; // metres per chunk; chunk i spans z in [-(i + 1) * CHUNK, -i * CHUNK]
 export const JUMP_V = 10;

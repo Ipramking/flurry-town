@@ -1,5 +1,5 @@
 // Sign-in: stateless nonces (HMAC, 10-minute life), Sui personal-message signature check, HMAC session tokens.
-// Message format is the contract in plan/README.md: "Flurry Town sign-in: <nonce>". No gas, no keys ever sent.
+// Message format is the contract both sides keep: "Flurry Town sign-in: <nonce>". No gas, no keys ever sent.
 const enc = new TextEncoder();
 const NONCE_TTL = 10 * 60 * 1000;
 const TOKEN_TTL = 24 * 60 * 60 * 1000;
