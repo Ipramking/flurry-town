@@ -64,7 +64,7 @@ import { InkLod } from './game/inklod.js';
 import { VILLAGE_R } from '../../shared/village.js';
 import { Runs } from './game/runs.js';
 import { LENT } from './game/board.js';
-import { LIFT, SUMMIT, LODGE, SUMMIT_HUT, LODGE_SIZE, HUT_SIZE } from '../../shared/mountain.js';
+import { LIFT, SUMMIT, LODGE, SUMMIT_HUT, LODGE_SIZE, HUT_SIZE, COURSES } from '../../shared/mountain.js';
 import { LAUNCH_TOP, SLALOM } from '../../shared/glider.js';
 import { Glider } from './game/glider.js';
 import { Ice } from './game/ice.js';
@@ -466,9 +466,9 @@ async function boot() {
   // (or one rented at the Ski Lodge, lane L3)
   const hasGear = (sku) => owned.has(sku) || (rented.get(sku) ?? 0) > Date.now();
   const bestGear = () => ['gear:board-pro', 'gear:board-all', 'gear:board-plank', 'gear:skis'].map((sku) => hasGear(sku) && GEAR.find((g) => g.sku === sku)).find(Boolean) ?? LENT;
-  // start a run at the start gate: descent | avalanche | downhill
+  // start a run: descent | avalanche | night (the descent by torchlight, after dark) | downhill | slalom
   const startRun = async (choice) => {
-    const course = choice === 'downhill' ? 'downhill' : 'descent';
+    const course = choice === 'downhill' ? 'downhill' : choice === 'slalom' ? 'slalom' : 'descent';
     let ticket = null;
     try {
       if (me?.token) ticket = await postJSON('/runs/start', { game: course }, me.token);
@@ -478,8 +478,9 @@ async function boot() {
     const plain = bestGear();
     const waxed = (rented.get('wax') ?? 0) > Date.now(); // the Summit Shop's board wax: a touch quicker
     const gear = waxed ? { ...plain, speed: (plain.speed ?? 1) * 1.03 } : plain;
-    player.root.position.set(SUMMIT.x, groundAt(SUMMIT.x, SUMMIT.z), SUMMIT.z);
-    runs.start(course, { mode: choice === 'avalanche' ? 'avalanche' : 'normal', gear, player, runId: ticket?.runId ?? null });
+    const [sx, sz] = COURSES[course].gates[0];
+    player.root.position.set(sx, groundAt(sx, sz), sz);
+    runs.start(course, { mode: choice === 'avalanche' ? 'avalanche' : choice === 'night' ? 'night' : 'normal', gear, player, runId: ticket?.runId ?? null });
     runs.handling = false;
     const how = plain === LENT ? 'On a lent board (buy your own at the Powder Garage, or rent one at the Ski Lodge)' : `On ${owned.has(plain.sku) ? 'your' : 'a rented'} ${plain.name.toLowerCase()}`;
     hud.toast(waxed ? `${how}, freshly waxed` : how, 2600);
@@ -689,7 +690,7 @@ async function boot() {
       }
       if (npc === 'runs') {
         dialogue.close();
-        if (['descent', 'avalanche', 'downhill'].includes(c)) setTimeout(() => startRun(c), 0);
+        if (['descent', 'avalanche', 'night', 'downhill', 'slalom'].includes(c)) setTimeout(() => startRun(c), 0);
         return;
       }
       if (npc === 'arena' || npc === 'games') {
@@ -1958,6 +1959,7 @@ async function boot() {
       sound.wind(storm);
     }
     const st = dayNight.update(forcedPhase ?? phaseNow(), camera, focus, time);
+    dayNight.lastDay = st.day; // (the start gate offers the Night Run after dark)
     st.weather = events.blizzard ? 'Blizzard' : wx.label;
     musicT -= dt;
     if (musicT <= 0) {
@@ -2207,8 +2209,13 @@ async function boot() {
         if (input.consume('KeyE') && !hud.chatOpen) {
           input.enabled = false;
           input.keys.clear();
-          dialogue.open({ npc: 'runs', name: 'The start gate', line: 'Which way down?', choices: [['descent', 'Frosty Descent (switchbacks, about a minute and a half)'], ['avalanche', 'Frosty Descent: Avalanche mode'], ['downhill', 'Downhill (short, steep, with jumps)'], ['bye', 'Not now']], mood: 'wave' });
+          // after dark the descent is lit with torches: the Night Run (lane L5)
+          const night = (dayNight.lastDay ?? 1) < 0.35;
+          dialogue.open({ npc: 'runs', name: 'The start gate', line: night ? 'The torches are lit. Which way down?' : 'Which way down?', choices: [['descent', 'Frosty Descent (switchbacks, about a minute and a half)'], ...(night ? [['night', 'The Night Run: Frosty Descent by torchlight']] : []), ['avalanche', 'Frosty Descent: Avalanche mode'], ['downhill', 'Downhill (short, steep, with jumps)'], ['bye', 'Not now']], mood: 'wave' });
         }
+      } else if (!folk && Math.hypot(p.x - COURSES.slalom.gates[0][0], p.z - COURSES.slalom.gates[0][1]) < 5) {
+        prompt = 'Press E · The Slalom: nine tight gates, against the clock';
+        if (input.consume('KeyE') && !hud.chatOpen) startRun('slalom');
       } else if (home?.kind === 'home' && !home.mine) {
         prompt = `${home.title} · locked`; // only its owner (and, later, their friends) can go in
       } else if (home) {

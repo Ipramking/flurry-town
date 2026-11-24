@@ -81,7 +81,7 @@ function mountainRun(course) {
       if (splits[splits.length - 1] > elapsed + 3000) throw new Error('run longer than the clock');
       if (t > 20 * 60 * 1000) throw new Error('too slow to count');
       const medal = medalFor(course, t / 1000);
-      return { score: Math.round(t), reward: PAY[medal ?? 'none'] };
+      return { score: Math.round(t), reward: Math.round(PAY[medal ?? 'none'] * (COURSES[course].pay ?? 1)) }; // (a short course pays less: lane L5)
     },
   };
 }

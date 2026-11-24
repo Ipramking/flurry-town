@@ -146,6 +146,7 @@ function trailMap() {
   };
   line(COURSES.descent.gates, '#2f6bd1', 9);
   line(COURSES.downhill.gates, '#d9453d', 7);
+  line(COURSES.slalom.gates, '#c99a24', 6);
   line([[LIFT.base.x, LIFT.base.z], [LIFT.top.x, LIFT.top.z]], '#24324f', 4, [10, 8]);
   line([[LAUNCH.x, LAUNCH.z], [LAUNCH.x + Math.sin(LAUNCH.ry) * LAUNCH.length, LAUNCH.z + Math.cos(LAUNCH.ry) * LAUNCH.length]], '#8657da', 8);
   const label = (text, wx, wz, color = '#24324f', size = 24) => {
@@ -160,6 +161,7 @@ function trailMap() {
   label('Chairlift', LIFT.base.x - 22, -205, '#24324f', 20);
   label('Frosty Descent', 72, -232, '#2f6bd1', 22);
   label('Downhill', -66, -212, '#d9453d', 22);
+  label('Slalom', 136, -215, '#c99a24', 22);
   label('Ski Lodge', LODGE.x + 26, LODGE.z + 6);
   const t = new THREE.CanvasTexture(c);
   t.colorSpace = THREE.SRGBColorSpace;

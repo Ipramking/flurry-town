@@ -10,7 +10,7 @@ import { LAUNCH_TOP, deckY } from '../../../shared/glider.js';
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
 const at = (base, x, y, z, ry = 0, sx = 1, sy = sx, sz = sx, rx = 0, rz = 0) => base.clone().multiply(M(x, y, z, ry, sx, sy, sz, rx, rz));
-const FLAG = { descent: 'Red', downhill: 'Jersey' };
+const FLAG = { descent: 'Red', downhill: 'Jersey', slalom: 'Gold' };
 const SEAT = 2.3; // a chair's seat hangs this far below the cable
 
 export class Mountain {
@@ -166,6 +166,68 @@ export class Mountain {
       }
     }
     this.buildLaunch(B);
+    this.buildSlalom(B);
+    this.buildTorches(B);
+    this.buildSignposts(B);
+  }
+
+  // ---- the Slalom (lane L5): a little start arch at the top of the east flank, a finish banner at the bottom
+  buildSlalom(B) {
+    const g = COURSES.slalom.gates;
+    const arch = (x, z, dir, text, w) => {
+      const y = this.groundAt(x, z);
+      const base = M(x, y, z, dir + Math.PI / 2);
+      for (const s of [-1, 1]) {
+        const p = V(s * w, 0, 0).applyMatrix4(base);
+        const dy = this.groundAt(p.x, p.z) - y;
+        const leg = 3.6 - dy;
+        B.add(new THREE.BoxGeometry(0.32, leg, 0.32), 'WoodDark', at(base, s * w, dy + leg / 2, 0));
+        this.colliders.push({ type: 'c', x: p.x, z: p.z, r: 0.3, tall: 3.6 });
+      }
+      B.add(new THREE.BoxGeometry(w * 2 + 0.6, 0.38, 0.38), 'Wood', at(base, 0, 3.5, 0));
+      for (const face of [0, Math.PI]) this.sign(text, Math.min(3.2, w * 1.6), 0.6, at(base, 0, 3.5, face ? -0.2 : 0.2, face), { size: 120 });
+    };
+    arch(g[0][0], g[0][1], Math.atan2(g[1][0] - g[0][0], g[1][1] - g[0][1]), 'SLALOM', 2.6);
+    const n = g.length - 1;
+    arch(g[n][0], g[n][1], Math.atan2(g[n][0] - g[n - 1][0], g[n][1] - g[n - 1][1]), 'FINISH', 3.2);
+  }
+
+  // ---- torches along Frosty Descent (lane L5): lit after dark for the Night Run (their glow shows at night)
+  buildTorches(B) {
+    const { length } = courseLine('descent');
+    const w = COURSES.descent.width / 2 + 2.2;
+    for (let s = 20; s < length - 15; s += 38) {
+      const p = pointAt('descent', s);
+      for (const side of [-1, 1]) {
+        const x = p.x + Math.cos(p.dir) * side * w;
+        const z = p.z - Math.sin(p.dir) * side * w;
+        const y = this.groundAt(x, z);
+        B.add(new THREE.CylinderGeometry(0.07, 0.09, 2.2, 6), 'WoodDark', M(x, y + 1.1, z));
+        B.add(new THREE.CylinderGeometry(0.22, 0.12, 0.28, 8), 'RockDark', M(x, y + 2.3, z));
+        B.add(new THREE.ConeGeometry(0.16, 0.42, 7), 'EmitWarm', M(x, y + 2.62, z));
+        this.glows.push([x, y + 2.7, z, 0xffa24a, 2.6]);
+      }
+    }
+  }
+
+  // ---- signposts (lane L7): boards pointing the way, at the summit and at the foot of the lift
+  buildSignposts(B) {
+    const post = (x, z, boards) => {
+      const y = this.groundAt(x, z);
+      B.add(new THREE.CylinderGeometry(0.09, 0.11, 3.4, 6), 'WoodDark', M(x, y + 1.7, z));
+      this.colliders.push({ type: 'c', x, z, r: 0.2, tall: 3.4 });
+      boards.forEach(([text, tx, tz], i) => {
+        const dir = Math.atan2(tx - x, tz - z);
+        // the board points its way: its text reads along it, an arrow at the pointy end
+        const m = M(x, y + 3.0 - i * 0.42, z, dir - Math.PI / 2).multiply(M(0.75, 0, 0.06));
+        this.sign(`${text}  ›`, 1.5, 0.34, m, { size: 64, w: 512, h: 116 });
+        this.sign(`‹  ${text}`, 1.5, 0.34, M(x, y + 3.0 - i * 0.42, z, dir + Math.PI / 2).multiply(M(-0.75, 0, 0.06)), { size: 64, w: 512, h: 116 });
+      });
+    };
+    const sg = COURSES.slalom.gates[0];
+    post(-10, -287, [['Start gate', SUMMIT.x, SUMMIT.z], ['Summit Hut', SUMMIT_HUT.x, SUMMIT_HUT.z], ['Glider launch', LAUNCH.x, LAUNCH.z], ['Slalom', sg[0], sg[1]], ['Chairlift down', LIFT.top.x, LIFT.top.z]]);
+    post(LIFT.base.x - 7, LIFT.base.z + 6, [['Chairlift up', LIFT.base.x, LIFT.base.z], ['Ski Lodge', LODGE.x, LODGE.z], ['Finish Tower', FINISH.x, FINISH.z], ['Village', 0, 0]]);
+    post(sg[0] - 6, sg[1] - 3, [['Summit', SUMMIT.x, SUMMIT.z], ['Slalom', sg[0], sg[1] + 10]]);
   }
 
   // ---- the glider launch (lane L4): a timber ramp down the crest's south side on stilts, rails, a windsock and a sign

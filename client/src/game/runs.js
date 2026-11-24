@@ -73,7 +73,7 @@ export class Runs {
     this.runId = runId;
     this.line = courseLine(course);
     const dir = pointAt(course, 0.5).dir;
-    this.ride.start(SUMMIT.x, SUMMIT.z, dir, gear);
+    this.ride.start(c.gates[0][0], c.gates[0][1], dir, gear); // (each course from its own start)
     this.state = 'countdown';
     this.countdown = 3.2;
     this.t = 0;
@@ -93,7 +93,7 @@ export class Runs {
     this.$('.split').textContent = '';
     this.$('.time').textContent = '0:00.0';
     this.$('.gate').textContent = `Gate 0/${this.line.gates.length - 1}`;
-    this.say(`${c.name}${mode === 'avalanche' ? ': Avalanche mode' : ''}`);
+    this.say(`${c.name}${mode === 'avalanche' ? ': Avalanche mode' : mode === 'night' ? ' by torchlight' : ''}`);
     // the board (or skis) under your feet
     if (this.gearMesh) player.root.remove(this.gearMesh);
     this.gearMesh = gearModel(gear, mat);

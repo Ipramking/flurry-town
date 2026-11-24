@@ -61,6 +61,17 @@ export const COURSES = {
     kickers: [0.3, 0.55, 0.8], // jumps at these fractions of the way down
     obstacles: false,
   },
+  // lane L5: short and sharp down the east flank, its own start at the top (a walk east along the crest from the
+  // summit): nine tight gates, left and right
+  slalom: {
+    name: 'Slalom',
+    blurb: 'Nine tight gates down the east flank. Carve hard, left, right, left.',
+    gates: [[110, -284], ...Array.from({ length: 9 }, (_, i) => [110 + (i % 2 ? -6 : 6), -270.5 + i * 13.5]), [110, -150]],
+    width: 7,
+    par: 11,
+    pay: 0.5, // (a fifth of the descent's length: half the pay)
+    obstacles: false,
+  },
 };
 
 // the fastest anything can go on a board (m/s): no honest run can beat its distance at this speed

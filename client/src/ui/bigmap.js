@@ -6,7 +6,7 @@
 import { SERVICES, HOMES, CABINS, RIDGE, GATES } from '../../../shared/village.js';
 import { doorOf } from '../../../shared/townsfolk.js';
 import { HALF, LAKE, ROADS, DISTRICTS } from '../../../shared/worldmap.js';
-import { LODGE, FINISH, SUMMIT, SUMMIT_HUT, LIFT, HUT_DOOR, POSTS } from '../../../shared/mountain.js';
+import { LODGE, FINISH, SUMMIT, SUMMIT_HUT, LIFT, HUT_DOOR, POSTS, COURSES } from '../../../shared/mountain.js';
 import { LAUNCH_TOP, TARGETS } from '../../../shared/glider.js';
 import { FIRES } from '../../../shared/camps.js';
 import { WOLF_DENS, ROGUE_FIELDS, BRUTE_CAVE } from '../../../shared/wilds.js';
@@ -39,6 +39,7 @@ function places() {
   // lane L: the glider launch, the ski school, and the landing targets
   out.push({ label: 'Glider launch', x: LAUNCH_TOP.x + 2, z: LAUNCH_TOP.z - 2, kind: 'mountain', icon: '△', color: '#8657da', find: 'glider launch gliding fly ramp' });
   out.push({ label: 'Ski school', x: POSTS.lessons[0], z: POSTS.lessons[1], kind: 'mountain', icon: 'K', color: '#f4c84a', find: 'ski school lessons coach powder' });
+  out.push({ label: 'Slalom start', x: COURSES.slalom.gates[0][0] - 3, z: COURSES.slalom.gates[0][1], kind: 'mountain', icon: 'Z', color: '#c99a24', find: 'slalom start gates race' });
   for (const t of TARGETS) out.push({ label: `Landing target (${t.name.replace(/^the /, '')})`, x: t.x, z: t.z, kind: 'mountain', icon: '◎', color: '#d9453d', find: 'landing target glider bullseye' });
   out.push({ label: 'The start gate', x: SUMMIT.x, z: SUMMIT.z + 4, kind: 'mountain', icon: '▶', color: '#1da78c', find: 'start gate runs downhill descent' });
   out.push({ label: 'Frozen Lake', x: LAKE.x - LAKE.r - 3, z: LAKE.z, kind: 'place', icon: '≈', color: '#38bdf8', find: 'frozen lake ice fishing' });

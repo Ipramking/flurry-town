@@ -112,7 +112,7 @@ export class Minimap {
     g.setLineDash([10, 7]);
     g.lineWidth = 4;
     for (const [key, c] of Object.entries(COURSES)) {
-      g.strokeStyle = key === 'descent' ? '#d9453d' : '#2f6bd1';
+      g.strokeStyle = { descent: '#d9453d', downhill: '#2f6bd1', slalom: '#c99a24' }[key] ?? '#8657da';
       g.beginPath();
       c.gates.forEach(([x, z], i) => (i ? g.lineTo(this.wx(x), this.wx(z)) : g.moveTo(this.wx(x), this.wx(z))));
       g.stroke();

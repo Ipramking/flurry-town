@@ -180,3 +180,24 @@ client/src/game/interior.js (lodge and hut rooms), shared/townsfolk.js (mountain
     soft landing.
 - **Fixed along the way:** the launch and the hut's door were past the edge of the walkable world. Lane Q replaces that
   edge with the endless ice.
+
+## Status (2026-11-24, later): L5 and L7 started
+
+- **The Slalom:** nine tight gates down the east flank (173 m, a 134 m drop, the target time is 11 s).
+  - **Where:** its own start arch at the top, reached by a walk east along the crest from the summit, and a finish
+    banner at the bottom.
+  - **The rules:** server-checked like the other runs, at half pay (it's a fifth of the descent's length).
+  - **Maps:** its line on the minimap and the trail maps, and "Slalom start" on the big map.
+- **The Night Run:** after dark, the start gate offers Frosty Descent by torchlight. Torches line the descent all
+  the way down, and their flames glow at night.
+- **Signposts (L7):**
+  - **At the summit:** the start gate, the Summit Hut, the glider launch, the Slalom, the chairlift down.
+  - **At the foot of the lift:** the chairlift, the Ski Lodge, the Finish Tower, the village.
+  - **At the slalom start:** the way back to the summit.
+- **Every run's pay can be scaled per course** (`pay` in COURSES).
+- **Not checked in the game yet:** the dev servers were stopped by the system (low memory).
+- **Still to do:**
+  - **L5:** a sledding hill (the slope by the lift is too steep: it wants a gentler spot), the ski jump, the terrain park,
+    boardercross, freeride and hidden spots, First Tracks and the Mountain Cup.
+  - **L6:** mountain jobs, after lane M's shift-job framework (issue #6).
+  - **L7:** two-seat chairs.
