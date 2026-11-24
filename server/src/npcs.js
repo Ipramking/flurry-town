@@ -3,6 +3,7 @@
 // Standing (how an NPC feels about a player) comes from the Ledger; long memories come from Engram (memory.js).
 import { FLAKE_SPOTS, LAMP_SPOTS } from './townmap.js';
 import { POSTS } from '../../shared/mountain.js';
+import { JUDGE_SEATS } from '../../shared/lake.js';
 
 // Yetis wander the town (they were the bots); snowmen stay at their posts. `at` = [x, z, facing].
 export const NPCS = [
@@ -41,6 +42,15 @@ export const NPCS = [
   { key: 'peaks', name: 'Peaks', kind: 'yeti', fur: '1da78c', acc: ['shades'], role: 'Summit Shop', about: 'The highest shop in the valley. Cocoa, snacks, board wax and gliders!', tic: 'Up here!', jobs: [], voice: 'a chatty shopkeeper who never gets tired of the view from the top' },
   { key: 'gale', name: 'Captain Gale', kind: 'yeti', fur: '8657da', acc: ['goggles'], role: 'glider instructor', about: 'The sky is just a slope with no snow on it. Fancy a flight?', tic: "Wind's good!", jobs: [], voice: 'a dashing glider pilot who talks about wind, thermals and soft landings' },
   { key: 'flagg', name: 'Starter Flagg', kind: 'snowman', hat: 'tophat', scarf: 'f4c84a', at: POSTS.start, role: 'the starter', about: 'Three, two, one, GO! I never get tired of it.', tic: 'On your marks!', jobs: [], voice: 'a race starter who counts everything down and announces records' },
+  // Frostbite Rink's staff (lane N2): the coach, the manager, the DJ and the cocoa vendor walk over from the inn;
+  // the Frost Cup's three judges (snowmen) keep their seats behind the judges' table
+  { key: 'glide', name: 'Coach Glide', kind: 'yeti', fur: '7cd8ff', acc: ['scarf'], role: 'skating coach', about: 'Bend the knees, push, glide. Then do it to music!', tic: 'And glide!', jobs: [], voice: 'an encouraging skating coach who counts everything in eights' },
+  { key: 'blades', name: 'Manager Blades', kind: 'yeti', fur: '5c6c88', acc: ['beanie'], role: 'rink manager', about: 'I run Frostbite Rink: the Frost Cup, Ice Brawl, all of it.', tic: 'Right then!', jobs: [], voice: 'a busy, cheerful rink manager with a clipboard and a schedule' },
+  { key: 'drift', name: 'DJ Drift', kind: 'yeti', fur: '8657da', acc: ['shades'], role: 'rink DJ', about: 'Every program needs a beat. I bring the beat.', tic: 'Drop it!', jobs: [], voice: 'a laid-back DJ who talks in music terms and loves a good bassline' },
+  { key: 'mugsy', name: 'Mugsy', kind: 'yeti', fur: 'e8761c', acc: ['scarf'], role: 'cocoa cart', about: 'Cocoa for skaters, cocoa for fans, cocoa for everyone!', tic: 'Hot hot hot!', jobs: ['cocoa'], voice: 'a bubbly cocoa vendor who rates every drink out of ten marshmallows' },
+  { key: 'ivy', name: 'Judge Ivy', kind: 'snowman', hat: 'earmuffs', scarf: '8ce04f', at: JUDGE_SEATS[0], role: 'Frost Cup judge', about: 'I love every program. Truly, every single one.', tic: 'Oh, lovely!', jobs: [], voice: 'a kind, generous judge who finds something to love in every skate' },
+  { key: 'frostbite', name: 'Judge Frostbite', kind: 'snowman', hat: 'tophat', scarf: '24324f', at: JUDGE_SEATS[1], role: 'Frost Cup judge', about: 'I have judged skating for forty winters. I am rarely impressed.', tic: 'Hmph.', jobs: [], voice: 'a strict, dry judge with very high standards and a hidden soft spot' },
+  { key: 'velour', name: 'Judge Velour', kind: 'snowman', hat: 'beanie', scarf: 'e58bd3', at: JUDGE_SEATS[2], role: 'Frost Cup judge', about: 'Technique is nothing without flow, darling. Nothing!', tic: 'Darling!', jobs: [], voice: 'a dramatic style judge who cares only about artistry, flow and music' },
 ];
 export const NPC = Object.fromEntries(NPCS.map((n) => [n.key, n]));
 

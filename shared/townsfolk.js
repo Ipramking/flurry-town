@@ -3,6 +3,7 @@
 // server decides where they are and every client sees the same. Their words and jobs are server/src/npcs.js.
 import { SERVICES, HOMES, CABINS, CAMPS, PLAZA_R } from './village.js';
 import { POSTS, LODGE_DOOR, HUT_DOOR } from './mountain.js';
+import { RINK_POSTS } from './lake.js';
 
 const R = 4.5; // an igloo's dome (game/igloos.js)
 
@@ -34,6 +35,8 @@ export const PLACES = {
   // Mount Frosty (lane L1): the staff's posts, and the Ski Lodge and Summit Hut they live in
   ...Object.fromEntries(Object.entries(POSTS).map(([k, [x, z, ry]]) => [`mt_${k}`, { x, z, ry, door: false, area: k === 'trailhead' || k === 'lessons' ? 2.5 : 1.2, out: true, label: POST_LABELS[k] ?? k }])),
   lodgeIn: { ...LODGE_DOOR, door: true, area: 1, out: true, label: 'the Ski Lodge' },
+  // Frostbite Rink (lane N2): its staff's posts
+  ...Object.fromEntries(Object.entries(RINK_POSTS).map(([k, [x, z, ry]]) => [`rk_${k}`, { x, z, ry, door: false, area: k === 'coach' ? 3 : 1.4, out: true, label: { coach: 'the rink', manager: 'the scoreboard', dj: 'the stands', cocoa: 'the cocoa cart' }[k] }])),
   hutIn: { ...HUT_DOOR, door: true, area: 1, out: true, label: 'the Summit Hut' },
 };
 
@@ -68,6 +71,11 @@ export const TOWNSFOLK = {
   fondue: { home: 'lodgeIn', work: 'mt_lodge' },
   peaks: { home: 'hutIn', work: 'mt_hut' },
   gale: { home: 'hutIn', work: 'mt_launch' },
+  // Frostbite Rink's staff (lane N2): they stay at the Snowdrift Inn and walk over to the lake each morning
+  glide: { home: 'inn', work: 'rk_coach' },
+  blades: { home: 'inn', work: 'rk_manager' },
+  drift: { home: 'inn', work: 'rk_dj' },
+  mugsy: { home: 'inn', work: 'rk_cocoa' },
 };
 export const HOSTS = new Set(['pebble', 'bucket']); // talk to them and they open the Games Hall's board
 

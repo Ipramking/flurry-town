@@ -9,6 +9,7 @@ import { SKU } from '../../shared/cosmetics.js';
 import { cleanZone } from '../../shared/events.js';
 import { SHOP_SKU } from '../../shared/shop.js';
 import { COURSES, minSplits, medalFor, PAY } from '../../shared/mountain.js';
+import { PROGRAM_S, technical, plausible, cards, payFor } from '../../shared/figure.js';
 import { PLOTS, PLOT_SIZES } from '../../shared/village.js';
 import { SPIN_COST, SPINS_PER_DAY, PRIZES, TOTAL } from '../../shared/lucky.js';
 import { trophyInfo, HELPER_JOBS, FRIENDS } from '../../shared/trophies.js';
@@ -86,6 +87,22 @@ function mountainRun(course) {
   };
 }
 for (const course of Object.keys(COURSES)) GAMES[course] = mountainRun(course);
+
+// The Frost Cup (lane N5): a minute of figure skating at Frostbite Rink. The server scores the program again from its
+// elements (shared/figure.js): nothing more than a minute can hold, artistry no more than 10, the judges' cards from the
+// run's own seed; the total is their average x 10, and it pays by the total.
+GAMES.figure = {
+  check(c, elapsed, seed) {
+    if (elapsed < (PROGRAM_S - 4) * 1000) throw new Error('a program lasts a minute');
+    if (elapsed > 30 * 60 * 1000) throw new Error('too slow to count');
+    if (!plausible(c.elements)) throw new Error('not a program a minute could hold');
+    const tech = technical(c.elements);
+    const art = Math.max(0, Math.min(10, Number(c.art) || 0));
+    const panel = cards(tech, art, Number(seed) || 1);
+    const total = Math.round((panel.reduce((a, j) => a + j.score, 0) / panel.length) * 10);
+    return { score: total, reward: payFor(total), cards: panel.map((j) => j.score) };
+  },
+};
 
 // a replay to race against: [[t, s, u, height, phi, spin, flags], ...] at 10 Hz. Cosmetic, but kept sane and small.
 function cleanGhost(g, durMs) {

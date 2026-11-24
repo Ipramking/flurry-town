@@ -486,3 +486,25 @@ body.nocursor, body.nocursor canvas { cursor: none; }
 .photo .icehud { display: none !important; }
 .bm-home { position: absolute; left: 16px; bottom: 16px; padding: 10px 18px; border: 3px solid var(--ink); border-radius: 999px; background: #ffd27a; color: var(--ink); font: 900 15px Nunito, sans-serif; box-shadow: 0 3px 0 var(--ink); cursor: pointer; }
 .bm-home:hover { background: #ffe1a3; }
+/* the Frost Cup (lane N5): the program's bar at the top, the judges' cards in the middle */
+.frostcup { position: fixed; left: 50%; top: 64px; transform: translateX(-50%); display: none; gap: 12px; align-items: center; padding: 8px 18px; border: 3px solid var(--ink); border-radius: 999px; background: var(--glass); color: #fff; font: 800 13px Nunito, sans-serif; box-shadow: 0 3px 0 var(--ink); pointer-events: none; z-index: 3; white-space: nowrap; }
+.frostcup.on { display: flex; }
+.frostcup .fc-title { color: #7cd8ff; font: 900 15px Nunito, sans-serif; }
+.frostcup .fc-beat { width: 16px; height: 16px; border-radius: 50%; background: #ffd27a; box-shadow: 0 0 10px #ffd27a; transition: transform 0.06s, opacity 0.06s; }
+.frostcup .fc-time { color: #ffd27a; font: 900 17px Nunito, sans-serif; min-width: 44px; }
+.frostcup .fc-els { display: flex; gap: 8px; }
+.frostcup .fc-els span { opacity: 0.6; }
+.frostcup .fc-els span.got { opacity: 1; color: #5fd38a; }
+.frostcup .fc-tech { color: #cfe6ff; }
+.frostcup em { font-style: normal; color: #ffd27a; }
+.fc-cards { position: fixed; left: 50%; top: 22%; transform: translateX(-50%); display: none; padding: 16px 22px; border: 3px solid var(--ink); border-radius: 18px; background: var(--glass); color: #fff; font: 800 14px Nunito, sans-serif; box-shadow: 0 4px 0 var(--ink); z-index: 4; text-align: center; min-width: 560px; }
+.fc-cards.on { display: block; }
+.fc-cards h3 { margin: 0 0 10px; font: 900 20px Nunito, sans-serif; color: #7cd8ff; }
+.fc-cards .fc-row { display: flex; gap: 14px; justify-content: center; }
+.fc-cards .fc-card { width: 160px; padding: 10px; border: 3px solid var(--ink); border-radius: 12px; background: #24324f; }
+.fc-cards .fc-card span { display: block; margin: 6px 0; font: 900 34px Nunito, sans-serif; color: #ffd27a; }
+.fc-cards .fc-card.up span { animation: fc-flip 0.4s ease-out; }
+.fc-cards .fc-card p { margin: 0; min-height: 34px; font: 700 12px Nunito, sans-serif; color: #cfe6ff; white-space: normal; }
+.fc-cards .fc-total { margin: 12px 0 0; color: #cfe6ff; }
+.fc-cards .fc-total b { color: #ffd27a; font-size: 18px; }
+@keyframes fc-flip { from { transform: rotateX(90deg); } to { transform: rotateX(0); } }

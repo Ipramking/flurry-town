@@ -758,6 +758,16 @@ const CLIPS = [
     },
     true,
   ],
+  // a spiral on skates (lane N5): gliding on the left leg, the right raised behind, arms out like wings
+  [
+    'spiral',
+    3.0,
+    (t) => {
+      const s = S(t * TAU);
+      return { ...stand(0), hipsPos: [0, HIPS_Y - 0.02, 0], hips: [0.28, 0, 0], chest: [0.42 + 0.03 * s, 0, 0], head: [-0.62, 0, 0], thigh_L: [0.04, 0, 0.03], shin_L: [0.08, 0, 0], foot_L: [-0.05, 0, 0], thigh_R: [1.2 + 0.05 * s, 0, -0.12], shin_R: [0.06, 0, 0], foot_R: [0.65, 0, 0], upper_arm_L: [-0.1, 0, 1.3 + 0.05 * s], upper_arm_R: [-0.1, 0, -1.3 - 0.05 * s], forearm_L: [-0.12, 0, 0], forearm_R: [-0.12, 0, 0] };
+    },
+    true,
+  ],
   // skating (lane N3): crouched and leaning on, pushing off one leg then the other, arms swinging
   [
     'skate',

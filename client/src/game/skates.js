@@ -4,6 +4,9 @@
 // - S: a hockey stop that sprays the ice, or, when you're slow, skating backwards.
 // - Space jumps. Hold A or D in the air to spin: land square (whole turns) for a clean jump, or tumble.
 // - Hold Q to spin on the spot (the Flurry Spin).
+// - Hold Shift to spiral: a glide on one leg (it barely slows you).
+// - Quick left-right carves, one after another, are footwork.
+// A program (the Frost Cup, lane N5) hears about each move as it's done: { spin: s }, { spiral: s }, { footwork: n }.
 // - The rink's boards bounce you back.
 import { collide } from './player.js';
 
@@ -36,6 +39,10 @@ export class Skates {
     this.strideT = 0;
     this.lastTap = 0;
     this.tumbleT = 0;
+    this.spiralT = 0;
+    this.lastSide = 0; // the last way you carved (footwork: quick changes)
+    this.changes = 0;
+    this.changeT = 0;
   }
 
   get speed() {
@@ -106,22 +113,48 @@ export class Skates {
       // Space: jump
       if (input?.consume?.('Space')) {
         this.air = true;
-        this.vy = JUMP_V;
+        this.vy = JUMP_V + Math.min(1.8, Math.abs(fwd) * 0.26); // (a faster skater jumps higher: at full speed a double fits)
         this.spin = 0;
         player.to('jump', { once: true, fade: 0.08, timeScale: 1.1 });
       }
-      // hold Q: spin on the spot
+      // hold Q: spin on the spot (let go: a spin, if it lasted)
       const twirling = input?.keys?.has('KeyQ') && Math.abs(fwd) < 2.2;
       if (twirling) {
+        this.twirlT = (this.twirlT ?? 0) + dt;
         this.twirl += dt * (8 + Math.min(6, this.twirl * 0.4));
         fwd *= Math.exp(-1.5 * dt);
-      } else this.twirl = 0;
+      } else {
+        if ((this.twirlT ?? 0) >= 1) ev = { ...ev, spin: Math.round(this.twirlT * 10) / 10 };
+        this.twirlT = 0;
+        this.twirl = 0;
+      }
+      // hold Shift at speed: a spiral, gliding on one leg (let go, or slow down: a spiral, if it lasted)
+      const spiraling = (input?.keys?.has('ShiftLeft') || input?.keys?.has('ShiftRight')) && Math.abs(fwd) > 2.6 && !twirling;
+      if (spiraling) this.spiralT += dt;
+      else {
+        if (this.spiralT >= 1) ev = { ...ev, spiral: Math.round(this.spiralT * 10) / 10 };
+        this.spiralT = 0;
+      }
+      // footwork: quick changes of edge, left, right, left (each within 0.7 s of the last)
+      const side = Math.abs(ax.x) > 0.5 ? Math.sign(ax.x) : 0;
+      this.changeT += dt;
+      if (side && side !== this.lastSide && Math.abs(fwd) > 1.2) {
+        if (this.lastSide && this.changeT < 0.7) this.changes++;
+        else this.changes = 1;
+        this.changeT = 0;
+        this.lastSide = side;
+      }
+      if (this.changeT > 0.9) {
+        if (this.changes >= 4) ev = { ...ev, footwork: this.changes };
+        this.changes = 0;
+        this.lastSide = 0;
+      }
     } else if (this.air) {
       // in the air: A or D spins you
-      if (Math.abs(ax.x) > 0.2) this.spin += -Math.sign(ax.x) * 10.5 * dt;
+      if (Math.abs(ax.x) > 0.2) this.spin += -Math.sign(ax.x) * 14 * dt;
     }
     // the ice: hardly any drag; the edges kill sideways sliding (less when you're down)
-    fwd *= Math.exp(-GLIDE_DAMP * dt * (down ? 6 : 1));
+    fwd *= Math.exp(-GLIDE_DAMP * dt * (down ? 6 : this.spiralT > 0 ? 0.4 : 1));
     lat *= Math.exp(-(down ? 1.5 : GRIP) * dt);
     if (fwd > VMAX) fwd = VMAX;
     const hx = Math.sin(this.heading);
@@ -156,7 +189,7 @@ export class Skates {
         this.air = false;
         const turns = Math.round(Math.abs(this.spin) / TAU);
         const off = Math.abs(Math.abs(this.spin) - turns * TAU);
-        const clean = off < 0.7;
+        const clean = off < 0.85; // (about 50 degrees either side of a whole turn)
         if (clean) {
           ev = { landed: { clean, turns, name: JUMPS[Math.min(turns, JUMPS.length - 1)] } };
           player.to('skate', { fade: 0.15 });
@@ -173,8 +206,8 @@ export class Skates {
     // how you look: the skating stride, gliding, standing; the spin (in the air or on the spot)
     const sp = Math.hypot(this.vx, this.vz);
     if (!this.air && !down) {
-      const want = sp > 0.6 || this.twirl > 0 ? 'skate' : 'idle';
-      if (player.activeName !== want) player.to(want, { fade: 0.25, timeScale: want === 'skate' ? Math.max(0.6, Math.min(1.5, sp / 5)) : 1 });
+      const want = this.spiralT > 0 ? 'spiral' : sp > 0.6 || this.twirl > 0 ? 'skate' : 'idle';
+      if (player.activeName !== want) player.to(want, { fade: want === 'spiral' ? 0.35 : 0.25, timeScale: want === 'skate' ? Math.max(0.6, Math.min(1.5, sp / 5)) : 1 });
     }
     player.root.rotation.set(0, this.heading + this.spin + this.twirl, 0);
     player.vel.set(this.vx, 0, this.vz);

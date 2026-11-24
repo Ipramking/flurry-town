@@ -27,6 +27,16 @@ export const FLOODLIGHTS = [
   [RINK.x + RINK.a + 4, RINK.z + RINK.b - 4],
 ];
 
+// where the rink's staff work (lane N2): [x, z, facing]. The yetis walk over from the inn each morning; the three
+// judges (snowmen) sit behind their table
+export const RINK_POSTS = {
+  coach: [RINK.x - RINK.a - 4, RINK.z + 4, Math.PI / 2], // Coach Glide, on the ice by the west gate
+  manager: [RINK.x + 6, SCOREBOARD.z - 4, 0], // Manager Blades, under the scoreboard
+  dj: [STANDS.x - 6, STANDS.z - 14, -Math.PI / 2], // DJ Drift, by the stands
+  cocoa: [COCOA_CART.x - 2.5, COCOA_CART.z, -Math.PI / 2], // Mugsy, at the cocoa cart
+};
+export const JUDGE_SEATS = [-1.3, 0, 1.3].map((dz) => [JUDGES.x + 1.3, JUDGES.z + dz, -Math.PI / 2]);
+
 // the shore buildings sit on level pads (lane A): [x, z, radius]
 export const LAKE_PADS = [
   [STANDS.x + 1, STANDS.z, 11],

@@ -294,6 +294,12 @@ export class Sound {
     return !!this.ctx && !this.muted;
   }
 
+  // where the music is: beats since the song began (lane N5: the Frost Cup times its elements to them)
+  beats() {
+    if (this.ctx && this.loopStart !== undefined) return (this.ctx.currentTime - this.loopStart) / BEAT;
+    return performance.now() / 1000 / BEAT;
+  }
+
   // the settings sliders (0..1 each)
   setVolumes(music, sfx) {
     this.musicVol = Math.max(0, Math.min(1, Number(music)));

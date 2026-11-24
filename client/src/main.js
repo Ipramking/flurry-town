@@ -71,7 +71,8 @@ import { Ice } from './game/ice.js';
 import { SkiFish } from './game/fish.js';
 import { Rink } from './game/rink.js';
 import { Skates } from './game/skates.js';
-import { RENTAL, RINK } from '../../shared/lake.js';
+import { FrostCup } from './game/frostcup.js';
+import { RENTAL, RINK, JUDGES } from '../../shared/lake.js';
 import { GEAR } from '../../shared/shop.js';
 import { LuckyWheel } from './ui/lucky.js';
 import { Minimap } from './ui/minimap.js';
@@ -166,6 +167,44 @@ async function boot() {
   const rink = new Rink(scene, groundAt); // Frostbite Rink on the Frozen Lake (lane N)
   town.colliders.push(...rink.colliders);
   const skates = new Skates(groundAt); // skating on the Frozen Lake (lane N3)
+  const frostCup = new FrostCup(ui); // the Frost Cup: a minute of figure skating for the judges (lane N5)
+  let skateEv = null; // what skating did this frame (the program listens)
+  let programRun = null;
+  const JUDGE_SPOT = { x: JUDGES.x - 3, z: JUDGES.z }; // in front of their table
+  const startProgram = async () => {
+    if (frostCup.active || !player) return;
+    let ticket = null;
+    try {
+      if (me?.token) ticket = await postJSON('/runs/start', { game: 'figure' }, me.token);
+    } catch {
+      /* offline: a program that isn't saved */
+    }
+    programRun = ticket?.runId ?? null;
+    const p = player.root.position;
+    p.set(RINK.x, groundAt(RINK.x, RINK.z), RINK.z);
+    player.root.rotation.set(0, Math.PI, 0);
+    player.vel.set(0, 0, 0);
+    if (skates.active) skates.end(player);
+    follow.yaw = 0;
+    frostCup.start(ticket?.seed ?? Math.floor(Math.random() * 1e6));
+    hud.toast('The Frost Cup! A minute to the music: jump (Space, spin with A/D in the air), spin (hold Q), spiral (hold Shift at speed), footwork (quick A/D). Start them on the beat!', 7000);
+  };
+  const finishProgram = async () => {
+    const res = frostCup.result();
+    let verdict = '';
+    if (programRun && me?.token) {
+      try {
+        const v = await postJSON('/runs/finish', { runId: programRun, elements: res.elements, art: res.art }, me.token);
+        verdict = [v.reward ? `+${v.reward} Flakes` : '', v.best ? 'your best yet!' : ''].filter(Boolean).join(' · ');
+        if (typeof v.balance === 'number') hud.setFlakes(v.balance);
+      } catch {
+        verdict = 'not saved (the judges were busy)';
+      }
+    } else if (me?.guest) verdict = 'sign in to keep your scores';
+    programRun = null;
+    await frostCup.reveal(res, verdict);
+    setTimeout(() => frostCup.hideCards(), 8000);
+  };
   let sprayT = 0;
   const fish = new SkiFish(scene, groundAt); // the ski fish that rides you home off the ice (lane Q4)
   let seaTime = 0; // how long you've been out on the open ice (the fish comes after a while, or when you're cold)
@@ -1368,6 +1407,8 @@ async function boot() {
     ice, // lane Q: the frozen sea, and the way home (tests)
     fish,
     skates, // lane N: skating (tests)
+    frostCup,
+    startProgram: () => startProgram(),
     rink,
     takeHome: () => takeMeHome(),
     get homeTrip() {
@@ -1908,6 +1949,7 @@ async function boot() {
         // skating (lane N3): your own glide; the camera trails you as you go
         if (!skates.active) skates.begin(player);
         const ev = skates.update(dt, player, input.enabled ? input : null, town.colliders.concat(remotes.bodies()), performance.now() / 1000);
+        skateEv = ev;
         sprayT -= dt;
         if (ev?.spray && sprayT <= 0) {
           sprayT = 0.06;
@@ -1916,7 +1958,7 @@ async function boot() {
         }
         if (ev?.landed?.clean && ev.landed.turns > 0) {
           hud.toast(`${ev.landed.name}!${ev.landed.turns > 1 ? ` (${ev.landed.turns} turns)` : ''}`, 1600);
-          sound.play('cheer');
+          sound.play('quest');
         } else if (ev?.landed && !ev.landed.clean) hud.toast('Whoops! Land square: whole turns only.', 1600);
         if (ev?.bump) sound.play('bump', Math.min(1.4, ev.bump / 6));
         if (skates.speed > 1.5 && performance.now() - follow.touched > 1200) {
@@ -2040,6 +2082,8 @@ async function boot() {
         if (sh) shiftWorld(sh);
       }
       ice.update(pp.x, pp.z, dayNight);
+      if (frostCup.active && frostCup.update(dt, pp.x, pp.z, skates.active ? skates.speed : 0, skateEv) === 'done') finishProgram();
+      skateEv = null;
       const out = ice.distanceOut(pp.x, pp.z);
       if (!fish.active && !glider.active && !homeTrip && !ride.v && !runs.active) {
         seaTime = out > 40 ? seaTime + dt : 0;
@@ -2145,6 +2189,7 @@ async function boot() {
       if (dialogue.isOpen || wardrobe.isOpen || lucky.isOpen || trophyCase.isOpen || settings.isOpen || mode !== 'town') prompt = null;
       else if (glider.active) prompt = null;
       else if (homeTrip) prompt = 'On your way home: sit back';
+      else if (frostCup.active) prompt = null;
       else if (fish.riding) prompt = null;
       else if (fish.state === 'following' && !ride.v && Math.hypot(p.x - fish.x, p.z - fish.z) < 3.6) {
         prompt = 'Press E · Ride the ski fish (back to the village gate)';
@@ -2235,6 +2280,9 @@ async function boot() {
       } else if (!folk && !glider.active && Math.hypot(p.x - LAUNCH_TOP.x, p.z - LAUNCH_TOP.z) < 3.5) {
         prompt = hasGlider() ? 'Press E · Fly! Run down the ramp and away' : 'The glider launch · rent a glider at the Summit Shop or the Ski Lodge';
         if (hasGlider() && input.consume('KeyE') && !hud.chatOpen) launchGlider();
+      } else if (!folk && Math.hypot(p.x - JUDGE_SPOT.x, p.z - JUDGE_SPOT.z) < 3.2) {
+        prompt = skates.on ? 'Press E · The Frost Cup: skate a one-minute program for the judges' : 'The Frost Cup · borrow skates at the rental hut first';
+        if (skates.on && input.consume('KeyE') && !hud.chatOpen) startProgram();
       } else if (!folk && !skates.active && Math.hypot(p.x - (RINK.x - RINK.a - 3), p.z - RINK.z) < 3) {
         prompt = 'Press E · Ice Brawl: last yeti on the ice wins (join the next round)';
         if (input.consume('KeyE') && !hud.chatOpen) enterGame('brawl');
