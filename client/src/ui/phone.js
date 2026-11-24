@@ -1,0 +1,130 @@
+// The Frostphone (GTA pass, lane J1): P, or the phone button. It slides up in the corner and the game carries on (you
+// can walk while you use it). Apps: the Map (and directions), My things (your rides, what you carry, "Bring it to me"),
+// Messages (what the townsfolk and the town have told you), Friends (who's in town; meet up), Jobs (your current job),
+// Wallet (your Sui wallet: lane K), Camera (photo mode) and Settings.
+const APPS = [
+  ['map', 'Map', '#2f6bd1', '🗺️'],
+  ['things', 'My things', '#1da78c', '🎒'],
+  ['messages', 'Messages', '#e8761c', '💬'],
+  ['friends', 'Friends', '#8657da', '👥'],
+  ['jobs', 'Jobs', '#c99a24', '🧰'],
+  ['wallet', 'Wallet', '#0e7490', '👛'],
+  ['camera', 'Camera', '#d9453d', '📷'],
+  ['settings', 'Settings', '#5c6c88', '⚙️'],
+];
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+const m = (d) => (d < 1000 ? `${Math.round(d)} m` : `${(d / 1000).toFixed(1)} km`);
+
+export class Phone {
+  // ctx: { openMap(), things() -> { rides: [{ kind, x, z, d, borrowed }], logs, items: { name: n } }, bring(kind),
+  //   go(x, z, label), friends() -> [{ id, name, x, z, d }], job() -> { text, x?, z? } | null, wallet() -> { name, guest, address },
+  //   photo(), settings() }
+  constructor(ui, ctx) {
+    this.ctx = ctx;
+    this.messages = []; // { text, from, at }
+    this.app = null;
+    this.el = document.createElement('div');
+    this.el.className = 'phone';
+    ui.appendChild(this.el);
+    this.btn = document.createElement('button');
+    this.btn.className = 'phone-btn';
+    this.btn.title = 'Frostphone (P)';
+    this.btn.innerHTML = '<span></span>';
+    ui.appendChild(this.btn);
+    this.btn.addEventListener('click', () => this.toggle());
+    this.el.addEventListener('click', (e) => {
+      const a = e.target.closest('[data-act]');
+      if (!a) return;
+      const { act, arg } = a.dataset;
+      if (act === 'home') this.show(null);
+      else if (act === 'app') this.show(arg);
+      else if (act === 'close') this.close();
+      else if (act === 'map') {
+        this.close();
+        this.ctx.openMap();
+      } else if (act === 'go') {
+        const [x, z, ...label] = arg.split('|');
+        this.ctx.go(Number(x), Number(z), label.join('|'));
+        this.close();
+      } else if (act === 'bring') {
+        this.ctx.bring(arg);
+        this.render();
+      } else if (act === 'photo') {
+        this.close();
+        this.ctx.photo();
+      } else if (act === 'settings') {
+        this.close();
+        this.ctx.settings();
+      }
+    });
+  }
+
+  get isOpen() {
+    return this.el.classList.contains('on');
+  }
+
+  toggle() {
+    if (this.isOpen) this.close();
+    else this.open();
+  }
+
+  open(app = null) {
+    this.el.classList.add('on');
+    this.show(app);
+  }
+
+  close() {
+    this.el.classList.remove('on');
+  }
+
+  show(app) {
+    this.app = app;
+    if (app === 'messages') this.unread = 0;
+    this.render();
+  }
+
+  // something to read later (the townsfolk's lines, the town's news)
+  log(text, from = '') {
+    if (!text) return;
+    this.messages.unshift({ text, from, at: new Date() });
+    if (this.messages.length > 40) this.messages.pop();
+    this.unread = (this.unread ?? 0) + 1;
+    this.btn.querySelector('span').textContent = this.unread ? String(Math.min(9, this.unread)) : '';
+    this.btn.classList.toggle('new', !!this.unread);
+    if (this.isOpen && this.app === 'messages') this.render();
+  }
+
+  render() {
+    const time = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+    const head = `<div class="ph-bar"><span>${time}</span><b>Frostphone</b><button data-act="close" title="Close (P)">×</button></div>`;
+    let body = '';
+    const back = '<button class="ph-back" data-act="home">‹ Apps</button>';
+    const app = this.app;
+    if (!app) {
+      body = `<div class="ph-apps">${APPS.map(([id, name, color, letter]) => `<button data-act="${id === 'map' ? 'map' : 'app'}" data-arg="${id}"><i style="background:${color}">${letter}</i><span>${name}${id === 'messages' && this.unread ? ` (${this.unread})` : ''}</span></button>`).join('')}</div>`;
+    } else if (app === 'things') {
+      const t = this.ctx.things();
+      const rides = t.rides.length
+        ? t.rides.map((r) => `<li><b>${r.borrowed ? `${esc(r.owner)}'s ${r.kind}` : `Your ${r.kind}`}</b> · ${m(r.d)} away<div class="ph-row"><button data-act="go" data-arg="${r.x}|${r.z}|${esc(r.borrowed ? `${r.owner}'s ${r.kind}` : `your ${r.kind}`)}">Show the way</button>${r.borrowed ? '' : `<button data-act="bring" data-arg="${r.kind}">Bring it to me</button>`}</div></li>`).join('')
+        : '<li class="ph-none">No rides yet. The Powder Garage sells sleds and snowmobiles, and the townsfolk might lend you theirs if you ask.</li>';
+      const items = Object.entries(t.items ?? {});
+      body = `${back}<h3>My things</h3><ul class="ph-list">${rides}</ul><h4>Carrying</h4><ul class="ph-list">${t.logs ? `<li>${t.logs} log${t.logs > 1 ? 's' : ''} for a campfire</li>` : ''}${items.map(([k, n]) => `<li>${esc(k)}${n > 1 ? ` × ${n}` : ''}</li>`).join('')}${!t.logs && !items.length ? '<li class="ph-none">Nothing yet.</li>' : ''}</ul>`;
+    } else if (app === 'messages') {
+      body = `${back}<h3>Messages</h3><ul class="ph-list">${this.messages.length ? this.messages.map((msg) => `<li>${msg.from ? `<b>${esc(msg.from)}</b> ` : ''}${esc(msg.text)}<small>${msg.at.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</small></li>`).join('') : '<li class="ph-none">No messages yet.</li>'}</ul>`;
+    } else if (app === 'friends') {
+      const list = this.ctx.friends();
+      body = `${back}<h3>In town</h3><ul class="ph-list">${list.length ? list.map((f) => `<li><b>${esc(f.name)}</b> · ${m(f.d)} away<div class="ph-row"><button data-act="go" data-arg="${f.x}|${f.z}|${esc(f.name)}">Meet up</button></div></li>`).join('') : '<li class="ph-none">Nobody else is in this town right now.</li>'}</ul>`;
+    } else if (app === 'jobs') {
+      const j = this.ctx.job();
+      body = `${back}<h3>Jobs</h3><ul class="ph-list">${j ? `<li><b>Your job</b><p>${esc(j.text)}</p>${Number.isFinite(j.x) ? `<div class="ph-row"><button data-act="go" data-arg="${j.x}|${j.z}|${esc(j.label ?? 'your job')}">Show the way</button></div>` : ''}</li>` : '<li class="ph-none">No job right now. The townsfolk give out jobs: talk to them and ask "Any jobs for me?"</li>'}</ul>`;
+    } else if (app === 'wallet') {
+      const w = this.ctx.wallet();
+      body = `${back}<h3>Wallet</h3><ul class="ph-list"><li>${w.guest ? 'You\'re playing as a guest. Sign in with your Sui wallet from the title screen to keep what you earn.' : `<b>${esc(w.name)}</b><p>${w.address ? `${esc(w.address.slice(0, 8))}…${esc(w.address.slice(-6))}` : 'Signed in'}</p>`}</li><li class="ph-none">Your balance, your Flurry items and your NFT gallery are coming to this app.</li></ul>`;
+    } else if (app === 'camera') {
+      body = `${back}<h3>Camera</h3><ul class="ph-list"><li>Photo mode hides everything but the world. Space saves a photo; Esc comes back.</li></ul><div class="ph-row"><button data-act="photo">Open photo mode</button></div>`;
+    } else if (app === 'settings') {
+      body = `${back}<h3>Settings</h3><div class="ph-row"><button data-act="settings">Open settings</button></div>`;
+    }
+    this.el.innerHTML = head + `<div class="ph-screen">${body}</div>`;
+  }
+}

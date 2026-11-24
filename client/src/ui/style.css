@@ -428,3 +428,44 @@ body.nocursor, body.nocursor canvas { cursor: none; }
 .hpbars { position: fixed; inset: 0; pointer-events: none; z-index: 2; }
 .hpbar { position: absolute; left: 0; top: 0; width: 46px; height: 7px; border: 2px solid var(--ink); border-radius: 5px; background: rgba(11, 18, 38, 0.7); overflow: hidden; }
 .hpbar u { position: absolute; inset: 0 auto 0 0; background: linear-gradient(90deg, #ff4f6a, #ffb347); }
+
+/* ---- lane J: the Frostphone, the big map, the route hint, photo mode */
+.phone-btn { position: fixed; right: 16px; bottom: 16px; width: 46px; height: 46px; border: 3px solid var(--ink); border-radius: 14px; background: var(--glass); box-shadow: 0 3px 0 var(--ink); pointer-events: auto; z-index: 3; }
+.phone-btn::before { content: ''; position: absolute; left: 13px; top: 8px; width: 14px; height: 22px; border: 3px solid #f4f8ff; border-radius: 5px; }
+.phone-btn span { position: absolute; right: -6px; top: -6px; min-width: 18px; height: 18px; border-radius: 9px; background: #e8761c; color: #fff; font: 900 11px/18px Nunito, sans-serif; display: none; }
+.phone-btn.new span { display: block; }
+.phone { position: fixed; right: 16px; bottom: 74px; width: 300px; max-height: min(560px, 76vh); display: none; flex-direction: column; border: 4px solid var(--ink); border-radius: 30px; background: #f4f8ff; color: var(--ink); box-shadow: 0 6px 0 var(--ink); overflow: hidden; pointer-events: auto; z-index: 5; }
+.phone.on { display: flex; animation: ft-phone-up 0.2s ease-out; }
+@keyframes ft-phone-up { from { transform: translateY(30px); opacity: 0; } }
+.ph-bar { display: flex; align-items: center; justify-content: space-between; padding: 8px 14px; background: var(--ink); color: #f4f8ff; font: 800 12px Nunito, sans-serif; }
+.ph-bar b { font-family: Gluten, Nunito, sans-serif; font-size: 15px; }
+.ph-bar button { border: 0; background: none; color: #f4f8ff; font-size: 22px; line-height: 1; cursor: pointer; }
+.ph-screen { padding: 12px; overflow-y: auto; }
+.ph-apps { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+.ph-apps button { display: flex; flex-direction: column; align-items: center; gap: 4px; border: 0; background: none; cursor: pointer; font: 800 11px Nunito, sans-serif; color: var(--ink); }
+.ph-apps i { display: grid; place-items: center; width: 54px; height: 54px; border: 3px solid var(--ink); border-radius: 16px; color: #fff; font: 26px/1 "Segoe UI Emoji", "Apple Color Emoji", "Noto Color Emoji", sans-serif; font-style: normal; box-shadow: 0 3px 0 var(--ink); }
+.ph-screen h3 { margin: 6px 0 8px; font-family: Gluten, Nunito, sans-serif; }
+.ph-screen h4 { margin: 10px 0 6px; }
+.ph-back { border: 0; background: none; color: #2f6bd1; font: 900 13px Nunito, sans-serif; cursor: pointer; padding: 0; }
+.ph-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.ph-list li { padding: 8px 10px; border: 2px solid #c7d5ea; border-radius: 12px; background: #fff; font: 700 13px Nunito, sans-serif; }
+.ph-list li p { margin: 4px 0 0; }
+.ph-list li small { display: block; margin-top: 2px; color: #5c6c88; }
+.ph-list .ph-none { color: #5c6c88; border-style: dashed; }
+.ph-row { display: flex; gap: 6px; margin-top: 6px; flex-wrap: wrap; }
+.ph-row button { border: 2px solid var(--ink); border-radius: 999px; background: #ffd27a; padding: 4px 10px; font: 800 12px Nunito, sans-serif; cursor: pointer; }
+.bigmap { position: fixed; inset: 0; display: none; z-index: 6; pointer-events: auto; background: #16244a; }
+.bigmap.on { display: block; }
+.bigmap canvas { width: 100%; height: 100%; display: block; cursor: grab; }
+.bm-top { position: absolute; left: 16px; top: 16px; width: min(360px, 80vw); }
+.bm-search { width: 100%; box-sizing: border-box; padding: 10px 14px; border: 3px solid var(--ink); border-radius: 999px; font: 800 14px Nunito, sans-serif; box-shadow: 0 3px 0 var(--ink); }
+.bm-results { display: grid; gap: 4px; margin-top: 6px; }
+.bm-results button { text-align: left; padding: 6px 12px; border: 2px solid var(--ink); border-radius: 12px; background: #f4f8ff; font: 800 13px Nunito, sans-serif; cursor: pointer; }
+.bm-layers { position: absolute; right: 16px; top: 16px; display: grid; gap: 4px; padding: 10px 12px; border: 3px solid var(--ink); border-radius: 14px; background: var(--glass); color: #f4f8ff; font: 800 12px Nunito, sans-serif; }
+.bm-foot { position: absolute; left: 50%; bottom: 16px; transform: translateX(-50%); display: flex; gap: 14px; align-items: center; padding: 8px 16px; border: 3px solid var(--ink); border-radius: 999px; background: var(--glass); color: #f4f8ff; font: 800 12px Nunito, sans-serif; white-space: nowrap; }
+.bm-dest { color: #ffd27a; }
+.routehint { position: fixed; left: 50%; top: 64px; transform: translateX(-50%); display: none; padding: 6px 16px; border: 3px solid var(--ink); border-radius: 999px; background: var(--glass); color: #ffd27a; font: 900 13px Nunito, sans-serif; box-shadow: 0 3px 0 var(--ink); pointer-events: none; z-index: 2; white-space: nowrap; }
+.routehint.on { display: block; }
+.routing .toast { top: 108px; }
+.routehint.auto::before { content: 'AUTO · '; color: #5fd38a; }
+.photo .hud, .photo .minimap, .photo .vitals, .photo .warmring, .photo .phone-btn, .photo .routehint, .photo .ntag, .photo .tags, .photo .hpbars { display: none !important; }

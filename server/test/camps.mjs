@@ -30,7 +30,10 @@ const until = async (fn, ms = 6000) => {
 };
 const send = (m) => ws.send(JSON.stringify(m));
 const welcome = await until(() => inbox.find((m) => m.t === 'welcome'));
-ok(welcome?.fires?.length === FIRES.length && welcome.fires.every(([, u]) => u > Date.now()), `${welcome?.fires?.length} campfires, all going`);
+// the town remembers its fires and woodpiles (lane I), so an earlier run may have left some out or a pile short
+const going = welcome?.fires?.filter(([, u]) => u > Date.now()).length ?? 0;
+ok(welcome?.fires?.length === FIRES.length && welcome.fires.every(([, u, p]) => Number.isFinite(u) && Number.isFinite(p)), `${welcome?.fires?.length} campfires (${going} going, the rest out)`);
+const pileAtStart = (id) => welcome?.fires?.find(([i]) => i === id)?.[2] ?? PILE_MAX;
 let x = 0;
 let z = 30;
 const walk = async (tx, tz) => {
@@ -57,7 +60,7 @@ let n = inbox.length;
 send({ t: 'camp', do: 'take', id: F.id });
 const got = await next('logs', n);
 const pileMsg = inbox.slice(n).find((m) => m.t === 'pile');
-ok(got?.n === 1 && pileMsg?.n === PILE_MAX - 1, `took a log off the woodpile (carrying ${got?.n}, ${pileMsg?.n} left)`);
+ok(got?.n === 1 && pileMsg?.n === pileAtStart(F.id) - 1,`took a log off the woodpile (carrying ${got?.n}, ${pileMsg?.n} left)`);
 const before = welcome.fires[F.id][1];
 await walk(F.x + 2.2, F.z);
 await sleep(400);

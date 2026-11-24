@@ -471,8 +471,31 @@ const _e = new THREE.Euler();
 function nudge(bone, x, y, z) {
   if (bone) bone.quaternion.multiply(_q.setFromEuler(_e.set(x, y, z)));
 }
+// The mixer only writes a bone when its animated value changes, so a bone the pose holds still (the riding pose's hips
+// and head) kept last frame's lean and got this frame's on top: in a long turn the rider slowly rolled over onto its
+// side (auto-drive found it). So each frame starts again from the pose as the animation left it.
+function unleanBones(yeti) {
+  for (const [bone, m] of yeti._leanMem ?? []) {
+    if (m.on && bone.quaternion.equals(m.set)) bone.quaternion.copy(m.base); // untouched since: take last frame's lean off
+    m.on = false;
+  }
+}
+// no more lean (stopped, or off the ride): back to the plain pose
+export function unlean(yeti) {
+  if (yeti?._leanMem) unleanBones(yeti);
+}
 export function lean(yeti, kind, steer, accel, air, body = steer) {
   const b = (yeti._rideBones ??= Object.fromEntries(['hips', 'chest', 'head', 'upper_arm_L', 'upper_arm_R', 'forearm_L', 'forearm_R', 'thigh_L', 'thigh_R', 'shin_L', 'shin_R'].map((n) => [n, yeti.root.getObjectByName(n)])));
+  const mem = (yeti._leanMem ??= new Map(Object.values(b).filter(Boolean).map((bone) => [bone, { base: new THREE.Quaternion(), set: new THREE.Quaternion(), on: false }])));
+  unleanBones(yeti);
+  for (const [bone, m] of mem) m.base.copy(bone.quaternion);
+  leanBones(b, kind, steer, accel, air, body);
+  for (const [bone, m] of mem) {
+    m.set.copy(bone.quaternion);
+    m.on = true;
+  }
+}
+function leanBones(b, kind, steer, accel, air, body) {
   if (kind === 'sled') {
     // lean the whole body to steer; dig the heels in to brake; arms out when airborne
     nudge(b.hips, 0, 0, body * 0.32);
@@ -564,6 +587,7 @@ export function holdOn(yeti, v, sides = ['L', 'R']) {
 
 // back on your feet: no more tilt
 export function letGo(yeti) {
+  unlean(yeti);
   if (!yeti?._tilted) return;
   yeti.root.rotation.x = 0;
   yeti.root.rotation.z = 0;

@@ -1,4 +1,4 @@
-# Checklist: the GTA pass
+[x] |[x] |[x] |[x] |# Checklist: the GTA pass
 
 Each part has three gates:
 - **Started:** someone (or some AI) has claimed it. Write the name next to it.
@@ -29,16 +29,16 @@ The owner said go on 2026-11-23. Order (README): A and B, then C, I, J, L, N, K,
 | I1 Town vehicles beside their owners' homes, used in routines | [x] | [x] | [ ] |
 | I2 Buy it, ride it (outside the shop) | [x] | [x] | [ ] |
 | I3 The world remembers: your vehicles, you, what you carry, borrowed rides, town state | [x] | [x] | [ ] |
-| I4 Finding your things (map icons, phone, bring it to me) | [x] | [ ] | [ ] |
+| I4 Finding your things (map icons, phone, bring it to me) | [x] | [x] | [ ] |
 | I5 Keeping the town tidy | [x] | [x] | [ ] |
 | I6 Belongings table, last spot, stable ids, town storage | [x] | [x] | [ ] |
 | **J Phone and map** | | | |
-| J1 The Frostphone and its apps | [ ] | [ ] | [ ] |
-| J2 The map, drawn from the world (zoom, layers, search, discovery) | [ ] | [ ] | [ ] |
-| J3 Minimap upgrade (turns with you, route line) | [ ] | [ ] | [ ] |
-| J4 Directions (route on roads and paths, trail, turn hints) | [ ] | [ ] | [ ] |
-| J5 Auto-drive and auto-walk | [ ] | [ ] | [ ] |
-| J6 Call a taxi | [ ] | [ ] | [ ] |
+| J1 The Frostphone and its apps | [x] | [x] | [ ] |
+| J2 The map, drawn from the world (zoom, layers, search, discovery) | [x] | [x] | [ ] |
+| J3 Minimap upgrade (route line, wider at speed; turning with you is a setting for H8) | [x] | [x] | [ ] |
+| J4 Directions (route on roads and paths, trail, turn hints) | [x] | [x] | [ ] |
+| J5 Auto-drive and auto-walk | [x] | [x] | [ ] |
+| J6 Call a taxi (moved to lane E: needs townsfolk drivers) | | | |
 | **K Wallet** | | | |
 | K1 Wallet app (connect, address, network, SUI balance) | [ ] | [ ] | [ ] |
 | K2 Your Flurry items | [ ] | [ ] | [ ] |

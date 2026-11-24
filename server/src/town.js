@@ -955,6 +955,8 @@ export class TownRoom extends DurableObject {
       this.dismount(p, m);
     } else if (m.t === 'vehhit') {
       this.vehHit(ws, p, m);
+    } else if (m.t === 'bring') {
+      this.bringRide(ws, p, String(m.kind));
     } else if (m.t === 'fall') {
       this.fall(p, Number(m.h));
     } else if (m.t === 'counter') {
@@ -1120,6 +1122,7 @@ export class TownRoom extends DurableObject {
       pad: Math.round(p.pad ?? 0),
       fires: this.fireRows(),
       logs: p.logs ?? 0,
+      pack: (p.pack ?? []).reduce((o, it) => ({ ...o, [it]: (o[it] ?? 0) + 1 }), {}),
       checkpoint: p.checkpoint ?? null,
       spot: spot ? { x: r2(spot.x), z: r2(spot.z), ry: r2(spot.ry) } : null,
       room: this.room,

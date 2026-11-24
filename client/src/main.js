@@ -24,7 +24,7 @@ import { Terrain } from './game/terrain.js';
 import { Forest } from './game/forest.js';
 import { Igloos } from './game/igloos.js';
 import { Interior } from './game/interior.js';
-import { Vehicles, Ride, lean, letGo } from './game/vehicles.js';
+import { Vehicles, Ride, lean, unlean, letGo } from './game/vehicles.js';
 import { heightAt, onLake, LAKE } from '../../shared/worldmap.js';
 import { weatherAt, weatherOf } from '../../shared/weather.js';
 import { localZone } from '../../shared/events.js';
@@ -53,6 +53,10 @@ import { Mountain } from './game/mountain.js';
 import { Wilds } from './game/wilds.js';
 import { Campfires } from './game/campfires.js';
 import { Vitals, HpBars } from './ui/vitals.js';
+import { Guide } from './game/guide.js';
+import { BigMap } from './ui/bigmap.js';
+import { Phone } from './ui/phone.js';
+import { districtAt } from '../../shared/worldmap.js';
 import { COUNTERS, itemLabel } from '../../shared/health.js';
 import { FOES } from '../../shared/wilds.js';
 import { FIRES, CARRY } from '../../shared/camps.js';
@@ -159,6 +163,118 @@ async function boot() {
   let slowmo = 0; // seconds of slow motion left (knocked out)
   let fallTop = null; // the highest point of a fall
   let counterOpen = false; // a counter's menu is up (food, the clinic, the Patrol)
+  // ---- directions, the big map and the Frostphone (lane J)
+  const guide = new Guide(scene, groundAt);
+  const routeHint = document.createElement('div');
+  routeHint.className = 'routehint';
+  ui.appendChild(routeHint);
+  let autoStuck = 0; // seconds auto-drive hasn't been getting anywhere
+  let autoTries = 0;
+  let photoMode = false;
+  let snapNext = false;
+  const myPack = {}; // what you've found in the Wilds (name -> how many)
+  const myRides = () => [...vehicles.map.values()].filter((v) => !v.rider && ((!v.npc && v.owner === vehicles.me) || (v.npc && v.lentTo === net.id)));
+  const mapState = () => {
+    const pp = player?.root.position;
+    return {
+      me: pp ? { x: pp.x, z: pp.z, ry: player.root.rotation.y } : null,
+      players: [...remotes.map.values()].filter((r) => !r.bot && !r.npc && !r.foe).map((r) => ({ x: r.yeti.root.position.x, z: r.yeti.root.position.z, name: r.name })),
+      rides: myRides().map((v) => ({ x: v.x, z: v.z })),
+      route: guide.route?.pts ?? null,
+      dest: guide.dest,
+    };
+  };
+  const setDestination = (x, z, label) => {
+    if (!player) return;
+    guide.go(x, z, label, player.root.position, { walk: !ride.v });
+    bigmap.update({ route: guide.route?.pts ?? null, dest: guide.dest });
+    hud.toast(`Route to ${label}: ${Math.round(guide.route.length)} m. Press X and you'll be taken there.`, 3000);
+  };
+  const bigmap = new BigMap(ui, () => minimap.worldCanvas(), {
+    onPick: (d) => setDestination(d.x, d.z, d.label),
+    onClear: () => {
+      guide.clear();
+      bigmap.update({ route: null, dest: null });
+    },
+    onClose: () => {
+      input.enabled = true;
+      input.keys.clear();
+    },
+  });
+  const openBigMap = () => {
+    if (mode !== 'town' || !player) return;
+    input.enabled = false;
+    input.keys.clear();
+    if (follow.locked) follow.unlock();
+    bigmap.update(mapState());
+    bigmap.open();
+  };
+  const phone = new Phone(ui, {
+    openMap: () => openBigMap(),
+    things: () => {
+      const pp = player?.root.position ?? { x: 0, z: 0 };
+      return {
+        rides: myRides().map((v) => ({ kind: v.kind, x: Math.round(v.x * 10) / 10, z: Math.round(v.z * 10) / 10, d: Math.hypot(v.x - pp.x, v.z - pp.z), borrowed: !!v.npc, owner: v.owner })),
+        logs: camps.logs,
+        items: myPack,
+      };
+    },
+    bring: (kind) => net.ready && net.send({ t: 'bring', kind }),
+    go: (x, z, label) => setDestination(x, z, label),
+    friends: () => {
+      const pp = player?.root.position ?? { x: 0, z: 0 };
+      return [...remotes.map.values()].filter((r) => !r.bot && !r.npc && !r.foe).map((r) => ({ id: r.id, name: r.name, x: Math.round(r.yeti.root.position.x), z: Math.round(r.yeti.root.position.z), d: r.yeti.root.position.distanceTo(pp) }));
+    },
+    job: () => {
+      if (!quest) return null;
+      const at = quest.goal ? npcPos(quest.goal) : null;
+      return { text: quest.text ?? quest.title ?? 'A job for the townsfolk', x: at?.x, z: at?.z, label: quest.title ?? 'your job' };
+    },
+    wallet: () => ({ name: me?.name, guest: !!me?.guest, address: me?.address ?? null }),
+    photo: () => {
+      photoMode = true;
+      ui.classList.add('photo');
+      hud.toast('Photo mode: Space saves a photo, Esc comes back.', 2600);
+    },
+    settings: () => settings.toggle(),
+  });
+  // the big map, photo mode: their own keys while they're up
+  addEventListener('keydown', (e) => {
+    if (bigmap.isOpen && (e.code === 'Escape' || e.code === 'KeyN')) {
+      e.preventDefault();
+      bigmap.close();
+    } else if (bigmap.isOpen && e.code === 'KeyX' && guide.route) {
+      bigmap.close();
+      guide.auto = true;
+      hud.toast(`Taking you to ${guide.dest.label}. Touch a movement key to take over.`, 2600);
+    } else if (photoMode && e.code === 'Escape') {
+      photoMode = false;
+      ui.classList.remove('photo');
+    } else if (photoMode && e.code === 'Space') {
+      e.preventDefault();
+      snapNext = true;
+    }
+  });
+  // what to do with your yeti while auto-drive is on: on a ride, a pretend driver at the controls
+  const AUTO_RUN = { axis: () => ({ x: 0, y: 1 }), consume: () => false, running: () => true, keys: new Set() };
+  const autoRideInput = (gs) => {
+    let err = Math.atan2(gs.aim.x - ride.x, gs.aim.z - ride.z) - ride.heading;
+    err = Math.atan2(Math.sin(err), Math.cos(err));
+    const steer = Math.max(-1, Math.min(1, -err * 2.2));
+    let target = 13 * Math.max(0.35, 1 - gs.sharp / 1.4) * Math.max(0.3, 1 - Math.abs(err) / 1.4);
+    target = Math.min(target, gs.left * 0.7 + 2);
+    const fx = Math.sin(ride.heading);
+    const fz = Math.cos(ride.heading);
+    const blocked = [...remotes.map.values()].some((r) => {
+      if (r.inside) return false;
+      const q = r.yeti.root.position;
+      const d = Math.hypot(q.x - ride.x, q.z - ride.z);
+      return d > 0.5 && d < 8 && ((q.x - ride.x) * fx + (q.z - ride.z) * fz) / d > 0.85;
+    });
+    const sp = ride.speed;
+    const y = blocked ? -1 : sp < target - 0.6 ? 1 : sp > target + 1.5 ? -1 : 0;
+    return { axis: () => ({ x: steer, y }), keys: new Set(), consume: () => false, running: () => false };
+  };
   town.colliders.push(...wilds.colliders);
   // far buildings drop their ink outlines (a draw call each)
   const inkLod = new InkLod([scene.getObjectByName('Town'), scene.getObjectByName('Igloos'), ...wilds.spots.map((s) => s.group)]);
@@ -210,7 +326,7 @@ async function boot() {
   applyGraphics(settings.values.low || P.get('low') === '1');
   hud.el.querySelector('.gear')?.addEventListener('click', () => settings.toggle());
   // mouse look: allowed in town while nothing wants the cursor
-  follow.canLock = () => mode === 'town' && !!player && !dialogue.isOpen && !wardrobe.isOpen && !shop?.isOpen && !lucky.isOpen && !trophyCase.isOpen && !settings.isOpen && !hud.chatOpen && !document.querySelector('.welcome');
+  follow.canLock = () => mode === 'town' && !!player && !bigmap.isOpen && !phone.isOpen && !photoMode && !dialogue.isOpen && !wardrobe.isOpen && !shop?.isOpen && !lucky.isOpen && !trophyCase.isOpen && !settings.isOpen && !hud.chatOpen && !document.querySelector('.welcome');
   let lookTold = false;
   let cursorHidden = false;
   follow.onLock = (on) => {
@@ -517,6 +633,7 @@ async function boot() {
       /* offline: stays town-1 and the connect below fails fast */
     }
     const at = player ? { x: player.root.position.x, z: player.root.position.z } : {};
+    net.room = room;
     const welcome = await net.connect(`${WS}/ws?room=${room}`, { t: 'hello', token: who.token ?? null, name: who.name, fur: prefs.fur, acc: prefs.acc, paint: stored('ft.paint') ?? 'Red', tz: localZone(), fresh: firstVisit, ...at });
     if (!welcome) {
       hud.setOnline(0, false);
@@ -550,6 +667,8 @@ async function boot() {
     if (typeof welcome.warmth === 'number') wilds.setWarmth(welcome.warmth, false);
     camps.setAll(welcome.fires);
     camps.setLogs(welcome.logs ?? 0, player);
+    for (const k of Object.keys(myPack)) delete myPack[k];
+    Object.assign(myPack, welcome.pack ?? {});
     camps.checkpoint = welcome.checkpoint ?? null;
     myHomes = welcome.homes ?? [];
     town.colliders.push(...igloos.setHomes(myHomes));
@@ -590,6 +709,7 @@ async function boot() {
     input.keys.clear();
     dialogue.open(m);
     sound.play('talk');
+    phone.log(m.line, m.name);
   });
   net.on('quest', (m) => {
     quest = m.done ? null : m;
@@ -702,6 +822,7 @@ async function boot() {
   net.on('lootadd', (m) => wilds.addBag(m.bag));
   net.on('lootdel', (m) => wilds.removeBag(m.id));
   net.on('looted', (m) => {
+    for (const it of m.items ?? []) myPack[it] = (myPack[it] ?? 0) + 1;
     sound.play('buy');
     hud.toast(`Found ${m.flakes ? `${m.flakes} Flakes` : 'no Flakes'}${m.items?.length ? `, ${m.items.join(', ')}` : ''}!`, 3000);
   });
@@ -791,7 +912,10 @@ async function boot() {
     vehicles.remove(m.id);
   });
   net.on('vehpaint', (m) => vehicles.repaint(m.id, m.paint));
-  net.on('toast', (m) => hud.toast(String(m.text ?? ''), 2400));
+  net.on('toast', (m) => {
+    hud.toast(String(m.text ?? ''), 2400);
+    phone.log(String(m.text ?? ''));
+  });
   net.on('bal', (m) => {
     if (typeof m.n === 'number') {
       hud.setFlakes(m.n);
@@ -1070,6 +1194,11 @@ async function boot() {
     get dialogueOpen() {
       return dialogue.isOpen;
     },
+    guide, // lane J: directions, the big map and the phone
+    bigmap,
+    phone,
+    go: (x, z, label = 'there') => setDestination(x, z, label),
+    openMap: () => openBigMap(),
   };
   window.__game = {
     get mode() {
@@ -1266,7 +1395,38 @@ async function boot() {
       sound.play('throw');
     }
     if (player && input.enabled && input.pressed.has('KeyM')) hud.toast(sound.toggleMute() ? 'Sound off (M)' : 'Sound on (M)', 1600);
+    if (player && input.enabled && mode === 'town' && !hud.chatOpen && !dialogue.isOpen) {
+      if (input.consume('KeyN')) openBigMap();
+      if (input.consume('KeyP')) phone.toggle();
+      if (input.consume('KeyX')) {
+        if (!guide.route) hud.toast('Pick somewhere on the map first (N), then X takes you there.', 2600);
+        else {
+          guide.auto = !guide.auto;
+          autoStuck = 0;
+          autoTries = 0;
+          hud.toast(guide.auto ? `Taking you to ${guide.dest.label}. Touch a movement key to take over.` : "You're in control.", 2400);
+        }
+      }
+    }
     const wasGround = player?.onGround;
+    let gs = null; // the guide's word this frame (lane J)
+    if (player && guide.route && mode === 'town') {
+      const ax = input.enabled ? input.axis() : { x: 0, y: 0 };
+      if (guide.auto && (ax.x || ax.y)) {
+        guide.auto = false;
+        hud.toast("You're in control.", 1400);
+      }
+      gs = guide.update(dt, player.root.position, { riding: !!ride.v });
+      if (gs?.arrived) {
+        hud.toast(`You've arrived: ${gs.label}.`, 2600);
+        sound.play('quest');
+        gs = null;
+      }
+    }
+    routeHint.textContent = gs?.hint ?? '';
+    routeHint.classList.toggle('on', !!gs?.hint && !bigmap.isOpen);
+    routeHint.classList.toggle('auto', !!guide.auto);
+    ui.classList.toggle('routing', routeHint.classList.contains('on')); // toasts drop below the hint
     if (player) {
       // bodies you can't walk through: other yetis, and the tree trunks round you
       const pp = player.root.position;
@@ -1359,8 +1519,9 @@ async function boot() {
           }
         } else {
           // riding: the vehicle's physics move you; the yeti sits on it and leans with the ride
-          const { x: steer, y: drive } = input.axis();
-          const hit = ride.update(dt, input, town.colliders.concat(forest.colliders(pp.x, pp.z, treeBodies), vehicles.bodies(ride.v.id)));
+          const pilot = guide.auto && gs?.aim ? autoRideInput(gs) : null; // auto-drive at the bars (lane J5)
+          const { x: steer, y: drive } = (pilot ?? input).axis();
+          const hit = ride.update(dt, pilot ?? input, town.colliders.concat(forest.colliders(pp.x, pp.z, treeBodies), vehicles.bodies(ride.v.id)));
           player.root.position.set(ride.x, ride.y, ride.z);
           player.root.rotation.y = ride.heading;
           player.onGround = !ride.air;
@@ -1374,6 +1535,7 @@ async function boot() {
           if (player.activeName !== pose) player.to(pose, { fade: 0.35 });
           // the body leans with how hard the turn pulls; the bars and the head go with the steering
           if (ride.stillT <= 0.8) lean(player.yeti, ride.v.kind, ride.steer, ride.accS, ride.airS, Math.max(-1, Math.min(1, -ride.latG / 18)));
+          else unlean(player.yeti);
           const spd = Math.abs(ride.speed);
           // snow thrown off the back in a drift, and off the runners of a fast sled
           if (!ride.air && (ride.slip > 1.6 || (sled && spd > 9)) && Math.random() < 0.6) {
@@ -1443,7 +1605,27 @@ async function boot() {
         // a long frame walks in two halves (no stepping through things)
         const bodies = remotes.bodies().concat(forest.colliders(pp.x, pp.z, treeBodies), vehicles.bodies(), mountain.bodies(), wilds.bodies());
         const n = dt > 0.034 ? 2 : 1;
-        for (let i = 0; i < n; i++) player.update(dt / n, input, follow.yaw, town.colliders, bodies);
+        if (guide.auto && gs?.aim) {
+          // auto-walk: run along the route (lane J5)
+          const yaw = Math.atan2(gs.aim.x - pp.x, gs.aim.z - pp.z);
+          const bx = pp.x;
+          const bz = pp.z;
+          for (let i = 0; i < n; i++) player.update(dt / n, AUTO_RUN, yaw + Math.PI, town.colliders, bodies);
+          // the camera eases round behind you, so you see where you're being taken (move the mouse and it's yours)
+          if (performance.now() - follow.touched > 1200) {
+            let dy = yaw + Math.PI - follow.yaw;
+            dy = Math.atan2(Math.sin(dy), Math.cos(dy));
+            follow.yaw += dy * (1 - Math.exp(-dt * 1.4));
+          }
+          autoStuck = Math.hypot(pp.x - bx, pp.z - bz) / Math.max(dt, 1e-3) < 0.4 ? autoStuck + dt : 0;
+          if (autoStuck > 2.5) {
+            autoStuck = 0;
+            if (++autoTries > 2) {
+              guide.auto = false;
+              hud.toast("Couldn't find a way through. You take it from here.", 2600);
+            } else guide.plan(pp.x, pp.z, true);
+          }
+        } else for (let i = 0; i < n; i++) player.update(dt / n, input, follow.yaw, town.colliders, bodies);
       }
       if (!ride.v) letGo(player.yeti);
     }
@@ -1583,6 +1765,13 @@ async function boot() {
         for (const v of vehicles.map.values()) if (!v.rider && ((!v.npc && v.owner === vehicles.me) || (v.npc && v.lentTo === net.id))) dots.push({ x: v.x, z: v.z, kind: 'ride' });
         const goal = quest?.goal ? npcPos(quest.goal) : null;
         if (goal) dots.push({ x: goal.x, z: goal.z, kind: 'goal' });
+        if (guide.dest) dots.push({ x: guide.dest.x, z: guide.dest.z, kind: 'goal' });
+        minimap.route = guide.route?.pts ?? null;
+        minimap.range += ((ride.v && Math.abs(ride.speed) > 8 ? 105 : 70) - minimap.range) * 0.15;
+        // you've been somewhere new: the big map's mist lifts there
+        const dist = districtAt(pp.x, pp.z);
+        if (dist && bigmap.discover(dist.id)) hud.toast(`Discovered: ${dist.name}`, 2600);
+        if (bigmap.isOpen) bigmap.update(mapState());
         minimap.draw({ x: pp.x, z: pp.z, ry: player.root.rotation.y }, dots, time);
       }
       hud.setOnline(remotes.players + 1, net.ready, remotes.count - remotes.players + snowmen.map.size);
@@ -1702,6 +1891,18 @@ async function boot() {
     }
     if (useBloom && composer) composer.render(dt);
     else renderer.render(scene, camera);
+    if (snapNext) {
+      snapNext = false;
+      renderer.domElement.toBlob((b) => {
+        if (!b) return;
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(b);
+        a.download = `flurry-town-${new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-')}.png`;
+        a.click();
+        setTimeout(() => URL.revokeObjectURL(a.href), 3000);
+        hud.toast('Photo saved.', 1400);
+      });
+    }
     frameEnd(dt);
   });
 

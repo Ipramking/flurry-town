@@ -11,6 +11,7 @@ import { LEND_MS, tidySpot } from '../../shared/vehicles.js';
 import { FIRES, seatsOf } from '../../shared/camps.js';
 import { SPAWNS as FOE_SPAWNS, SAFE_R } from '../../shared/wilds.js';
 import { SERVICES } from '../../shared/village.js';
+import { snap } from '../../shared/routes.js';
 import { doorOf } from '../../shared/townsfolk.js';
 
 const r2 = (n) => Math.round(n * 100) / 100;
@@ -139,6 +140,23 @@ export const BelongingsMethods = {
     return { ok: true, id, to: v.lentTo };
   },
 
+  // "Bring it to me" (the phone, lane I4): the Powder Garage drives your ride to the road nearest you in half a minute
+  bringRide(ws, p, kind) {
+    const now = Date.now();
+    const toast = (text) => this.send(ws, { t: 'toast', text });
+    const v = [...this.vehicles.values()].find((q) => q.owner === p.id && q.kind === kind);
+    if (!v) return toast(`You haven't got a ${kind} out.`);
+    if (v.rider) return toast(`Someone's on your ${kind} right now.`);
+    if ((p.bringing ?? 0) > now) return toast("It's on its way!");
+    const road = snap(p.x, p.z, false);
+    const away = Math.hypot(p.x - road.x, p.z - road.z) || 1;
+    // on the road's edge nearest you
+    const at = { x: road.x + ((p.x - road.x) / away) * Math.min(3, away), z: road.z + ((p.z - road.z) / away) * Math.min(3, away), ry: Math.atan2(p.x - road.x, p.z - road.z) };
+    p.bringing = now + 30000;
+    (this.deliveries ??= []).push({ v, at, by: p, when: now + 30000 });
+    toast(`The Powder Garage is bringing your ${kind} to the road near you: about half a minute.`);
+  },
+
   // ---- remembering
   async loadRemembered(p) {
     if (p.guest) return;
@@ -180,6 +198,15 @@ export const BelongingsMethods = {
 
   // every second (from tick): overdue rides go home; now and then, write down where everyone and everything is
   tickBelongings(now) {
+    // rides brought to people (bringRide)
+    for (const d of [...(this.deliveries ?? [])]) {
+      if (now < d.when) continue;
+      this.deliveries.splice(this.deliveries.indexOf(d), 1);
+      if (!this.vehicles.has(d.v.id) || d.v.rider) continue;
+      Object.assign(d.v, d.at, { lastParked: { ...d.at } });
+      this.broadcast({ t: 'veh', id: d.v.id, rider: 0, x: r2(d.v.x), z: r2(d.v.z), ry: r2(d.v.ry) });
+      if (this.players.has(d.by.id)) this.send(d.by.ws, { t: 'toast', text: `Your ${d.v.kind} is here, on the road nearby.` });
+    }
     for (const v of this.vehicles.values()) {
       if (!v.npc || !v.lentTo || now < v.lentUntil) continue;
       const borrower = [...this.players.values()].find((q) => q.id === v.lentTo) ?? null;

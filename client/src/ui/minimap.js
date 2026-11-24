@@ -13,7 +13,7 @@ const SIZE = 176; // css px (the canvas is 2x)
 const R = 70; // metres from you to the rim
 const PPM = 2; // world canvas pixels per metre
 // shops and services on the map: [letters, colour]
-const ICONS = {
+export const ICONS = {
   games: ['G', '#8657da'],
   inn: ['Inn', '#d9453d'],
   garage: ['P', '#e8761c'],
@@ -39,6 +39,8 @@ export class Minimap {
     ui.appendChild(this.el);
     this.g = this.canvas.getContext('2d');
     this.world = null; // painted on the first draw (or setTrees), not at load
+    this.route = null; // your route's points (lane J): a gold line
+    this.range = R; // metres to the rim (it opens out when you're going fast)
     this.trees = [];
     this.t = 0;
   }
@@ -51,6 +53,12 @@ export class Minimap {
 
   wx(x) {
     return (x + HALF) * PPM;
+  }
+
+  // the painted world (the big map draws it too)
+  worldCanvas() {
+    if (!this.world) this.world = this.paintWorld();
+    return this.world;
   }
 
   paintWorld() {
@@ -182,7 +190,8 @@ export class Minimap {
     if (!me) return;
     if (!this.world) this.world = this.paintWorld();
     const g = this.g;
-    const k = (SIZE - 10) / R; // canvas px per metre
+    const RR = this.range ?? R;
+    const k = (SIZE - 10) / RR; // canvas px per metre
     g.clearRect(0, 0, SIZE * 2, SIZE * 2);
     g.save();
     g.beginPath();
@@ -197,13 +206,26 @@ export class Minimap {
       let dx = x - me.x;
       let dz = z - me.z;
       const d = Math.hypot(dx, dz);
-      const max = R - 2;
+      const max = RR - 2;
       if (d > max) {
         dx *= max / d;
         dz *= max / d;
       }
       return [SIZE + dx * k, SIZE + dz * k];
     };
+    // your route: a gold line (the rim clips it)
+    if (this.route?.length > 1) {
+      g.beginPath();
+      this.route.forEach(([x, z], i) => (i ? g.lineTo(SIZE + (x - me.x) * k, SIZE + (z - me.z) * k) : g.moveTo(SIZE + (x - me.x) * k, SIZE + (z - me.z) * k)));
+      g.lineCap = 'round';
+      g.lineJoin = 'round';
+      g.lineWidth = 9;
+      g.strokeStyle = 'rgba(11,18,38,0.55)';
+      g.stroke();
+      g.lineWidth = 5;
+      g.strokeStyle = '#ffd27a';
+      g.stroke();
+    }
     const style = {
       yeti: ['#cfe6ff', 8],
       snowman: ['#ffffff', 8],
@@ -213,7 +235,7 @@ export class Minimap {
       ride: ['#5fd38a', 10],
     };
     for (const d of dots) {
-      const far = Math.hypot(d.x - me.x, d.z - me.z) > R - 2;
+      const far = Math.hypot(d.x - me.x, d.z - me.z) > RR - 2;
       if (far && d.kind !== 'goal' && d.kind !== 'item' && d.kind !== 'ride') continue; // only the things you're after (and your rides) pin to the rim
       const [color, r] = style[d.kind] ?? style.yeti;
       const [x, y] = px(d.x, d.z);

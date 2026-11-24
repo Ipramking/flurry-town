@@ -2,10 +2,12 @@
 // 1) a townsfolk's ride can't be taken without asking; asking gets a yes, or "do me a favour first"; a borrowed ride
 //    brought back to their igloo is thanked for;
 // 2) a wallet player who buys a sled finds it waiting outside the Powder Garage;
-// 3) logging out and back in: you're where you left off, your sled is where you left it, and you still carry your log.
+// 3) logging out and back in: you're where you left off, your sled is where you left it, and you still carry your log;
+// 4) the phone's "Bring it to me": the Powder Garage drives your sled to the road nearest you in half a minute.
 import { Ed25519Keypair } from '@mysten/sui/keypairs/ed25519';
 import { SPAWNS, vehicleId } from '../../shared/vehicles.js';
 import { FIRES, pileOf } from '../../shared/camps.js';
+import { snap } from '../../shared/routes.js';
 
 const API = process.env.API ?? 'http://127.0.0.1:8788';
 const ORIGIN = 'http://localhost:5173';
@@ -178,6 +180,17 @@ ok(sp && Math.hypot(sp.x - left.x, sp.z - left.z) < 1, `back where you logged ou
 ok(W2.welcome?.logs === 1, `still carrying your log (${W2.welcome?.logs})`);
 const sled = (W2.welcome?.vehicles ?? []).find((r) => r[0] === vehicleId(addr, 'sled'));
 ok(sled && Math.hypot(sled[2] - (pile.x + 3), sled[3] - pile.z) < 4, `your sled is where you left it, by the campfire (${sled?.[2]}, ${sled?.[3]})`);
+// ---- 4) "Bring it to me" (the phone)
+const road = snap(sp.x, sp.z, false);
+n = W2.inbox.length;
+W2.send({ t: 'bring', kind: 'sled' });
+const coming = await W2.until(() => W2.inbox.slice(n).find((m) => m.t === 'toast' && /bringing/.test(m.text)));
+ok(!!coming, `asked for it: "${coming?.text}"`);
+W2.send({ t: 'bring', kind: 'sled' });
+const again = await W2.until(() => W2.inbox.slice(n).find((m) => m.t === 'toast' && /on its way/.test(m.text)));
+ok(!!again, `asked again: "${again?.text}"`);
+const here = await W2.until(() => W2.inbox.slice(n).find((m) => m.t === 'veh' && m.id === vehicleId(addr, 'sled') && !m.rider), 40000);
+ok(here && Math.hypot(here.x - road.x, here.z - road.z) < 4, `it came to the road nearest you (${here?.x}, ${here?.z}; the road at ${road.x.toFixed(1)}, ${road.z.toFixed(1)})`);
 W2.ws.close();
 console.log(fails ? 'SOME CHECKS FAILED' : 'ALL CHECKS PASSED');
 process.exit(fails ? 1 : 0);
