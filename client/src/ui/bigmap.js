@@ -10,7 +10,7 @@ import { LODGE, FINISH, SUMMIT, SUMMIT_HUT, LIFT, HUT_DOOR, POSTS } from '../../
 import { LAUNCH_TOP, TARGETS } from '../../../shared/glider.js';
 import { FIRES } from '../../../shared/camps.js';
 import { WOLF_DENS, ROGUE_FIELDS, BRUTE_CAVE } from '../../../shared/wilds.js';
-import { ICONS } from './minimap.js';
+import { ICONS, SEA } from './minimap.js';
 
 const PPM = 2; // the world canvas's pixels per metre (minimap.js)
 
@@ -68,9 +68,11 @@ export class BigMap {
         <label><input type="checkbox" data-layer="danger" checked> Dangers</label>
         <label><input type="checkbox" data-layer="people" checked> People</label>
       </div>
+      <button class="bm-home" title="Your yeti takes you home on whatever you're on (no steering till you're there)">⌂ Take me home</button>
       <div class="bm-foot"><span class="bm-dest"></span><span>Click: go there · X: take me there · Right-click: clear · Wheel: zoom · Esc: close</span></div>`;
     ui.appendChild(this.el);
     this.canvas = this.el.querySelector('canvas');
+    this.el.querySelector('.bm-home').addEventListener('click', () => this.hooks.onHome?.());
     this.g = this.canvas.getContext('2d');
     this.layers = new Set(['shop', 'home', 'camp', 'mountain', 'danger', 'people']);
     this.cx = 0;
@@ -224,7 +226,7 @@ export class BigMap {
     const W = innerWidth;
     const H = innerHeight;
     g.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
-    g.fillStyle = '#16244a';
+    g.fillStyle = SEA; // the frozen sea, all round (lane Q)
     g.fillRect(0, 0, W, H);
     // the painted world
     const world = this.world();
@@ -370,6 +372,17 @@ export class BigMap {
       g.strokeStyle = '#0b1226';
       g.stroke();
       g.restore();
+      // out on the frozen sea: how far (lane Q)
+      if (me.out > 30) {
+        const label = `you: ${me.out < 1000 ? `${Math.round(me.out / 10) * 10} m` : `${(me.out / 1000).toFixed(1)} km`} out on the ice`;
+        g.font = '900 13px Nunito, sans-serif';
+        g.textAlign = 'center';
+        g.lineWidth = 4;
+        g.strokeStyle = 'rgba(11,18,38,0.85)';
+        g.strokeText(label, x, y + 26);
+        g.fillStyle = '#9fd8ff';
+        g.fillText(label, x, y + 26);
+      }
     }
   }
 

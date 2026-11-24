@@ -100,3 +100,53 @@
 - **The ski fish:** it turns up on the open ice, follows, carries you to the nearest gate, and leaves.
 - **The server:** refuses positions past the box, shifts that aren't the right size, and fish rides that end anywhere but
   a gate.
+
+## Status (2026-11-24): built and checked
+
+- **Q1 The shore** (shared/worldmap.js).
+  - **The rim** dips to three passes: east and west either side of z = 0, and south beyond the lake.
+  - **The shore:** past the rim the land runs down to it at 385 m out (measured square-on, like the rim).
+  - **The north:** the mountain's back is a cliff onto the ice.
+  - **Inside the valley** nothing moved; the float check passes.
+- **Q2 The endless ice** (client/src/game/ice.js).
+  - **The sheet:** sea ice to the horizon, with a 40 m pattern of cracks and windblown snow.
+  - **What's out there:** pressure ridges, drifts, floes and dozing seals; now and then a frozen ship or an old fishing
+    hut. They're laid out on the ice's own map, and you bump into the ridges, the seals and the wreck.
+  - **The box:** past 900 m you're moved back 200 m. Before and after look the same (checked frame by frame), and
+    the fog closes in from about 500 m out, so the land never shows.
+  - **How far out you are** is on the HUD and counts the box's shifts. Turning back undoes them one at a time.
+  - **Vehicles** slide on the sea ice like on the lake.
+  - **Gliders** turn back 90 m past the shore (they don't go into the box).
+  - **The cold** bites like a blizzard out there, twice that at night.
+- **Q3 Take me home** (the big map's button).
+  - **The trip:** your yeti heads straight in for the shore (the box lets it back out), then follows the roads to your
+    igloo, or your room at the Snowdrift Inn, and walks you in. On a ride it drives, then hops off at the door.
+  - **No steering on the way:** movement keys, X, E and snowballs do nothing.
+  - **If it can't get through** (tried round five times), it hands you back control rather than leave you stuck.
+  - **Checked:** from 517 m out, one shift deep in the box, on foot to the inn, in about three and a half minutes.
+- **Q4 The ski fish** (client/src/game/fish.js).
+  - **When it comes:** after 75 s out on the open ice, or sooner when you're cold.
+  - **What it does:** slides over, keeps about 3 m off you (and waits when you come to it), and hops and spins now
+    and then.
+  - **The ride:** E, and it lies forward like a bobsled with you on its back. 20 m/s over the ice, then 14 m/s along
+    the roads to the nearest village gate; a spin and a wave, and it slides back out.
+  - **Everyone else** sees you riding it.
+  - **Checked:** from 215 m out to the east gate in 30 s.
+- **Q5 The server** (server/src/ice.js).
+  - **The edge of the world** is the box's outer edge, for moves and for rejoining.
+  - **Each shift is checked:**
+    - one axis only;
+    - exactly 200 m;
+    - made at the box's edge;
+    - only out of a box you went into.
+  - **The ski fish:** only out on the open ice, and it lets you go snowmobile-fast for up to two and a half minutes.
+- **Q6 The maps.**
+  - **Both maps** paint the sea, and the minimap shows ice past its edge.
+  - **The big map:** your marker sits where you'd be without the box, with "you: 1.2 km out on the ice", and the
+    "Take me home" button.
+- **Tests:**
+  - server/test/ice.mjs: 9 checks (out on the ice, the edge, five kinds of refused shift, both real shifts, the cold);
+  - headless Edge: the pass, the sea, a shift frame by frame, the cliff, the trip home, the ski fish;
+  - the full server suite passes, plus the route check and the float check.
+- **Fixed on the way:** the homes test ran out of small plots (every run kept the ones it bought). A local-only
+  `/dev/homes` hook now puts them back on the market first.

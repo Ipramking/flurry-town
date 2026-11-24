@@ -648,6 +648,12 @@ export class Ledger extends DurableObject {
     return { ok: true, flakes: paid.flakes, owned: await this.owned(addr) };
   }
 
+  // dev hook (RPC from /dev/homes, local runs only): every plot in a town room back on the market
+  async freeHomes(room) {
+    this.sql.exec('DELETE FROM homes WHERE room = ?', room);
+    return { ok: true };
+  }
+
   // the homes sold in a town room: [{ id, addr, name }]
   async homes(room) {
     return this.sql.exec('SELECT id, addr, name FROM homes WHERE room = ?', room).toArray();

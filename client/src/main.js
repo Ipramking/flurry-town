@@ -68,6 +68,7 @@ import { LIFT, SUMMIT, LODGE, SUMMIT_HUT, LODGE_SIZE, HUT_SIZE } from '../../sha
 import { LAUNCH_TOP, SLALOM } from '../../shared/glider.js';
 import { Glider } from './game/glider.js';
 import { Ice } from './game/ice.js';
+import { SkiFish } from './game/fish.js';
 import { GEAR } from '../../shared/shop.js';
 import { LuckyWheel } from './ui/lucky.js';
 import { Minimap } from './ui/minimap.js';
@@ -159,6 +160,8 @@ async function boot() {
   const mountain = new Mountain(scene, groundAt);
   const glider = new Glider(scene, groundAt, ui); // gliding off the crest (lane L4)
   const ice = new Ice(scene); // the frozen sea past the shore, and the endless ice (lane Q)
+  const fish = new SkiFish(scene, groundAt); // the ski fish that rides you home off the ice (lane Q4)
+  let seaTime = 0; // how long you've been out on the open ice (the fish comes after a while, or when you're cold)
   const iceHud = document.createElement('div');
   iceHud.className = 'icehud';
   ui.appendChild(iceHud);
@@ -201,7 +204,7 @@ async function boot() {
   const mapState = () => {
     const pp = player?.root.position;
     return {
-      me: pp ? { x: pp.x, z: pp.z, ry: player.root.rotation.y } : null,
+      me: pp ? { x: pp.x + ice.off.x, z: pp.z + ice.off.z, ry: player.root.rotation.y, out: ice.distanceOut(pp.x, pp.z) } : null,
       players: [...remotes.map.values()].filter((r) => !r.bot && !r.npc && !r.foe).map((r) => ({ x: r.yeti.root.position.x, z: r.yeti.root.position.z, name: r.name })),
       rides: myRides().map((v) => ({ x: v.x, z: v.z })),
       route: guide.route?.pts ?? null,
@@ -214,7 +217,42 @@ async function boot() {
     bigmap.update({ route: guide.route?.pts ?? null, dest: guide.dest });
     hud.toast(`Route to ${label}: ${Math.round(guide.route.length)} m. Press X and you'll be taken there.`, 3000);
   };
+  // ---- "Take me home" (lane Q3): on the big map; no steering till you're there (the owner's rule)
+  let homeTrip = null; // { ig, phase: 'ice' (straight in for the shore) | 'road' (along the roads to the door), dodge, dodgeDir }
+  let pendingHome = null; // home on a ride: in through the door once you're off it
+  const homeOf = () => igloos.list.find((i) => i.mine && i.door) ?? igloos.list.find((i) => i.inn && i.door) ?? null;
+  const takeMeHome = () => {
+    if (!player || mode !== 'town') return;
+    if (glider.active) return hud.toast('Land first! Then the map can take you home.', 2400);
+    const ig = homeOf();
+    if (!ig) return hud.toast("You haven't got a home yet: the Snowdrift Inn has a room for every visitor.", 2600);
+    bigmap.close();
+    phone.close();
+    input.keys.clear();
+    const pp = player.root.position;
+    homeTrip = { ig, phase: ice.depth > 0 || edgeOf(pp.x, pp.z) > SHORE - 15 ? 'ice' : 'road' };
+    autoStuck = 0;
+    autoTries = 0;
+    if (homeTrip.phase === 'road') {
+      guide.go(ig.door.x, ig.door.z, ig.title, pp, { walk: !ride.v });
+      bigmap.update({ route: guide.route?.pts ?? null, dest: guide.dest });
+    }
+    guide.auto = true;
+    hud.toast(`Taking you home to ${ig.title}. Sit back: you'll be there soon.`, 3200);
+  };
+  // out on the ice: straight in towards the shore (round anything in the way)
+  const homeAim = (pp) => {
+    const onX = Math.abs(pp.x) >= Math.abs(pp.z);
+    let dx = onX ? -Math.sign(pp.x) : 0;
+    let dz = onX ? 0 : -Math.sign(pp.z);
+    if (homeTrip.dodge > 0) {
+      const a = 0.9 * (homeTrip.dodgeDir ?? 1);
+      [dx, dz] = [dx * Math.cos(a) + dz * Math.sin(a), -dx * Math.sin(a) + dz * Math.cos(a)];
+    }
+    return { x: pp.x + dx * 40, z: pp.z + dz * 40 };
+  };
   const bigmap = new BigMap(ui, () => minimap.worldCanvas(), {
+    onHome: () => takeMeHome(),
     onPick: (d) => setDestination(d.x, d.z, d.label),
     onClear: () => {
       guide.clear();
@@ -1315,6 +1353,15 @@ async function boot() {
     openMap: () => openBigMap(),
     glider, // lane L: gliding, and walking into the lodge and the hut (tests)
     fly: () => startGlide(),
+    ice, // lane Q: the frozen sea, and the way home (tests)
+    fish,
+    takeHome: () => takeMeHome(),
+    get homeTrip() {
+      return homeTrip;
+    },
+    get mode() {
+      return mode;
+    },
     enter: (key) => {
       const ig = igloos.list.find((i) => i.key === key);
       if (ig) enterIgloo(ig);
@@ -1495,6 +1542,7 @@ async function boot() {
       lastPos.z += dz;
     }
     if (guide.route) guide.plan(pp.x, pp.z, !ride.v); // (its points were where you were)
+    fish.shift(dx, dz);
     if (net.ready) net.send({ t: 'icejump', dx, dz });
   };
   let lastWind = null;
@@ -1527,7 +1575,7 @@ async function boot() {
       return;
     }
     // a snowball (emote 6) is aimed at whoever you're facing: the server decides if it hits
-    if (player && net.ready && input.enabled && mode === 'town' && !ride.v && !runs.active && !liftRide && !glider.active && input.pressed.has('KeyQ')) {
+    if (player && net.ready && input.enabled && mode === 'town' && !ride.v && !runs.active && !liftRide && !glider.active && !homeTrip && input.pressed.has('KeyQ')) {
       net.send({ t: 'shove', ry: player.root.rotation.y });
       player.to('shove', { once: true, fade: 0.06 });
       sound.play('shove');
@@ -1542,7 +1590,8 @@ async function boot() {
       if (input.consume('KeyN')) openBigMap();
       if (input.consume('KeyP')) phone.toggle();
       if (input.consume('KeyX')) {
-        if (!guide.route) hud.toast('Pick somewhere on the map first (N), then X takes you there.', 2600);
+        if (homeTrip) hud.toast("You're on your way home: sit back, nearly there.", 1800);
+        else if (!guide.route) hud.toast('Pick somewhere on the map first (N), then X takes you there.', 2600);
         else {
           guide.auto = !guide.auto;
           autoStuck = 0;
@@ -1553,18 +1602,72 @@ async function boot() {
     }
     const wasGround = player?.onGround;
     let gs = null; // the guide's word this frame (lane J)
-    if (player && guide.route && mode === 'town') {
+    if (homeTrip && player && mode === 'town') {
+      // on your way home (lane Q3): first back in off the ice, then along the roads
+      const pp = player.root.position;
+      homeTrip.dodge = Math.max(0, (homeTrip.dodge ?? 0) - dt);
+      if (homeTrip.phase === 'ice' && ice.depth === 0 && edgeOf(pp.x, pp.z) < SHORE - 15) {
+        homeTrip.phase = 'road';
+        guide.go(homeTrip.ig.door.x, homeTrip.ig.door.z, homeTrip.ig.title, pp, { walk: !ride.v });
+      }
+      // stuck (a ridge, a wall, a tree): a way round on the ice, a fresh route on land; after five tries, you take over
+      const moved = homeTrip.last ? Math.hypot(pp.x - homeTrip.last.x, pp.z - homeTrip.last.z) : 1;
+      homeTrip.last = { x: pp.x, z: pp.z };
+      homeTrip.still = moved / Math.max(dt, 1e-3) < 0.5 ? (homeTrip.still ?? 0) + dt : 0;
+      if (homeTrip.still > 3) {
+        homeTrip.still = 0;
+        homeTrip.tries = (homeTrip.tries ?? 0) + 1;
+        if (homeTrip.tries > 5) {
+          homeTrip = null;
+          guide.auto = false;
+          hud.toast("Couldn't find a way through. You take it from here.", 2600);
+        } else if (homeTrip.phase === 'ice') {
+          homeTrip.dodge = 1.8;
+          homeTrip.dodgeDir = -(homeTrip.dodgeDir ?? 1);
+        } else guide.plan(pp.x, pp.z, !ride.v);
+      }
+    }
+    if (homeTrip && player && mode === 'town') {
+      const pp = player.root.position;
+      guide.auto = true;
+      if (homeTrip.phase === 'ice') {
+        const out = ice.distanceOut(pp.x, pp.z);
+        gs = { aim: homeAim(pp), sharp: 0, left: 999, hint: `Heading home: ${out < 1000 ? `${Math.round(out / 10) * 10} m` : `${(out / 1000).toFixed(1)} km`} to the shore` };
+      }
+    }
+    if (player && guide.route && mode === 'town' && homeTrip?.phase !== 'ice') {
       const ax = input.enabled ? input.axis() : { x: 0, y: 0 };
-      if (guide.auto && (ax.x || ax.y)) {
+      if (guide.auto && (ax.x || ax.y) && !homeTrip) {
         guide.auto = false;
         hud.toast("You're in control.", 1400);
       }
       gs = guide.update(dt, player.root.position, { riding: !!ride.v });
       if (gs?.arrived) {
-        hud.toast(`You've arrived: ${gs.label}.`, 2600);
         sound.play('quest');
+        const arrivedAt = gs.label;
         gs = null;
+        if (homeTrip) {
+          // home: in through the door (off your ride first)
+          const ig = homeTrip.ig;
+          homeTrip = null;
+          guide.auto = false;
+          hud.toast(`Home! ${ig.title}.`, 2400);
+          if (ride.v && ride.phase === 'go') {
+            const lx = Math.cos(ride.heading) * 1.5;
+            const lz = -Math.sin(ride.heading) * 1.5;
+            Object.assign(ride, { phase: 'off', t: 0, to: { x: ride.x + lx, y: groundAt(ride.x + lx, ride.z + lz), z: ride.z + lz } });
+            ride.vx = ride.vz = ride.speed = 0;
+            player.vel.set(0, 0, 0);
+            player.to(ride.v.kind === 'sled' ? 'standup' : 'dismount', { once: true, fade: 0.1 });
+            pendingHome = ig;
+          } else pendingHome = ig;
+        } else hud.toast(`You've arrived: ${arrivedAt}.`, 2600);
       }
+    }
+    if (pendingHome && !ride.v && player && mode === 'town' && !autoWalk) {
+      const ig = pendingHome;
+      pendingHome = null;
+      enterIgloo(ig);
     }
     routeHint.textContent = gs?.hint ?? '';
     routeHint.classList.toggle('on', !!gs?.hint && !bigmap.isOpen);
@@ -1573,7 +1676,32 @@ async function boot() {
     if (player) {
       // bodies you can't walk through: other yetis, and the tree trunks round you
       const pp = player.root.position;
-      if (glider.active) {
+      const fev = fish.update(dt, { x: pp.x, z: pp.z, ry: player.root.rotation.y, inBox: ice.depth > 0 }, (x, z) => ice.colliders(x, z));
+      if (fev?.arrived) {
+        // at the village gate: off you hop, and it waves goodbye
+        const a = fev.arrived;
+        player.root.position.set(a.x + 1.2, groundAt(a.x + 1.2, a.z), a.z);
+        player.root.rotation.set(0, player.root.rotation.y, 0);
+        player.vel.set(0, 0, 0);
+        player.to('standup', { once: true, fade: 0.1 });
+        if (net.ready) net.send({ t: 'fish', on: false });
+        hud.toast('The village gate! The ski fish waves goodbye and slides back out onto the ice.', 3500);
+        sound.play('quest');
+      }
+      if (fish.riding) {
+        // sat on the ski fish's back as it whisks you home; the camera trails behind
+        const s = fish.seat();
+        pp.set(s.x, s.y, s.z);
+        player.root.rotation.set(0, s.ry, 0);
+        player.onGround = true;
+        if (player.activeName !== 'sled') player.to('sled', { fade: 0.3 });
+        player.yeti.mixer.update(dt);
+        if (performance.now() - follow.touched > 1200) {
+          let dy = s.ry + Math.PI - follow.yaw;
+          dy = Math.atan2(Math.sin(dy), Math.cos(dy));
+          follow.yaw += dy * (1 - Math.exp(-dt * 2.5));
+        }
+      } else if (glider.active) {
         // gliding (lane L4): the wing flies you; the camera trails behind, looking a little into the turn
         const ev = glider.update(dt, input.enabled ? input : null, glideObstacles);
         if (glider.active && performance.now() - follow.touched > 1200) {
@@ -1781,7 +1909,9 @@ async function boot() {
           autoStuck = Math.hypot(pp.x - bx, pp.z - bz) / Math.max(dt, 1e-3) < 0.4 ? autoStuck + dt : 0;
           if (autoStuck > 2.5) {
             autoStuck = 0;
-            if (++autoTries > 2) {
+            if (homeTrip) {
+              /* the trip home has its own way round (and its own way out) */
+            } else if (++autoTries > 2) {
               guide.auto = false;
               hud.toast("Couldn't find a way through. You take it from here.", 2600);
             } else guide.plan(pp.x, pp.z, true);
@@ -1875,6 +2005,13 @@ async function boot() {
       }
       ice.update(pp.x, pp.z, dayNight);
       const out = ice.distanceOut(pp.x, pp.z);
+      if (!fish.active && !glider.active && !homeTrip && !ride.v && !runs.active) {
+        seaTime = out > 40 ? seaTime + dt : 0;
+        if (out > 60 && (seaTime > 75 || (wilds.warmth ?? 100) < 45)) {
+          fish.spawn(pp.x, pp.z, player.root.rotation.y);
+          hud.toast('A fish on skis is sliding over to you... "Need a lift?"', 3200);
+        }
+      } else if (fish.state === 'following' && out < 15) fish.state = 'leaving';
       iceHud.classList.toggle('on', out > 25 && !glider.active);
       if (out > 25) iceHud.innerHTML = `<b>${out < 1000 ? `${Math.round(out / 10) * 10} m` : `${(out / 1000).toFixed(1)} km`}</b><span>out on the frozen sea</span><em>N: the map</em>`;
     }
@@ -1889,6 +2026,7 @@ async function boot() {
       if (net.ready && now - lastSend > 100) {
         lastSend = now;
         if (glider.active) net.send({ t: 'move', x: pp.x, z: pp.z, ry: player.root.rotation.y, a: 'glide', g: 'glider', y: Math.round(pp.y * 10) / 10 });
+        else if (fish.riding) net.send({ t: 'move', x: pp.x, z: pp.z, ry: player.root.rotation.y, a: 'sled', g: 'fish' });
         else net.send({ t: 'move', x: pp.x, z: pp.z, ry: player.root.rotation.y, a: camps.netAnim ?? player.activeName ?? 'idle', g: runs.active ? (runs.gear?.kind === 'skis' ? 'skis' : 'board') : undefined });
       }
       remotes.update(dt, camera, now, innerWidth, innerHeight);
@@ -1970,6 +2108,19 @@ async function boot() {
       if (mode === 'town' && !dialogue.isOpen && !wardrobe.isOpen && !lucky.isOpen && !hud.chatOpen && !trophyCase.isOpen && input.consume('KeyO')) settings.toggle();
       if (dialogue.isOpen || wardrobe.isOpen || lucky.isOpen || trophyCase.isOpen || settings.isOpen || mode !== 'town') prompt = null;
       else if (glider.active) prompt = null;
+      else if (homeTrip) prompt = 'On your way home: sit back';
+      else if (fish.riding) prompt = null;
+      else if (fish.state === 'following' && !ride.v && Math.hypot(p.x - fish.x, p.z - fish.z) < 3.6) {
+        prompt = 'Press E · Ride the ski fish (back to the village gate)';
+        if (input.consume('KeyE') && !hud.chatOpen) {
+          fish.board();
+          guide.auto = false;
+          seaTime = 0;
+          if (net.ready) net.send({ t: 'fish', on: true });
+          player.to('sitdown', { once: true, fade: 0.1 });
+          hud.toast('Hold on tight! Off to the village.', 2400);
+        }
+      }
       else if (ride.v) {
         prompt = ride.phase === 'go' ? (ride.v.kind === 'sled' ? 'F · Get off the sled' : 'F · Get off · H · Horn') : null;
         if (ride.phase === 'go' && input.consume('KeyF') && !hud.chatOpen && Math.abs(ride.speed) < 6) {

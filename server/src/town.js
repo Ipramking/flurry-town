@@ -824,6 +824,13 @@ export class TownRoom extends DurableObject {
   }
 
   // dev hook (RPC from /dev/event): force an event on/off, or null to follow the clock again
+  // dev hook (RPC from /dev/homes): the plots were all freed in the ledger: forget who lived where
+  async forceHomes() {
+    this.homes = await this.ledger().homes(this.room ?? 'town-1');
+    for (const q of this.players.values()) if (q.ws) this.send(q.ws, { t: 'homes', homes: this.homeRows(q) });
+    return { ok: true, homes: this.homes.length };
+  }
+
   // dev hook (RPC from /dev/clock): hold the townsfolk's clock ({ hour, storm }), or null to follow the real one
   async forceClock(c) {
     this.clockHold = c && Number.isFinite(c.hour) ? { hour: c.hour, storm: Math.max(0, Math.min(1, c.storm || 0)) } : null;
@@ -933,7 +940,8 @@ export class TownRoom extends DurableObject {
       const dist = Math.hypot(x - p.x, z - p.z);
       const dtm = Math.max(0.05, (now - p.lastMove) / 1000);
       const gliding = !!p.glide && m.a === 'glide';
-      const limit = p.v ? RIDE_SPEED : gliding ? GLIDE_SPEED : BOARDING.has(m.a) ? BOARD_SPEED : MAX_SPEED;
+      const onFish = !!p.fish && Date.now() - p.fish.at < 150000; // riding the ski fish home (lane Q4)
+      const limit = p.v || onFish ? RIDE_SPEED : gliding ? GLIDE_SPEED : BOARDING.has(m.a) ? BOARD_SPEED : MAX_SPEED;
       if (dist / dtm > limit && dist > 1.5) return; // teleport/speed hack: ignore
       const r = Math.hypot(x, z);
       const edge = Math.max(Math.abs(x), Math.abs(z)); // the end of the world: the endless ice's box (lane Q)
@@ -944,7 +952,7 @@ export class TownRoom extends DurableObject {
       p.z = z * k;
       p.ry = Number(m.ry) || 0;
       p.a = ANIMS.has(m.a) ? m.a : 'idle';
-      p.g = BOARDING.has(p.a) && (m.g === 'board' || m.g === 'skis') ? m.g : gliding ? 'glider' : null; // on the slopes: a board or skis (others see it)
+      p.g = BOARDING.has(p.a) && (m.g === 'board' || m.g === 'skis') ? m.g : gliding ? 'glider' : onFish && m.g === 'fish' ? 'fish' : null; // on the slopes: a board or skis (others see it)
       p.y = gliding && Number.isFinite(Number(m.y)) ? Number(m.y) : null; // in the air (others see you up there)
       if (p.glide) this.glideMove(p, gliding);
       const ride = p.v && this.vehicles.get(p.v);
@@ -965,6 +973,8 @@ export class TownRoom extends DurableObject {
       this.vehHit(ws, p, m);
     } else if (m.t === 'icejump') {
       this.iceJump(p, m);
+    } else if (m.t === 'fish') {
+      this.fishRide(p, m);
     } else if (m.t === 'launch') {
       this.launchGlide(ws, p);
     } else if (m.t === 'land') {

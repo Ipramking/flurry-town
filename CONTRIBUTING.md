@@ -84,8 +84,9 @@ apply to everyone, human or AI, and they override any tool's defaults.
 23. **PC only:** keyboard and mouse. No phone layout needed.
 24. **Nothing floats.** After you place anything on the ground, run `node tools/float-check.mjs`. New buildings get a
     terrain pad (see lane A).
-25. **Stay inside the walkable world.** Today it ends 300 m from the middle (lane Q is replacing that edge with the
-    endless ice). Anything placed past the edge can't be reached.
+25. **The valley ends at its rim, 300 m from the middle** (measured square-on: max(|x|, |z|)). Past it the land runs
+    down to the frozen sea and the endless ice (lane Q, `shared/worldmap.js`: SHORE, the box). Build in the valley;
+    the sea ice is for the ice's own things.
 
 ## Before you open a pull request
 

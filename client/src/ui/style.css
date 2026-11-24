@@ -484,3 +484,5 @@ body.nocursor, body.nocursor canvas { cursor: none; }
 .icehud b { font: 900 20px Nunito, sans-serif; color: #9fd8ff; }
 .icehud em { font-style: normal; color: #ffd27a; }
 .photo .icehud { display: none !important; }
+.bm-home { position: absolute; left: 16px; bottom: 16px; padding: 10px 18px; border: 3px solid var(--ink); border-radius: 999px; background: #ffd27a; color: var(--ink); font: 900 15px Nunito, sans-serif; box-shadow: 0 3px 0 var(--ink); cursor: pointer; }
+.bm-home:hover { background: #ffe1a3; }

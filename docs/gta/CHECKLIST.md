@@ -1,4 +1,4 @@
-[x] |[x] |[x] |[x] |# Checklist: the GTA pass
+ [x] | [x] | [x] | [x] | [x] | [x] | [x] | [x] | [x] | [x] | [x] | [x] |[x] |[x] |[x] |[x] |# Checklist: the GTA pass
 
 Each part has three gates:
 - **Started:** someone (or some AI) has claimed it. Write the name next to it.
@@ -48,20 +48,20 @@ The owner said go on 2026-11-23. Order (README): A and B, then C, I, J, L, N, K,
 | ~~K6 Sponsored gas~~ (owner: no) | | | |
 | **L Mountain** | | | |
 | L1 Mountain staff with routines; directions from every townsfolk | [x] | [x] | [ ] |
-| L2 Walk-in Ski Lodge and Summit Hut | [x] | [ ] | [ ] |
+| L2 Walk-in Ski Lodge and Summit Hut (not yet: the telescope, lockers) | [x] | [x] | [ ] |
 | L3 Summit Shop and the lodge's rental desk (rentals, board wax) | [x] | [x] | [ ] |
-| L4 Gliding | [x] | [ ] | [ ] |
+| L4 Gliding | [x] | [x] | [ ] |
 | L5 More runs (park, slalom, boardercross, ski jump, night run, freeride, sledding hill) | [ ] | [ ] | [ ] |
 | L6 Mountain jobs | [ ] | [ ] | [ ] |
 | L7 Getting about (two-seat chairs, peak lift, signposts) | [ ] | [ ] | [ ] |
 | L8 Pads and clear of the runs | [ ] | [ ] | [ ] |
 | **Q The Endless Ice** | | | |
-| Q1 The shore (passes through the rim, the mountain's back face, the beach) | [ ] | [ ] | [ ] |
-| Q2 The ice that never ends (the box, how far out, things out there, the cold) | [ ] | [ ] | [ ] |
-| Q3 Take me home (the map: your yeti takes you, no steering till you're home) | [ ] | [ ] | [ ] |
-| Q4 The ski fish | [ ] | [ ] | [ ] |
-| Q5 Multiplayer and the server (where you may go, the shift, the journeys) | [ ] | [ ] | [ ] |
-| Q6 The map (the shore, the distance, Take me home first) | [ ] | [ ] | [ ] |
+| Q1 The shore (passes through the rim, the mountain's back face, the beach) | [x] | [x] | [ ] |
+| Q2 The ice that never ends (the box, how far out, things out there, the cold) | [x] | [x] | [ ] |
+| Q3 Take me home (the map: your yeti takes you, no steering till you're home) | [x] | [x] | [ ] |
+| Q4 The ski fish | [x] | [x] | [ ] |
+| Q5 Multiplayer and the server (where you may go, the shift, the journeys) | [x] | [x] | [ ] |
+| Q6 The map (the shore, the distance, Take me home first) | [x] | [x] | [ ] |
 | **N Frozen Lake** | | | |
 | N1 Frostbite Rink (and move bandit camp 3, no foes on the lake) | [ ] | [ ] | [ ] |
 | N2 Rink staff | [ ] | [ ] | [ ] |

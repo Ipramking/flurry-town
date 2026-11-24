@@ -50,6 +50,7 @@ async function connect(name, token = null) {
   return { ws, inbox, welcome, send, next, until };
 }
 
+await fetch(`${API}/dev/homes?room=town-1`); // (every plot back on the market: earlier runs bought some)
 const a = await wallet('Ana', 600);
 const b = await wallet('Bo', 600);
 const sold = new Set((a.welcome.homes ?? []).map(([id]) => id));

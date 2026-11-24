@@ -30,6 +30,18 @@ export const IceMethods = {
     return true;
   },
 
+  // the ski fish (lane Q4): it only comes out on the open ice; while it carries you, you go as fast as a snowmobile
+  // (for two and a half minutes at most: plenty to reach a village gate)
+  fishRide(p, m) {
+    if (!m.on) {
+      p.fish = null;
+      return;
+    }
+    if (p.v || p.glide) return;
+    if (Math.max(Math.abs(p.x), Math.abs(p.z)) < SHORE + 20 && !(p.iceDepth > 0)) return;
+    p.fish = { at: Date.now() };
+  },
+
   // Warmth lost a second out on the frozen sea (lane Q): a blizzard's worth, twice that at night
   seaCold(p, drain, night) {
     if (Math.max(Math.abs(p.x), Math.abs(p.z)) <= SHORE + 5) return drain;

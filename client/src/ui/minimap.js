@@ -7,7 +7,8 @@ import { LUCKY_AT } from '../game/world.js';
 import { VILLAGE_R, GATE_HALF, GATE_ANGLES, PLAZA_R, SERVICES, CAMPS } from '../../../shared/village.js';
 import { COURSES, LIFT, LODGE, SUMMIT } from '../../../shared/mountain.js';
 import { STATUE_AT } from '../world/statue.js';
-import { HALF, LAKE, ROADS, DISTRICTS, heightAt } from '../../../shared/worldmap.js';
+import { HALF, LAKE, ROADS, DISTRICTS, heightAt, SHORE, ICE_Y, edgeOf } from '../../../shared/worldmap.js';
+export const SEA = '#dde9f6'; // the frozen sea on the maps (lane Q)
 
 const SIZE = 176; // css px (the canvas is 2x)
 const R = 70; // metres from you to the rim
@@ -71,6 +72,12 @@ export class Minimap {
     for (let z = -HALF; z < HALF; z += cell) {
       for (let x = -HALF; x < HALF; x += cell) {
         const h = heightAt(x + cell / 2, z + cell / 2);
+        if (edgeOf(x + cell / 2, z + cell / 2) > SHORE - 40 && h < ICE_Y) {
+          // the frozen sea
+          g.fillStyle = SEA;
+          g.fillRect(this.wx(x), this.wx(z), cell * PPM + 1, cell * PPM + 1);
+          continue;
+        }
         const k = Math.max(0, Math.min(1, h / 120));
         const l = 92 - k * 34;
         g.fillStyle = `hsl(213, ${30 + k * 12}%, ${l}%)`;
@@ -197,7 +204,7 @@ export class Minimap {
     g.beginPath();
     g.arc(SIZE, SIZE, SIZE - 4, 0, Math.PI * 2);
     g.clip();
-    g.fillStyle = '#16244a';
+    g.fillStyle = SEA; // (past the painted world: the frozen sea goes on)
     g.fillRect(0, 0, SIZE * 2, SIZE * 2);
     // the world round you
     const span = (SIZE * 2) / k; // metres across the canvas
