@@ -134,3 +134,34 @@ pay).
 - Brawl: a bot bracket runs to a winner, with ring-outs counted by the server.
 - Figure: a scripted program scores the same every time (deterministic judges, plus small seeded personality swings).
 - No foes ever enter the lake (a wilds test).
+
+## Status (2026-11-24): N1 and N3 built
+
+- **N1 Frostbite Rink** (shared/lake.js, client/src/game/rink.js).
+  - **The rink:** an oval on the lake's east half (30 × 60 m) with painted lines and a yeti-paw centre circle, inside
+    low boards with gates west and east.
+  - **Round it:** the stands on the east shore, the judges' table by the east gate, a scoreboard over the north end,
+    four floodlights that glow at night, the skate rental hut and a cocoa cart (on level pads).
+  - **Safety:** bandit camp 3 moved from the shore to 250, 175. Foes never go onto the lake or near its shore, and
+    never chase anyone there (the server pushes them back out).
+  - **The big map:** the rink, the rental hut, the cocoa cart and the stands are on it.
+  - **The glider's Frozen Lake target** moved to open ice south-west of the rink.
+  - **Not yet:** the cocoa cart's menu, string lights, the rink staff (N2).
+- **N3 Skating** (client/src/game/skates.js).
+  - **Skates:** borrow a pair at the rental hut (free).
+  - **The moves:**
+    - W strides, harder when tapped in rhythm;
+    - A/D carve, tighter when slow;
+    - S is a hockey stop with a spray of ice, or skating backwards when slow;
+    - Space jumps, and A/D spin you in the air. Whole turns land clean (Flurry Spin, Yeti Loop, Double Snowflake);
+      anything else is a tumble.
+    - hold Q to spin on the spot.
+  - **The boards** bounce you back.
+  - **Everyone sees** the skating stride.
+  - **Checked offline:** 6.5 m/s from standing in 2.5 s, carving, a stop from 6 to 0.6 m/s, a half-turn jump that
+    tumbles.
+  - **Not yet:** skate tiers to buy (N4), crack-free zone markings.
+- **Next:**
+  - N7 Ice Brawl: a new arena mode on top of Ice Sumo's physics, with the belly-slide charge, the spin attack, power-ups
+    and a shrinking circle.
+  - Then N5 the Frost Cup, N2 the staff, and N6 speed skating.

@@ -51,9 +51,9 @@ The owner said go on 2026-11-23. Order (README): A and B, then C, I, J, L, N, K,
 | L2 Walk-in Ski Lodge and Summit Hut (not yet: the telescope, lockers) | [x] | [x] | [ ] |
 | L3 Summit Shop and the lodge's rental desk (rentals, board wax) | [x] | [x] | [ ] |
 | L4 Gliding | [x] | [x] | [ ] |
-| L5 More runs (park, slalom, boardercross, ski jump, night run, freeride, sledding hill) | [ ] | [ ] | [ ] |
+| L5 More runs (park, slalom, boardercross, ski jump, night run, freeride, sledding hill) | [x] | [ ] | [ ] |
 | L6 Mountain jobs | [ ] | [ ] | [ ] |
-| L7 Getting about (two-seat chairs, peak lift, signposts) | [ ] | [ ] | [ ] |
+| L7 Getting about (two-seat chairs, peak lift, signposts) | [x] | [ ] | [ ] |
 | L8 Pads and clear of the runs | [ ] | [ ] | [ ] |
 | **Q The Endless Ice** | | | |
 | Q1 The shore (passes through the rim, the mountain's back face, the beach) | [x] | [x] | [ ] |
@@ -63,9 +63,9 @@ The owner said go on 2026-11-23. Order (README): A and B, then C, I, J, L, N, K,
 | Q5 Multiplayer and the server (where you may go, the shift, the journeys) | [x] | [x] | [ ] |
 | Q6 The map (the shore, the distance, Take me home first) | [x] | [x] | [ ] |
 | **N Frozen Lake** | | | |
-| N1 Frostbite Rink (and move bandit camp 3, no foes on the lake) | [ ] | [ ] | [ ] |
+| N1 Frostbite Rink (and move bandit camp 3, no foes on the lake) | [x] | [x] | [ ] |
 | N2 Rink staff | [ ] | [ ] | [ ] |
-| N3 Skating physics and moves | [ ] | [ ] | [ ] |
+| N3 Skating physics and moves | [x] | [x] | [ ] |
 | N4 Skates as gear | [ ] | [ ] | [ ] |
 | N5 Frost Cup figure skating | [ ] | [ ] | [ ] |
 | N6 Speed skating | [ ] | [ ] | [ ] |
