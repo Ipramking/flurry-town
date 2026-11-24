@@ -3,6 +3,7 @@ import { TownRoom } from './town.js';
 import { Ledger } from './ledger.js';
 import { ArenaRoom } from './arena.js';
 import { issueNonce, checkNonce, signToken, verifySignIn, isAddress, readToken } from './auth.js';
+import { checkNfts } from './nft.js';
 
 const shortName = (addr) => `${addr.slice(0, 6)}…${addr.slice(-4)}`;
 
@@ -60,6 +61,26 @@ export default {
           const r = await ledger.finishRun(body.runId, who?.addr ?? null, who ? shortName(who.addr) : 'guest', body);
           return json(r, 200, cors);
         }
+      }
+
+      // the phone's Wallet app (lane K): what the game put on Sui for you, and the NFTs on your igloo's walls
+      if (url.pathname.startsWith('/me/')) {
+        const who = await readToken(env.TOKEN_SECRET, (req.headers.get('Authorization') ?? '').replace(/^Bearer\s+/i, ''));
+        if (!who) return json({ error: 'Sign in with your Sui wallet first.' }, 401, cors);
+        const ledger = env.LEDGER.get(env.LEDGER.idFromName('main'));
+        if (url.pathname === '/me/onchain' && req.method === 'GET') return json(await ledger.onchain(who.addr), 200, cors);
+        if (url.pathname === '/me/gallery' && req.method === 'GET') return json({ picks: await ledger.gallery(who.addr) }, 200, cors);
+        if (url.pathname === '/me/gallery' && req.method === 'POST') {
+          const body = await req.json().catch(() => ({}));
+          try {
+            const network = String(body.network ?? '');
+            const picks = await checkNfts(env, network, who.addr, body.objects);
+            return json({ picks: await ledger.setGallery(who.addr, network, picks) }, 200, cors);
+          } catch (e) {
+            return json({ error: String(e?.message ?? e) }, 400, cors);
+          }
+        }
+        return json({ error: 'not found' }, 404, cors);
       }
 
       if (url.pathname === '/boards') {

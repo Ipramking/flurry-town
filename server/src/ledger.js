@@ -12,7 +12,8 @@ import { COURSES, minSplits, medalFor, PAY } from '../../shared/mountain.js';
 import { PROGRAM_S, technical, plausible, cards, payFor } from '../../shared/figure.js';
 import { PLOTS, PLOT_SIZES } from '../../shared/village.js';
 import { SPIN_COST, SPINS_PER_DAY, PRIZES, TOTAL } from '../../shared/lucky.js';
-import { trophyInfo, HELPER_JOBS, FRIENDS } from '../../shared/trophies.js';
+import { trophyInfo, HELPER_JOBS, FRIENDS, GAME_NAMES } from '../../shared/trophies.js';
+import { MAX_PICKS } from '../../shared/nft.js';
 
 export const DAILY_CAP = 600; // Flakes a wallet can earn per UTC day from jobs, games and loot
 export const ROOM_CAP = 30;
@@ -149,6 +150,11 @@ export class Ledger extends DurableObject {
     this.sql.exec('CREATE TABLE IF NOT EXISTS chain_log (at INTEGER NOT NULL, digest TEXT, ops INTEGER, error TEXT)');
     // wardrobe: looks each wallet has bought (each is also minted as a Cosmetic object in that wallet)
     this.sql.exec('CREATE TABLE IF NOT EXISTS owned (addr TEXT NOT NULL, sku TEXT NOT NULL, at INTEGER NOT NULL, PRIMARY KEY (addr, sku))');
+    // the phone's Wallet app (lane K): looks won at the Lucky Igloo (the rest were bought), what went on Sui for each
+    // player (with the transaction), and the NFTs on their igloo's walls
+    this.sql.exec('CREATE TABLE IF NOT EXISTS owned_from (addr TEXT NOT NULL, sku TEXT NOT NULL, src TEXT NOT NULL, PRIMARY KEY (addr, sku))');
+    this.sql.exec('CREATE TABLE IF NOT EXISTS chain_items (addr TEXT NOT NULL, kind TEXT NOT NULL, ref TEXT NOT NULL, label TEXT, digest TEXT, at INTEGER NOT NULL)');
+    this.sql.exec('CREATE TABLE IF NOT EXISTS gallery (addr TEXT NOT NULL, slot INTEGER NOT NULL, object TEXT NOT NULL, network TEXT NOT NULL, name TEXT, image TEXT NOT NULL, at INTEGER NOT NULL, PRIMARY KEY (addr, slot))');
     // homes: the plot each wallet has bought in each town room (one each per room; Igloo Estates sells them)
     this.sql.exec('CREATE TABLE IF NOT EXISTS homes (room TEXT NOT NULL, id INTEGER NOT NULL, addr TEXT NOT NULL, name TEXT, at INTEGER NOT NULL, PRIMARY KEY (room, id))');
     this.sql.exec('CREATE TABLE IF NOT EXISTS trophies (addr TEXT NOT NULL, key TEXT NOT NULL, rank INTEGER NOT NULL DEFAULT 0, at INTEGER NOT NULL, PRIMARY KEY (addr, key))');
@@ -244,9 +250,10 @@ export class Ledger extends DurableObject {
     const ids = rows.map((r) => r.id);
     const marks = ids.map(() => '?').join(',');
     try {
-      const { digest, sent } = await this.withChain(() => this.chain.send(ops));
+      const { digest, sent, done } = await this.withChain(() => this.chain.send(ops));
       this.sql.exec(`DELETE FROM chain_queue WHERE id IN (${marks})`, ...ids);
       this.sql.exec('INSERT INTO chain_log (at, digest, ops) VALUES (?, ?, ?)', Date.now(), digest, sent);
+      for (const op of done ?? []) this.noteChain(op, digest);
       this.chainLimit = null; // back to full batches
       const left = this.sql.exec('SELECT COUNT(*) AS c FROM chain_queue').toArray()[0].c;
       this.sql.exec('DELETE FROM chain_log WHERE at < ?', Date.now() - 7 * 86400000);
@@ -269,6 +276,59 @@ export class Ledger extends DurableObject {
       const tries = Math.max(...rows.map((r) => r.tries + 1));
       return Math.min(600000, 15000 * 2 ** Math.min(tries, 5));
     }
+  }
+
+  // a line in a player's on-chain activity (the phone's Wallet app): the newest 60 are kept
+  logChain(addr, kind, ref, label, digest) {
+    if (!addr) return;
+    this.sql.exec('INSERT INTO chain_items (addr, kind, ref, label, digest, at) VALUES (?, ?, ?, ?, ?, ?)', addr, kind, String(ref), String(label).slice(0, 80), digest ?? null, Date.now());
+    this.sql.exec('DELETE FROM chain_items WHERE addr = ? AND rowid NOT IN (SELECT rowid FROM chain_items WHERE addr = ? ORDER BY at DESC, rowid DESC LIMIT 60)', addr, addr);
+  }
+
+  // after a batch goes through: the looks, trophies and best times in it, for each player's activity
+  noteChain(op, digest) {
+    if (op.kind === 'grant') this.logChain(op.addr, 'look', op.sku, `${SKU[op.sku]?.name ?? op.sku}: minted to your wallet`, digest);
+    else if (op.kind === 'trophy') this.logChain(op.addr, 'trophy', op.key ?? op.title, `${op.title}: trophy minted`, digest);
+    else if (op.kind === 'post') this.logChain(op.addr, 'board', op.game, `${GAME_NAMES[op.game] ?? op.game}: your best went on the board`, digest);
+  }
+
+  // the phone's Wallet app (lane K): your trophies, looks and Lucky Igloo prizes, each with the Sui transaction it went
+  // in when this town writes to Sui ('onchain', 'pending' while it waits in the queue, 'kept' when the town doesn't),
+  // and what went on Sui for you lately
+  async onchain(addr) {
+    const on = !!this.chain.on;
+    const network = on ? (this.chain.cfg?.network ?? null) : null;
+    const tx = new Map(
+      this.sql
+        .exec("SELECT kind, ref, digest FROM chain_items WHERE addr = ? AND digest IS NOT NULL AND kind IN ('look', 'trophy') ORDER BY at", addr)
+        .toArray()
+        .map((r) => [`${r.kind}|${r.ref}`, r.digest]),
+    );
+    const queued = on ? this.sql.exec('SELECT op FROM chain_queue').toArray().map((r) => JSON.parse(r.op)).filter((op) => op.addr === addr) : [];
+    const waiting = (kind, ref) => queued.some((op) => (kind === 'look' ? op.kind === 'grant' && op.sku === ref : op.kind === 'trophy' && (op.key ?? op.title) === ref));
+    const state = (kind, ref) => (!on ? 'kept' : tx.has(`${kind}|${ref}`) ? 'onchain' : waiting(kind, ref) ? 'pending' : 'onchain');
+    const from = new Map(this.sql.exec('SELECT sku, src FROM owned_from WHERE addr = ?', addr).toArray().map((r) => [r.sku, r.src]));
+    const items = [];
+    for (const r of this.sql.exec('SELECT key, rank, at FROM trophies WHERE addr = ? ORDER BY at DESC', addr).toArray()) {
+      const info = trophyInfo(r.key, r.rank);
+      items.push({ kind: 'trophy', key: r.key, name: info?.title ?? r.key, blurb: info?.blurb ?? '', image: info?.image ?? null, at: r.at, state: state('trophy', r.key), digest: tx.get(`trophy|${r.key}`) ?? null });
+    }
+    for (const r of this.sql.exec('SELECT sku, at FROM owned WHERE addr = ? ORDER BY at DESC', addr).toArray()) {
+      const c = SKU[r.sku];
+      items.push({ kind: from.get(r.sku) === 'lucky' ? 'prize' : 'look', key: r.sku, name: c?.name ?? r.sku, slot: c?.slot ?? null, fur: c?.kind === 'fur' ? c.item : null, at: r.at, state: state('look', r.sku), digest: tx.get(`look|${r.sku}`) ?? null });
+    }
+    const activity = this.sql.exec('SELECT kind, label, digest, at FROM chain_items WHERE addr = ? ORDER BY at DESC, rowid DESC LIMIT 25', addr).toArray();
+    return { chain: { on, network }, items, activity };
+  }
+
+  // the NFTs on a player's igloo walls (lane K3), already checked on Sui by the worker (server/src/nft.js)
+  async gallery(addr) {
+    return this.sql.exec('SELECT object, network, name, image FROM gallery WHERE addr = ? ORDER BY slot', addr).toArray();
+  }
+  async setGallery(addr, network, picks) {
+    this.sql.exec('DELETE FROM gallery WHERE addr = ?', addr);
+    picks.slice(0, MAX_PICKS).forEach((p, i) => this.sql.exec('INSERT INTO gallery (addr, slot, object, network, name, image, at) VALUES (?, ?, ?, ?, ?, ?, ?)', addr, i, p.object, network, p.name, p.image, Date.now()));
+    return this.gallery(addr);
   }
 
   async chainStatus() {
@@ -351,7 +411,7 @@ export class Ledger extends DurableObject {
     this.sql.exec('INSERT INTO trophies (addr, key, rank, at) VALUES (?, ?, ?, ?)', addr, key, info.rank, Date.now());
     const url = String(this.env.PUBLIC_URL ?? 'http://localhost:5173');
     const site = url.endsWith('/') ? url.slice(0, -1) : url;
-    await this.queueChain({ kind: 'trophy', addr, game: info.game, title: info.title, rank: info.rank, season: today(), image: `${site}/trophies/${info.image}.png` });
+    await this.queueChain({ kind: 'trophy', key, addr, game: info.game, title: info.title, rank: info.rank, season: today(), image: `${site}/trophies/${info.image}.png` });
     return { key, title: info.title, blurb: info.blurb, image: info.image, rank: info.rank, minted: !!this.chain.on };
   }
 
@@ -614,10 +674,12 @@ export class Ledger extends DurableObject {
       const owns = this.sql.exec('SELECT 1 FROM owned WHERE addr = ? AND sku = ?', addr, draw.sku).toArray().length > 0;
       if (!owns) {
         this.sql.exec('INSERT INTO owned (addr, sku, at) VALUES (?, ?, ?)', addr, draw.sku, Date.now());
+        this.sql.exec("INSERT OR REPLACE INTO owned_from (addr, sku, src) VALUES (?, ?, 'lucky')", addr, draw.sku);
         await this.queueChain({ kind: 'grant', addr, sku: draw.sku });
         item = draw.sku;
       } else won += SKU[draw.sku]?.price ?? 50; // already yours: its value in Flakes instead
     }
+    if (draw.digest) this.logChain(addr, 'spin', String(draw.slot), `Lucky Igloo: won ${item ? SKU[item]?.name ?? item : won ? `${won} Flakes` : 'a snowball'}`, draw.digest);
     let balance = paid.flakes;
     if (won > 0) balance = (await this.earn(addr, name, won, 'lucky', { uncapped: true })).flakes;
     const trophy = PRIZES[draw.slot].weight / TOTAL <= 0.01 ? await this.award(addr, name, 'jackpot') : null;

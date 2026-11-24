@@ -23,6 +23,9 @@ import { Tracks, MARK } from './game/tracks.js';
 import { Terrain } from './game/terrain.js';
 import { Forest } from './game/forest.js';
 import { Igloos } from './game/igloos.js';
+import { WalletApp } from './ui/wallet-app.js';
+import { suiWallets } from './sui/wallet.js';
+import { SKU, wearWith } from '../../shared/cosmetics.js';
 import { Interior } from './game/interior.js';
 import { Vehicles, Ride, lean, unlean, letGo } from './game/vehicles.js';
 import { heightAt, onLake, LAKE, ICE_Y, SHORE, edgeOf } from '../../shared/worldmap.js';
@@ -317,6 +320,40 @@ async function boot() {
     bigmap.update(mapState());
     bigmap.open();
   };
+  // the phone's Wallet app (lane K): your Sui wallet (read-only), your Flurry items, the NFTs on your igloo's walls
+  let myGallery = []; // GET /me/gallery
+  const toTitle = () => {
+    const u = new URL(location.href);
+    u.searchParams.delete('guest');
+    location.href = u.toString();
+  };
+  const walletApp = new WalletApp({
+    me: () => me,
+    api: (path, init = {}) => fetchJSON(path, { ...init, headers: { ...(init.headers ?? {}), ...(me?.token ? { Authorization: `Bearer ${me.token}` } : {}) } }),
+    wear: (sku) => {
+      const it = SKU[sku];
+      if (!it || !owned.has(sku)) return false;
+      if (it.kind === 'fur') wearLook({ fur: it.item, acc: prefs.acc ?? [] });
+      else wearLook({ fur: prefs.fur, acc: wearWith(prefs.acc ?? [], it.item) });
+      return true;
+    },
+    hasHome: () => igloos.list.some((i) => i.mine),
+    gallery: () => myGallery,
+    setGallery: (picks) => {
+      myGallery = picks;
+    },
+    signIn: toTitle,
+    signOut: async () => {
+      try {
+        await suiWallets().find((w) => w.name === me?.wallet)?.features['standard:disconnect']?.disconnect();
+      } catch {
+        /* the wallet keeps its own connection: leaving the town is what matters */
+      }
+      toTitle();
+    },
+    render: () => phone.isOpen && phone.app === 'wallet' && phone.render(),
+    toast: (text) => hud.toast(text, 2600),
+  });
   const phone = new Phone(ui, {
     openMap: () => openBigMap(),
     things: () => {
@@ -338,7 +375,7 @@ async function boot() {
       const at = quest.goal ? npcPos(quest.goal) : null;
       return { text: quest.text ?? quest.title ?? 'A job for the townsfolk', x: at?.x, z: at?.z, label: quest.title ?? 'your job' };
     },
-    wallet: () => ({ name: me?.name, guest: !!me?.guest, address: me?.address ?? null }),
+    walletApp,
     photo: () => {
       photoMode = true;
       ui.classList.add('photo');
@@ -819,6 +856,7 @@ async function boot() {
     Object.assign(myPack, welcome.pack ?? {});
     camps.checkpoint = welcome.checkpoint ?? null;
     myHomes = welcome.homes ?? [];
+    if (me?.token && !me.guest) walletApp.ctx.api('/me/gallery').then((r) => (myGallery = r.picks ?? []), () => {});
     town.colliders.push(...igloos.setHomes(myHomes));
     const myIgloo = igloos.list.find((i) => i.mine && i.door);
     if (myIgloo && stored('ft.bed') === 'home' && !P.has('at') && player) {
@@ -1206,6 +1244,7 @@ async function boot() {
     input.keys.clear();
     hud.el.style.display = 'none';
     tags.layer.style.display = 'none';
+    if (ig.kind === 'home') ig.gallery = ig.mine ? myGallery : []; // your NFTs on the walls (lane K3)
     await inside.visit(ig, prefs);
     mode = 'town';
     hud.el.style.display = '';
@@ -1398,6 +1437,13 @@ async function boot() {
       return dialogue.isOpen;
     },
     guide, // lane J: directions, the big map and the phone
+    walletApp, // lane K: the phone's Wallet app
+    get me() {
+      return me;
+    },
+    set me(v) {
+      me = v; // (tests: the Wallet app as a signed-in player)
+    },
     bigmap,
     phone,
     go: (x, z, label = 'there') => setDestination(x, z, label),
@@ -1418,7 +1464,7 @@ async function boot() {
       return mode;
     },
     enter: (key) => {
-      const ig = igloos.list.find((i) => i.key === key);
+      const ig = typeof key === 'object' ? key : igloos.list.find((i) => i.key === key); // (tests may bring their own igloo)
       if (ig) enterIgloo(ig);
       return !!ig;
     },

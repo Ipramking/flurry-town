@@ -454,6 +454,39 @@ body.nocursor, body.nocursor canvas { cursor: none; }
 .ph-list .ph-none { color: #5c6c88; border-style: dashed; }
 .ph-row { display: flex; gap: 6px; margin-top: 6px; flex-wrap: wrap; }
 .ph-row button { border: 2px solid var(--ink); border-radius: 999px; background: #ffd27a; padding: 4px 10px; font: 800 12px Nunito, sans-serif; cursor: pointer; }
+/* the Wallet app (lane K) */
+.w-head { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+.w-net { padding: 2px 8px; border: 2px solid var(--ink); border-radius: 999px; background: #0e7490; color: #f4f8ff; font: 900 11px Nunito, sans-serif; white-space: nowrap; }
+.w-tabs { display: grid; grid-template-columns: repeat(4, 1fr); gap: 3px; margin-bottom: 8px; }
+.w-tabs button { border: 2px solid var(--ink); border-radius: 10px; background: #fff; padding: 4px 0; font: 800 11px Nunito, sans-serif; cursor: pointer; }
+.w-tabs button.on { background: #ffd27a; }
+.w-card { padding: 10px; border: 2px solid #c7d5ea; border-radius: 12px; background: #fff; display: grid; gap: 8px; font: 700 13px Nunito, sans-serif; }
+.w-addr { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.w-addr code { font: 800 13px ui-monospace, Consolas, monospace; }
+.w-addr button, .w-nets button, .w-link { border: 2px solid var(--ink); border-radius: 999px; background: #f4f8ff; padding: 1px 8px; font: 800 11px Nunito, sans-serif; cursor: pointer; }
+.w-addr a, .w-big a, .w-acts a { color: #2f6bd1; font-weight: 900; }
+.w-nets button.on { background: #ffd27a; }
+.w-nets { display: flex; align-items: center; gap: 4px; font: 800 12px Nunito, sans-serif; }
+.w-bal { font: 800 15px Nunito, sans-serif; }
+.w-bal b { font: 900 22px Gluten, Nunito, sans-serif; }
+.w-dim { color: #5c6c88; font: 700 12px Nunito, sans-serif; }
+.w-note { margin: 8px 0; color: #5c6c88; font: 700 12px/1.35 Nunito, sans-serif; }
+.ph-row .w-danger { background: #ffd6d2; }
+.w-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+.w-tile, .w-pic { display: flex; flex-direction: column; align-items: center; gap: 3px; margin: 0; padding: 5px 3px; border: 2px solid #c7d5ea; border-radius: 10px; background: #fff; font: 800 10px/1.15 Nunito, sans-serif; color: var(--ink); text-align: center; cursor: pointer; overflow: hidden; }
+.w-tile img, .w-pic img { width: 100%; aspect-ratio: 1; object-fit: contain; border-radius: 6px; background: #e8eef8; }
+.w-tile span, .w-pic span, .w-pic figcaption { display: block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.w-pic { cursor: default; }
+button.w-pic { cursor: pointer; }
+.w-pic.on { border-color: #2f6bd1; background: #dbe8ff; box-shadow: inset 0 0 0 2px #2f6bd1; }
+.w-fur, .w-acc { display: grid; place-items: center; width: 44px; height: 44px; border: 3px solid var(--ink); border-radius: 50%; font: 22px/1 "Segoe UI Emoji", "Apple Color Emoji", "Noto Color Emoji", sans-serif; font-style: normal; background: #f4f8ff; }
+.w-big { display: grid; justify-items: center; gap: 2px; text-align: center; font: 700 13px Nunito, sans-serif; }
+.w-big img { width: 96px; height: 96px; object-fit: contain; }
+.w-big .w-fur, .w-big .w-acc { width: 64px; height: 64px; font-size: 32px; }
+.w-big p { margin: 2px 0; }
+.w-status { padding: 6px 8px; border-radius: 10px; background: #eef4ff; }
+.w-acts li { display: flex; gap: 8px; align-items: flex-start; }
+.w-ico { font: 18px/1.2 "Segoe UI Emoji", "Apple Color Emoji", "Noto Color Emoji", sans-serif; font-style: normal; }
 .bigmap { position: fixed; inset: 0; display: none; z-index: 6; pointer-events: auto; background: #16244a; }
 .bigmap.on { display: block; }
 .bigmap canvas { width: 100%; height: 100%; display: block; cursor: grab; }

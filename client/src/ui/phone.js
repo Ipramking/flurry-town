@@ -17,10 +17,11 @@ const m = (d) => (d < 1000 ? `${Math.round(d)} m` : `${(d / 1000).toFixed(1)} km
 
 export class Phone {
   // ctx: { openMap(), things() -> { rides: [{ kind, x, z, d, borrowed }], logs, items: { name: n } }, bring(kind),
-  //   go(x, z, label), friends() -> [{ id, name, x, z, d }], job() -> { text, x?, z? } | null, wallet() -> { name, guest, address },
+  //   go(x, z, label), friends() -> [{ id, name, x, z, d }], job() -> { text, x?, z? } | null, walletApp (ui/wallet-app.js),
   //   photo(), settings() }
   constructor(ui, ctx) {
     this.ctx = ctx;
+    this.walletApp = ctx.walletApp ?? null; // lane K
     this.messages = []; // { text, from, at }
     this.app = null;
     this.el = document.createElement('div');
@@ -39,6 +40,7 @@ export class Phone {
       if (act === 'home') this.show(null);
       else if (act === 'app') this.show(arg);
       else if (act === 'close') this.close();
+      else if (act.startsWith('w-')) this.walletApp?.act(act, arg ?? '');
       else if (act === 'map') {
         this.close();
         this.ctx.openMap();
@@ -80,6 +82,7 @@ export class Phone {
   show(app) {
     this.app = app;
     if (app === 'messages') this.unread = 0;
+    if (app === 'wallet') this.walletApp?.reset();
     this.render();
   }
 
@@ -118,13 +121,18 @@ export class Phone {
       const j = this.ctx.job();
       body = `${back}<h3>Jobs</h3><ul class="ph-list">${j ? `<li><b>Your job</b><p>${esc(j.text)}</p>${Number.isFinite(j.x) ? `<div class="ph-row"><button data-act="go" data-arg="${j.x}|${j.z}|${esc(j.label ?? 'your job')}">Show the way</button></div>` : ''}</li>` : '<li class="ph-none">No job right now. The townsfolk give out jobs: talk to them and ask "Any jobs for me?"</li>'}</ul>`;
     } else if (app === 'wallet') {
-      const w = this.ctx.wallet();
-      body = `${back}<h3>Wallet</h3><ul class="ph-list"><li>${w.guest ? 'You\'re playing as a guest. Sign in with your Sui wallet from the title screen to keep what you earn.' : `<b>${esc(w.name)}</b><p>${w.address ? `${esc(w.address.slice(0, 8))}…${esc(w.address.slice(-6))}` : 'Signed in'}</p>`}</li><li class="ph-none">Your balance, your Flurry items and your NFT gallery are coming to this app.</li></ul>`;
+      body = back + (this.walletApp?.html() ?? '<h3>Wallet</h3>');
     } else if (app === 'camera') {
       body = `${back}<h3>Camera</h3><ul class="ph-list"><li>Photo mode hides everything but the world. Space saves a photo; Esc comes back.</li></ul><div class="ph-row"><button data-act="photo">Open photo mode</button></div>`;
     } else if (app === 'settings') {
       body = `${back}<h3>Settings</h3><div class="ph-row"><button data-act="settings">Open settings</button></div>`;
     }
+    // the same screen redrawn (a balance arriving, a picture picked) keeps its scroll position
+    const view = app === 'wallet' ? `wallet:${this.walletApp?.view}` : app;
+    const prev = this.el.querySelector('.ph-screen');
+    const keep = prev && this.view === view ? prev.scrollTop : 0;
     this.el.innerHTML = head + `<div class="ph-screen">${body}</div>`;
+    this.view = view;
+    if (keep) this.el.querySelector('.ph-screen').scrollTop = keep;
   }
 }

@@ -302,6 +302,56 @@ function shelf(g, colliders, x, z, ry, items = ['Ice', 'Orange', 'Lime', 'Pink']
   colliders.push({ type: 'b', x, z, hw: 0.85, hd: 0.3, ry });
 }
 
+// the NFTs from your wallet, framed on your igloo's wall (lane K3): read-only pictures, loaded from where each NFT
+// keeps its image and shrunk to 512 px. One that won't load (or whose host won't share it with the game) shows its
+// name instead.
+const PIC_SLOTS = [2.62, -1.71, 1.88, 0.91, -0.56, 0.56]; // round the wall, clear of the door, window, stove, bed and wardrobe
+const PIC_Y = 1.85;
+const PIC_TILT = 0.5; // the dome leans in at this height, and so do the frames
+const PIC = 0.95;
+let picTextures = []; // the last room's pictures (freed when the next one is built)
+function pictures(g, picks = []) {
+  for (const t of picTextures) t.dispose();
+  picTextures = [];
+  const r = R * Math.sqrt(1 - (PIC_Y / H) ** 2) - 0.16;
+  picks.slice(0, PIC_SLOTS.length).forEach((p, i) => {
+    const a = PIC_SLOTS[i];
+    const holder = new THREE.Group();
+    holder.position.set(Math.sin(a) * r, PIC_Y, Math.cos(a) * r);
+    holder.rotation.set(PIC_TILT, a + Math.PI, 0, 'YXZ'); // facing the middle, its top leaning in with the wall
+    const label = textTexture([{ text: String(p.name ?? 'NFT').slice(0, 28), size: 46, y: 160 }], { w: 512, h: 320, bg: '#24324f' });
+    picTextures.push(label);
+    const pic = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: label, color: 0xe2e2e2 }));
+    pic.scale.set(PIC, PIC, 1);
+    pic.userData.keepMaterial = true; // the picture keeps its own colours (no toon bands)
+    pic.userData.outline = 0;
+    const frame = add(holder, new THREE.BoxGeometry(1, 1, 0.04), 'WoodDark', M(0, 0, -0.03));
+    frame.scale.set(PIC + 0.14, PIC + 0.14, 1);
+    holder.add(pic);
+    g.add(holder);
+    const img = new Image();
+    img.crossOrigin = 'anonymous';
+    img.referrerPolicy = 'no-referrer';
+    img.onload = () => {
+      const k = img.naturalWidth / img.naturalHeight || 1;
+      const c = document.createElement('canvas');
+      c.width = k >= 1 ? 512 : Math.max(1, Math.round(512 * k));
+      c.height = k >= 1 ? Math.max(1, Math.round(512 / k)) : 512;
+      c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+      const tex = new THREE.CanvasTexture(c);
+      tex.colorSpace = THREE.SRGBColorSpace;
+      picTextures.push(tex);
+      const w = k >= 1 ? PIC : PIC * k;
+      const h = k >= 1 ? PIC / k : PIC;
+      pic.scale.set(w, h, 1);
+      frame.scale.set(w + 0.14, h + 0.14, 1);
+      pic.material.map = tex;
+      pic.material.needsUpdate = true;
+    };
+    img.src = p.image;
+  });
+}
+
 // whose igloo, and what's in it
 const ROOMS = {
   home(g, c, spec) {
@@ -338,6 +388,7 @@ const ROOMS = {
       shelf(g, c, 3.2, 0.9, -1.7, ['Pink', 'Lime', 'Orange', 'Cyan', 'Gold', 'Ice']);
     }
     sign(g, [{ text: spec.mine ? 'Home sweet igloo' : spec.title, size: 100, y: 128 }], M(-2.35, 2.55, -2.95, 0.65), 2.0, 0.5, { w: 1024, h: 256, bg: '#24324f' });
+    pictures(g, spec.gallery);
   },
   bakery(g, c) {
     rug(g, 'Orange');

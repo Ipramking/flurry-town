@@ -88,7 +88,7 @@ export class Title {
           this.say('Check your wallet and approve the sign-in message.');
           const res = await signIn(w, account, fetchJSON);
           this.say(res.offline ? 'Signed, but the town server is offline: playing without saving.' : 'Signed in.');
-          this.onEnter({ name: shortAddr(res.address), address: res.address, guest: false, token: res.token });
+          this.onEnter({ name: shortAddr(res.address), address: res.address, guest: false, token: res.token, wallet: w.name });
         } catch (err) {
           this.say(`Sign-in stopped: ${err?.message ?? err}`);
         }

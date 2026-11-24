@@ -103,6 +103,7 @@ export class ChainWriter {
     const T = tx.object(town);
     const CAP = tx.object(gameCap);
     let n = 0;
+    const done = []; // what went in, for each player's activity (lane K)
     for (const op of ops) {
       if (n >= MAX_OPS) break;
       if (op.kind === 'credit' && op.amount > 0) {
@@ -119,8 +120,9 @@ export class ChainWriter {
         tx.moveCall({ target: `${pkg}::board::post`, arguments: [tx.object(boards[op.game]), CAP, tx.pure.address(op.addr), tx.pure.string(String(op.name ?? '').slice(0, 24)), tx.pure.u64(Math.max(0, Math.round(op.score))), tx.pure.string(String(op.replay ?? '').slice(0, 96))] });
       } else continue;
       n++;
+      done.push(op);
     }
-    if (!n) return { digest: null, sent: 0 };
+    if (!n) return { digest: null, sent: 0, done };
     let res;
     try {
       res = await this.client.core.signAndExecuteTransaction({ transaction: tx, signer: this.signer, include: { effects: true } });
@@ -134,6 +136,6 @@ export class ChainWriter {
     const t = res.Transaction ?? res.FailedTransaction ?? res;
     if (!t.effects?.status?.success) throw new Error(`chain tx failed: ${JSON.stringify(t.effects?.status ?? 'no effects').slice(0, 300)}`);
     await this.client.core.waitForTransaction({ digest: t.digest }); // the next transaction must see this one's object versions
-    return { digest: t.digest, sent: n };
+    return { digest: t.digest, sent: n, done };
   }
 }
