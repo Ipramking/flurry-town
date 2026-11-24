@@ -41,6 +41,6 @@ ok(fin.reward === PAY[medal ?? 'none'] * 2 && fin.first === true, `paid by medal
 const r3 = await (await post('/runs/start', { game: course })).json();
 const bad = await post('/runs/finish', { runId: r3.runId, timeMs: 99999, splits: [...claim.splits].reverse(), misses: 0 });
 ok(bad.status === 400, 'splits out of order -> rejected');
-ok(Object.keys(COURSES).length === 2, 'two courses: Frosty Descent and Downhill');
+ok(['descent', 'downhill', 'slalom'].every((k) => COURSES[k]) && COURSES.slalom.pay === 0.5, `the courses: ${Object.values(COURSES).map((c) => c.name).join(', ')} (the Slalom at half pay)`);
 console.log(fails ? 'SOME CHECKS FAILED' : 'ALL CHECKS PASSED');
 process.exit(fails ? 1 : 0);

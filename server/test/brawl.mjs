@@ -67,9 +67,15 @@ ws.send(JSON.stringify({ t: 'in', mx: 0, mz: 0, s: 0, b: 0, c: 0, p: 1 }));
 const spinning = await until(() => mine() && mine()[6] & 32, 1500);
 ok(!!spinning, 'a Spin');
 await sleep(1500);
-ws.send(JSON.stringify({ t: 'in', mx: 0, mz: 0, s: 1, b: 0, c: 0, p: 0 }));
-const shoving = await until(() => mine() && mine()[6] & 1, 1500);
-ok(!!shoving, 'a shove');
+// a shove (tried a few times: a bot's Frost Puff can freeze you for a moment)
+let shoving = null;
+const flagsSeen = [];
+for (let k = 0; k < 4 && !shoving; k++) {
+  flagsSeen.push(mine()?.[6]);
+  ws.send(JSON.stringify({ t: 'in', mx: 0, mz: 0, s: 1, b: 0, c: 0, p: 0 }));
+  shoving = await until(() => mine() && mine()[6] & 1, 1200);
+}
+ok(!!shoving, `a shove (flags before each try: ${flagsSeen.join(', ')})`);
 // power-ups turn up on the ice
 await until(() => powersSeen.size > 0, 12000);
 ok(powersSeen.size > 0, `power-ups on the ice: ${[...powersSeen].join(', ')}`);

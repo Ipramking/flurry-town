@@ -474,7 +474,7 @@ export class TownRoom extends DurableObject {
       }
       if (b.arrived) {
         b.wait = 0;
-        if (want.place.ry !== undefined) b.ry = want.place.ry + Math.PI; // facing out from the door
+        if (want.place.ry !== undefined) b.faceTo = want.place.ry + Math.PI; // facing out from the door (they turn round to it: no snapping)
         return stop();
       }
     } else {
@@ -483,6 +483,10 @@ export class TownRoom extends DurableObject {
         b.inside = true;
         b.a = 'inside';
         return stop();
+      }
+      if (b.faceTo !== undefined) {
+        b.ry = turnTo(b.ry, b.faceTo, dt * 4);
+        if (Math.abs(Math.atan2(Math.sin(b.faceTo - b.ry), Math.cos(b.faceTo - b.ry))) < 0.05) b.faceTo = undefined;
       }
       if (b.wait > 0) {
         b.wait -= dt;
@@ -605,7 +609,10 @@ export class TownRoom extends DurableObject {
     b.vz = Math.cos(turned) * sp;
     b.x += b.vx * dt;
     b.z += b.vz * dt;
-    if (sp > 0.2) b.ry = turnTo(b.ry, turned, dt * 7);
+    if (sp > 0.2) {
+      b.ry = turnTo(b.ry, turned, dt * 7);
+      b.faceTo = undefined; // (on the move again: no turning to face the door)
+    }
     b.a = dodge || sp > 3 ? 'run' : sp > 0.3 ? 'walk' : 'idle';
   }
 

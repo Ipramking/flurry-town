@@ -251,7 +251,7 @@ export class IceSumo {
       <div class="dash-top">
         <div class="pill big"><b class="left">0</b><span>left</span></div>
         <div class="pill big"><b class="clock">0:00</b></div>
-        <div class="pill meter" title="How much floe is left"><span>Floe</span><i><u></u></i></div>
+        <div class="pill meter" title="How much ice is left"><span>${this.kind === 'brawl' ? 'Ice' : 'Floe'}</span><i><u></u></i></div>
       </div>
       <div class="dash-track">${this.kind === 'brawl' ? 'Ice Brawl · last yeti on the ice wins' : 'Ice Sumo · knock everyone into the sea'}</div>
       <div class="dash-count"></div>
