@@ -758,6 +758,33 @@ const CLIPS = [
     },
     true,
   ],
+  // skating (lane N3): crouched and leaning on, pushing off one leg then the other, arms swinging
+  [
+    'skate',
+    1.0,
+    (t) => {
+      const p = t * TAU;
+      const s = S(p);
+      return {
+        ...stand(0),
+        hipsPos: [0, HIPS_Y - 0.07, 0],
+        hips: [0.14, 0.08 * s, 0.06 * s],
+        chest: [0.34, 0.14 * s, 0],
+        head: [-0.34, -0.12 * s, 0],
+        thigh_L: [-0.2 + 0.32 * s, 0, 0.14 + 0.12 * Math.max(0, s)],
+        thigh_R: [-0.2 - 0.32 * s, 0, -0.14 - 0.12 * Math.max(0, -s)],
+        shin_L: [0.38 + 0.18 * Math.max(0, -s), 0, 0],
+        shin_R: [0.38 + 0.18 * Math.max(0, s), 0, 0],
+        foot_L: [-0.12, 0, 0],
+        foot_R: [-0.12, 0, 0],
+        upper_arm_L: [0.55 * s, 0, 0.28],
+        upper_arm_R: [-0.55 * s, 0, -0.28],
+        forearm_L: [-0.45, 0, 0],
+        forearm_R: [-0.45, 0, 0],
+      };
+    },
+    true,
+  ],
   [
     'rideidle',
     4.0,

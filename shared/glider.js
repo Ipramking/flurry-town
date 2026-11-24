@@ -60,7 +60,7 @@ export const TARGET_PAY = [12, 7, 4];
 export const TARGETS = [
   { key: 'lodge', name: 'the Ski Lodge', x: 42, z: -110 },
   { key: 'plaza', name: 'the plaza', x: 0, z: 15 },
-  { key: 'lake', name: 'the Frozen Lake', x: 115, z: 150 },
+  { key: 'lake', name: 'the Frozen Lake', x: 92, z: 168 }, // (the open ice south-west of Frostbite Rink)
   { key: 'ridge', name: 'the Ridge', x: 165, z: -10 },
 ];
 // which target (and ring: 0 is the bullseye) a landing at (x, z) is on, or null

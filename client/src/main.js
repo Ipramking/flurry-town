@@ -70,6 +70,8 @@ import { Glider } from './game/glider.js';
 import { Ice } from './game/ice.js';
 import { SkiFish } from './game/fish.js';
 import { Rink } from './game/rink.js';
+import { Skates } from './game/skates.js';
+import { RENTAL } from '../../shared/lake.js';
 import { GEAR } from '../../shared/shop.js';
 import { LuckyWheel } from './ui/lucky.js';
 import { Minimap } from './ui/minimap.js';
@@ -163,6 +165,8 @@ async function boot() {
   const ice = new Ice(scene); // the frozen sea past the shore, and the endless ice (lane Q)
   const rink = new Rink(scene, groundAt); // Frostbite Rink on the Frozen Lake (lane N)
   town.colliders.push(...rink.colliders);
+  const skates = new Skates(groundAt); // skating on the Frozen Lake (lane N3)
+  let sprayT = 0;
   const fish = new SkiFish(scene, groundAt); // the ski fish that rides you home off the ice (lane Q4)
   let seaTime = 0; // how long you've been out on the open ice (the fish comes after a while, or when you're cold)
   const iceHud = document.createElement('div');
@@ -1359,6 +1363,8 @@ async function boot() {
     fly: () => startGlide(),
     ice, // lane Q: the frozen sea, and the way home (tests)
     fish,
+    skates, // lane N: skating (tests)
+    rink,
     takeHome: () => takeMeHome(),
     get homeTrip() {
       return homeTrip;
@@ -1579,7 +1585,7 @@ async function boot() {
       return;
     }
     // a snowball (emote 6) is aimed at whoever you're facing: the server decides if it hits
-    if (player && net.ready && input.enabled && mode === 'town' && !ride.v && !runs.active && !liftRide && !glider.active && !homeTrip && input.pressed.has('KeyQ')) {
+    if (player && net.ready && input.enabled && mode === 'town' && !ride.v && !runs.active && !liftRide && !glider.active && !homeTrip && !skates.active && input.pressed.has('KeyQ')) {
       net.send({ t: 'shove', ry: player.root.rotation.y });
       player.to('shove', { once: true, fade: 0.06 });
       sound.play('shove');
@@ -1894,7 +1900,28 @@ async function boot() {
           autoWalk = null;
           done();
         }
+      } else if (skates.on && onLake(pp.x, pp.z) && !(guide.auto && gs?.aim)) {
+        // skating (lane N3): your own glide; the camera trails you as you go
+        if (!skates.active) skates.begin(player);
+        const ev = skates.update(dt, player, input.enabled ? input : null, town.colliders.concat(remotes.bodies()), performance.now() / 1000);
+        sprayT -= dt;
+        if (ev?.spray && sprayT <= 0) {
+          sprayT = 0.06;
+          puffs.emit(pp.x, pp.y + 0.15, pp.z, 3, { vy: 1.4, spread: 1.4, size: 0.4, life: 0.5, color: 0xffffff, gravity: 3, drag: 2 });
+          if (Math.random() < 0.15) sound.play('skid', 0.6);
+        }
+        if (ev?.landed?.clean && ev.landed.turns > 0) {
+          hud.toast(`${ev.landed.name}!${ev.landed.turns > 1 ? ` (${ev.landed.turns} turns)` : ''}`, 1600);
+          sound.play('cheer');
+        } else if (ev?.landed && !ev.landed.clean) hud.toast('Whoops! Land square: whole turns only.', 1600);
+        if (ev?.bump) sound.play('bump', Math.min(1.4, ev.bump / 6));
+        if (skates.speed > 1.5 && performance.now() - follow.touched > 1200) {
+          let dy = skates.heading + Math.PI - follow.yaw;
+          dy = Math.atan2(Math.sin(dy), Math.cos(dy));
+          follow.yaw += dy * (1 - Math.exp(-dt * 1.6));
+        }
       } else {
+        if (skates.active) skates.end(player); // off the ice: walking again
         // a long frame walks in two halves (no stepping through things)
         const bodies = remotes.bodies().concat(forest.colliders(pp.x, pp.z, treeBodies), vehicles.bodies(), mountain.bodies(), wilds.bodies(), ice.colliders(pp.x, pp.z));
         const n = dt > 0.034 ? 2 : 1;
@@ -2204,6 +2231,13 @@ async function boot() {
       } else if (!folk && !glider.active && Math.hypot(p.x - LAUNCH_TOP.x, p.z - LAUNCH_TOP.z) < 3.5) {
         prompt = hasGlider() ? 'Press E · Fly! Run down the ramp and away' : 'The glider launch · rent a glider at the Summit Shop or the Ski Lodge';
         if (hasGlider() && input.consume('KeyE') && !hud.chatOpen) launchGlider();
+      } else if (!folk && Math.hypot(p.x - (RENTAL.x - 2.8), p.z - RENTAL.z) < 3) {
+        prompt = skates.on ? 'Press E · Give the skates back' : 'Press E · Borrow a pair of skates (free, for as long as you like)';
+        if (input.consume('KeyE') && !hud.chatOpen) {
+          skates.on = !skates.on;
+          if (!skates.on && skates.active) skates.end(player);
+          hud.toast(skates.on ? 'Skates on! On the ice: W pushes off (tap it in rhythm), A/D carve, S stops, Space jumps (spin with A/D in the air), hold Q to spin.' : 'Skates back on the shelf. Thanks!', skates.on ? 6000 : 2000);
+        }
       } else if (!folk && Math.hypot(p.x - LIFT.base.x, p.z - LIFT.base.z) < 4) {
         prompt = 'Press E · Ride the chairlift up to the Summit Hut';
         if (input.consume('KeyE') && !hud.chatOpen) liftRide = { u: 0 };
