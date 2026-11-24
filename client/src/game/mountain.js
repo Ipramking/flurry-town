@@ -5,7 +5,8 @@ import * as THREE from 'three';
 import { applyToon } from '../toon.js';
 import { Batcher, M, textTexture } from './world.js';
 import { Pool, parts, T } from '../games/kit.js';
-import { COURSES, OBSTACLES, LIFT, LODGE, FINISH, SUMMIT, SUMMIT_HUT, courseLine, pointAt } from '../../../shared/mountain.js';
+import { COURSES, OBSTACLES, LIFT, LODGE, FINISH, SUMMIT, SUMMIT_HUT, LAUNCH, courseLine, pointAt } from '../../../shared/mountain.js';
+import { LAUNCH_TOP, deckY } from '../../../shared/glider.js';
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
 const at = (base, x, y, z, ry = 0, sx = 1, sy = sx, sz = sx, rx = 0, rz = 0) => base.clone().multiply(M(x, y, z, ry, sx, sy, sz, rx, rz));
@@ -164,6 +165,50 @@ export class Mountain {
         this.colliders.push({ type: 'b', x: o.x, z: o.z, hw: 2.3, hd: 0.36, ry: o.ry, log: true });
       }
     }
+    this.buildLaunch(B);
+  }
+
+  // ---- the glider launch (lane L4): a timber ramp down the crest's south side on stilts, rails, a windsock and a sign
+  buildLaunch(B) {
+    const { x, z } = LAUNCH_TOP;
+    const L = LAUNCH.length;
+    const y0 = deckY(0, this.groundAt);
+    const y1 = deckY(1, this.groundAt);
+    const len = Math.hypot(L, y0 - y1);
+    const deck = M(x, (y0 + y1) / 2 - 0.11, z + L / 2, 0, 1, 1, 1, Math.atan2(y0 - y1, L));
+    B.add(new THREE.BoxGeometry(3.2, 0.22, len + 0.3), 'Wood', deck);
+    for (let k = 0; k < 12; k++) B.add(new THREE.BoxGeometry(3.24, 0.05, 0.09), 'WoodDark', deck.clone().multiply(M(0, 0.12, -len / 2 + 0.5 + (k * (len - 1)) / 11)));
+    for (const sx of [-1, 1]) B.add(new THREE.BoxGeometry(0.12, 0.12, len), 'WoodDark', deck.clone().multiply(M(sx * 1.52, 0.8, 0)));
+    // stilts down to the snow (which falls away under the lip), and the rail posts on top of them
+    for (let k = 0; k <= 5; k++) {
+      const u = k / 5;
+      const pz = z + L * u;
+      const py = y0 + (y1 - y0) * u;
+      for (const sx of [-1, 1]) {
+        const px = x + sx * 1.48;
+        const g = this.groundAt(px, pz);
+        const hgt = py - g + 0.92;
+        B.add(new THREE.BoxGeometry(0.16, hgt, 0.16), 'WoodDark', M(px, g + hgt / 2 - 0.05, pz));
+      }
+    }
+    // a little platform at the top to stand on, with a snowy edge
+    const ty = this.groundAt(x, z - 2);
+    B.add(new THREE.BoxGeometry(3.6, 0.3, 3.0), 'Wood', M(x, Math.max(ty, y0) - 0.12, z - 1.5));
+    // a windsock on a tall pole (which way the wind blows), striped flags along the rails
+    const wx = x - 3.4;
+    const wz = z - 0.5;
+    const wy = this.groundAt(wx, wz);
+    B.add(new THREE.CylinderGeometry(0.09, 0.12, 6.2, 6), 'WoodDark', M(wx, wy + 3.1, wz));
+    B.add(new THREE.ConeGeometry(0.5, 1.9, 10, 1, true), 'Orange', M(wx + 0.55, wy + 5.7, wz + 0.85, 0.6, 1, 1, 1, Math.PI / 2 + 0.25));
+    this.colliders.push({ type: 'c', x: wx, z: wz, r: 0.25, tall: 6.2 });
+    for (let k = 1; k <= 4; k++) {
+      const u = k / 5;
+      const py = y0 + (y1 - y0) * u;
+      for (const sx of [-1, 1]) B.add(new THREE.ConeGeometry(0.22, 0.6, 3), k % 2 ? 'Gold' : 'Purple', M(x + sx * 1.52, py + 1.35, z + L * u, sx * Math.PI / 2, 1, 1, 1, 0, Math.PI / 2));
+    }
+    const sy = this.groundAt(x + 2.8, z - 3);
+    B.add(new THREE.BoxGeometry(0.16, 2.2, 0.16), 'WoodDark', M(x + 2.8, sy + 1.1, z - 3));
+    this.sign('Glider launch', 2.6, 0.62, M(x + 2.8, sy + 2.3, z - 2.9), { size: 100 });
   }
 
   // ---- the chairlift: two stations, towers, the cable (up one side, down the other) and chairs going round
@@ -284,6 +329,7 @@ export class Mountain {
 
   // the Finish Tower's clock board: the latest run and the day's bests
   setBoard(rows) {
+    this.boardRows = rows; // (the Ski Lodge's wall shows them too)
     const lines = [];
     rows.forEach((r, i) => {
       lines.push({ text: r.course, size: 64, y: 62 + i * 190, color: '#7cd8ff' });

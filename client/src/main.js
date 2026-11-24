@@ -64,7 +64,9 @@ import { InkLod } from './game/inklod.js';
 import { VILLAGE_R } from '../../shared/village.js';
 import { Runs } from './game/runs.js';
 import { LENT } from './game/board.js';
-import { LIFT, SUMMIT } from '../../shared/mountain.js';
+import { LIFT, SUMMIT, LODGE, SUMMIT_HUT, LODGE_SIZE, HUT_SIZE } from '../../shared/mountain.js';
+import { LAUNCH_TOP, SLALOM } from '../../shared/glider.js';
+import { Glider } from './game/glider.js';
 import { GEAR } from '../../shared/shop.js';
 import { LuckyWheel } from './ui/lucky.js';
 import { Minimap } from './ui/minimap.js';
@@ -152,6 +154,21 @@ async function boot() {
   };
   // Mount Frosty's runs: the lodge, the Finish Tower, the chairlift, the Summit Hut, the courses (game/mountain.js)
   const mountain = new Mountain(scene, groundAt);
+  const glider = new Glider(scene, groundAt, ui); // gliding off the crest (lane L4)
+  const gliderTrees = [];
+  // what a glider can fly into near (x, z): trees (about 7 m tall, their crowns wide), roofs, the lift's towers
+  const glideObstacles = (x, z) => {
+    const out = forest.colliders(x, z, gliderTrees).map((c) => ({ ...c, tall: 7, crown: c.r * 3 }));
+    for (const c of town.colliders) if (Math.abs(c.x - x) < 8 && Math.abs(c.z - z) < 8) out.push(c);
+    for (const c of mountain.colliders) if (Math.abs(c.x - x) < 8 && Math.abs(c.z - z) < 8) out.push(c);
+    return out;
+  };
+  // the Ski Lodge and the Summit Hut have doors now (lane L2): timber rooms with a café, rentals and the Summit Shop
+  const cabinDoor = (b, depth) => ({ x: b.x + Math.sin(b.ry) * (depth / 2 + 1.5), z: b.z + Math.cos(b.ry) * (depth / 2 + 1.5) });
+  igloos.list.push(
+    { x: LODGE.x, z: LODGE.z, door: cabinDoor(LODGE, LODGE_SIZE[1]), kind: 'service', key: 'lodge', title: 'the Ski Lodge', name: 'Ski Lodge', room: 'lodge', shell: 'cabin' },
+    { x: SUMMIT_HUT.x, z: SUMMIT_HUT.z, door: cabinDoor(SUMMIT_HUT, HUT_SIZE[1]), kind: 'service', key: 'summit', title: 'the Summit Hut', name: 'Summit Hut', room: 'hut', shell: 'cabin' },
+  );
   town.colliders.push(...mountain.colliders);
   // the Wilds: bandit camps, wolf dens, rogue snowmen's fields, the rogue yeti's cave; wolves, loot, Warmth
   const wilds = new Wilds(scene, groundAt, ui);
@@ -401,7 +418,9 @@ async function boot() {
   runs.trackKind = MARK.CARVE;
   let liftRide = null; // { u } riding the chairlift up (0 at the bottom, 1 at the top)
   // your best board (or skis) from the Powder Garage, else a lent one
-  const bestGear = () => ['gear:board-pro', 'gear:board-all', 'gear:board-plank', 'gear:skis'].map((sku) => owned.has(sku) && GEAR.find((g) => g.sku === sku)).find(Boolean) ?? LENT;
+  // (or one rented at the Ski Lodge, lane L3)
+  const hasGear = (sku) => owned.has(sku) || (rented.get(sku) ?? 0) > Date.now();
+  const bestGear = () => ['gear:board-pro', 'gear:board-all', 'gear:board-plank', 'gear:skis'].map((sku) => hasGear(sku) && GEAR.find((g) => g.sku === sku)).find(Boolean) ?? LENT;
   // start a run at the start gate: descent | avalanche | downhill
   const startRun = async (choice) => {
     const course = choice === 'downhill' ? 'downhill' : 'descent';
@@ -411,11 +430,14 @@ async function boot() {
     } catch {
       /* offline: a run that isn't saved */
     }
-    const gear = bestGear();
+    const plain = bestGear();
+    const waxed = (rented.get('wax') ?? 0) > Date.now(); // the Summit Shop's board wax: a touch quicker
+    const gear = waxed ? { ...plain, speed: (plain.speed ?? 1) * 1.03 } : plain;
     player.root.position.set(SUMMIT.x, groundAt(SUMMIT.x, SUMMIT.z), SUMMIT.z);
     runs.start(course, { mode: choice === 'avalanche' ? 'avalanche' : 'normal', gear, player, runId: ticket?.runId ?? null });
     runs.handling = false;
-    hud.toast(gear === LENT ? 'On a lent board (buy your own at the Powder Garage)' : `On your ${gear.name.toLowerCase()}`, 2600);
+    const how = plain === LENT ? 'On a lent board (buy your own at the Powder Garage, or rent one at the Ski Lodge)' : `On ${owned.has(plain.sku) ? 'your' : 'a rented'} ${plain.name.toLowerCase()}`;
+    hud.toast(waxed ? `${how}, freshly waxed` : how, 2600);
   };
   // the run's over: the server checks and pays it, then the card
   const finishRun = async (res) => {
@@ -485,6 +507,7 @@ async function boot() {
   const statue = new Statue(scene, gltf); // the Avalanche Dash record holder, in gold
   // the Wardrobe stall: wear free looks, buy premium ones (minted to your wallet)
   let owned = new Set();
+  const rented = new Map(); // what you've rented till when (a glider, a board, skis) and board wax (lane L3)
   let myFlakes = 0;
   let myHomes = []; // [[plot id, owner's name, is it yours]] (Igloo Estates)
   const stored = (k, v) => {
@@ -578,8 +601,37 @@ async function boot() {
     else hud.toast('A good sleep. You start at the inn next time.', 3200);
   };
   let mirror = null; // the camera before the Wardrobe turned it round to face you
+  // "Can you point me somewhere?" (any of the townsfolk, lane L1): the places nearest them, or the big map
+  let wayList = [];
+  let wayName = '';
+  const askTheWay = (key) => {
+    const at = npcPos(key) ?? player?.root.position ?? { x: 0, z: 0 };
+    wayName = snowmen.byNpc(key)?.name ?? remotes.byNpc(key)?.name ?? '';
+    const seen = new Set();
+    wayList = bigmap.places
+      .filter((q) => q.kind !== 'danger' && q.kind !== 'district')
+      .map((q) => ({ q, d: Math.hypot(q.x - at.x, q.z - at.z) }))
+      .sort((a, b) => a.d - b.d)
+      .filter(({ q, d }) => d > 12 && !seen.has(q.label) && seen.add(q.label))
+      .slice(0, 6)
+      .map(({ q }) => q);
+    dialogue.open({ npc: `way:${key}`, name: wayName, line: 'Where to? I can point you there.', choices: [...wayList.map((q, i) => [String(i), q.label]), ['map', 'Somewhere else (the map)'], ['bye', 'Never mind']], mood: 'talk' });
+  };
   const dialogue = new Dialogue(ui, {
     onChoose: (npc, c) => {
+      if (c === 'way' && !npc.includes(':')) return askTheWay(npc);
+      if (npc.startsWith('way:')) {
+        const q = wayList[Number(c)];
+        if (c === 'map') {
+          dialogue.close();
+          openBigMap();
+        } else if (q) {
+          setDestination(q.x, q.z, q.label);
+          dialogue.open({ npc: 'way-done', name: wayName, line: `${q.label}? That way! Follow the arrows on the snow, or press X and off you go.`, choices: [['bye', 'Thanks!']], mood: 'happy' });
+        } else dialogue.close();
+        return;
+      }
+      if (npc === 'way-done') return dialogue.close();
       if (npc.startsWith('counter:')) {
         dialogue.close();
         if (c !== 'bye' && net.ready) net.send({ t: 'counter', shop: npc.slice(8), item: c });
@@ -654,6 +706,8 @@ async function boot() {
     firstVisit = false;
     vehicles.set(welcome.vehicles);
     owned = new Set(welcome.you.owned ?? []);
+    rented.clear();
+    for (const [what, until] of welcome.rentals ?? []) rented.set(what, until);
     myFlakes = welcome.balance ?? 0;
     // the igloos players have bought; if you slept in yours last time, you start at its door
     vitals.setHp(welcome.hp ?? 100, welcome.pad ?? 0);
@@ -885,6 +939,58 @@ async function boot() {
     if (m.trophies?.length) setTimeout(() => m.trophies.forEach((t) => trophyCase.earn(t)), 3700); // once the wheel lands
   });
   net.on('trophy', (m) => trophyCase.earn(m));
+  net.on('rented', (m) => rented.set(m.what, m.until));
+  // ---- gliding (lane L4): with a glider (yours, or rented), from the top of the ramp; the server says go
+  const hasGlider = () => owned.has('gear:glider') || (rented.get('glider') ?? 0) > Date.now();
+  let glideCam = null;
+  const startGlide = () => {
+    if (glider.active || !player || ride.v) return;
+    glider.start(player);
+    fallTop = null;
+    glideCam = { dist: follow.dist, pitch: follow.pitch };
+    follow.dist = 9.5;
+    follow.pitch = 0.2;
+    follow.yaw = glider.heading + Math.PI;
+    hud.toast('Run for it! A/D to bank · W to dive · S to slow down. Birds circle where the air rises.', 4500);
+  };
+  const launchGlider = () => {
+    if (glider.active || !player) return;
+    if (net.ready) net.send({ t: 'launch' });
+    else startGlide(); // exploring solo: fly anyway
+  };
+  const landGlider = (l) => {
+    if (glideCam) {
+      follow.dist = glideCam.dist;
+      follow.pitch = glideCam.pitch;
+      glideCam = null;
+    }
+    player.root.position.set(l.x, groundAt(l.x, l.z), l.z);
+    player.vel.set(0, 0, 0);
+    player.onGround = true;
+    fallTop = null;
+    if (l.soft) {
+      player.to('idle', { fade: 0.25 });
+      sound.play('land');
+    } else {
+      player.to('hit', { once: true, fade: 0.05 });
+      sound.play('bump', 1.6);
+      puffs.emit(l.x, groundAt(l.x, l.z) + 0.6, l.z, 22, { vy: 2.5, spread: 2.5, size: 0.55, life: 0.8, color: 0xffffff, gravity: 4, drag: 2 });
+    }
+    if (net.ready) net.send({ t: 'land', soft: l.soft, rings: l.rings, vy: Math.round(l.vy * 10) / 10, crash: !!l.crash });
+    else hud.toast(l.soft ? 'Touchdown!' : 'Oof! A tumble in the snow.', 2000);
+  };
+  net.on('glide', (m) => m.ok && startGlide());
+  net.on('landed', (m) => {
+    const bits = [];
+    if (m.target) bits.push(m.target.ring === 0 ? `Bullseye at ${m.target.name}!` : `On the target at ${m.target.name}, ${m.target.d} m out`);
+    if (m.slalom) bits.push(`Sky Slalom in ${m.slalom.secs} s${m.slalom.medal ? `: ${m.slalom.medal}` : ''}${m.slalom.best ? ' (your best!)' : ''}`);
+    else if (m.rings) bits.push(`${m.rings} of ${SLALOM.length} rings`);
+    if (!m.soft) bits.push(`A hard landing: -${m.hurt ?? 0} Health`);
+    if (!bits.length) bits.push(`A soft landing after ${m.secs} s in the air`);
+    if (m.pay) bits.push(`+${m.pay} Flakes`);
+    hud.toast(bits.join(' · '), 4500);
+    if (m.pay) sound.play('quest');
+  });
   net.on('shop', (m) => {
     owned = new Set(m.owned ?? [...owned]);
     if (typeof m.flakes === 'number') myFlakes = m.flakes;
@@ -993,6 +1099,7 @@ async function boot() {
     });
   const enterIgloo = async (ig) => {
     if (mode !== 'town' || autoWalk) return;
+    if (ig.room === 'lodge') ig.board = mountain.boardRows ?? null; // today's best times, on the lodge's wall
     if (!inside) inside = new Interior(renderer, gltf, { ui, onWardrobe: openWardrobe, onRest: slept, onCounter: openShop, say: (text) => hud.toast(text, 3000) });
     // in through the tunnel first, then the room (where you walk on in)
     const pp = player.root.position;
@@ -1384,7 +1491,7 @@ async function boot() {
       return;
     }
     // a snowball (emote 6) is aimed at whoever you're facing: the server decides if it hits
-    if (player && net.ready && input.enabled && mode === 'town' && !ride.v && !runs.active && !liftRide && input.pressed.has('KeyQ')) {
+    if (player && net.ready && input.enabled && mode === 'town' && !ride.v && !runs.active && !liftRide && !glider.active && input.pressed.has('KeyQ')) {
       net.send({ t: 'shove', ry: player.root.rotation.y });
       player.to('shove', { once: true, fade: 0.06 });
       sound.play('shove');
@@ -1430,7 +1537,25 @@ async function boot() {
     if (player) {
       // bodies you can't walk through: other yetis, and the tree trunks round you
       const pp = player.root.position;
-      if (liftRide) {
+      if (glider.active) {
+        // gliding (lane L4): the wing flies you; the camera trails behind, looking a little into the turn
+        const ev = glider.update(dt, input.enabled ? input : null, glideObstacles);
+        if (glider.active && performance.now() - follow.touched > 1200) {
+          let dy = glider.heading + Math.PI - glider.bank * 0.35 - follow.yaw;
+          dy = Math.atan2(Math.sin(dy), Math.cos(dy));
+          follow.yaw += dy * (1 - Math.exp(-dt * 2.2));
+        }
+        if (ev?.takeoff) sound.play('jump');
+        if (ev?.ring != null) {
+          sound.play('quest');
+          hud.toast(ev.ring + 1 < SLALOM.length ? `Ring ${ev.ring + 1} of ${SLALOM.length}!` : 'Sky Slalom: every ring!', 1100);
+        }
+        if (ev?.stall) {
+          sound.play('bump', 0.8);
+          hud.toast('Stall! Nose down (W) to get your speed back.', 1800);
+        }
+        if (ev?.landed) landGlider(ev.landed);
+      } else if (liftRide) {
         // up the chairlift, sat on a chair, to the top station by the Summit Hut
         liftRide.u = Math.min(1, liftRide.u + (LIFT.speed * dt) / mountain.liftLen);
         const c = mountain.liftAt(liftRide.u);
@@ -1637,7 +1762,7 @@ async function boot() {
       if (wasGround && !player.onGround) sound.play('jump');
       if (!wasGround && player.onGround) sound.play('land');
       // a long fall hurts (the server takes it from the top of the fall to the landing)
-      if (!player.onGround && !ride.v && !runs.active && mode === 'town') fallTop = Math.max(fallTop ?? pp.y, pp.y);
+      if (!player.onGround && !ride.v && !runs.active && !glider.active && mode === 'town') fallTop = Math.max(fallTop ?? pp.y, pp.y);
       else if (fallTop !== null) {
         const drop = fallTop - pp.y;
         fallTop = null;
@@ -1705,6 +1830,7 @@ async function boot() {
     smoke.update(dt, st.day, time);
     glows.update(st.day);
     camps.update(dt, camera.position, st.day, player?.root.position);
+    glider.tick(dt);
     hpBars.update(camera, entPos, innerWidth, innerHeight);
     if (bloom) {
       bloom.strength = 0.22 + 0.55 * (1 - st.day);
@@ -1715,7 +1841,8 @@ async function boot() {
       const pp = player.root.position;
       if (net.ready && now - lastSend > 100) {
         lastSend = now;
-        net.send({ t: 'move', x: pp.x, z: pp.z, ry: player.root.rotation.y, a: camps.netAnim ?? player.activeName ?? 'idle', g: runs.active ? (runs.gear?.kind === 'skis' ? 'skis' : 'board') : undefined });
+        if (glider.active) net.send({ t: 'move', x: pp.x, z: pp.z, ry: player.root.rotation.y, a: 'glide', g: 'glider', y: Math.round(pp.y * 10) / 10 });
+        else net.send({ t: 'move', x: pp.x, z: pp.z, ry: player.root.rotation.y, a: camps.netAnim ?? player.activeName ?? 'idle', g: runs.active ? (runs.gear?.kind === 'skis' ? 'skis' : 'board') : undefined });
       }
       remotes.update(dt, camera, now, innerWidth, innerHeight);
       snowmen.update(dt, camera, now, innerWidth, innerHeight);
@@ -1795,6 +1922,7 @@ async function boot() {
       if (mode === 'town' && !dialogue.isOpen && !wardrobe.isOpen && !lucky.isOpen && !hud.chatOpen && !settings.isOpen && input.consume('KeyT')) trophyCase.toggle();
       if (mode === 'town' && !dialogue.isOpen && !wardrobe.isOpen && !lucky.isOpen && !hud.chatOpen && !trophyCase.isOpen && input.consume('KeyO')) settings.toggle();
       if (dialogue.isOpen || wardrobe.isOpen || lucky.isOpen || trophyCase.isOpen || settings.isOpen || mode !== 'town') prompt = null;
+      else if (glider.active) prompt = null;
       else if (ride.v) {
         prompt = ride.phase === 'go' ? (ride.v.kind === 'sled' ? 'F · Get off the sled' : 'F · Get off · H · Horn') : null;
         if (ride.phase === 'go' && input.consume('KeyF') && !hud.chatOpen && Math.abs(ride.speed) < 6) {
@@ -1870,6 +1998,9 @@ async function boot() {
             dialogue.open({ npc: 'camp', name: 'Campfire', line: mnu.line, choices: mnu.choices, mood: st === 'out' ? 'sad' : 'happy' });
           }
         }
+      } else if (!folk && !glider.active && Math.hypot(p.x - LAUNCH_TOP.x, p.z - LAUNCH_TOP.z) < 3.5) {
+        prompt = hasGlider() ? 'Press E · Fly! Run down the ramp and away' : 'The glider launch · rent a glider at the Summit Shop or the Ski Lodge';
+        if (hasGlider() && input.consume('KeyE') && !hud.chatOpen) launchGlider();
       } else if (!folk && Math.hypot(p.x - LIFT.base.x, p.z - LIFT.base.z) < 4) {
         prompt = 'Press E · Ride the chairlift up to the Summit Hut';
         if (input.consume('KeyE') && !hud.chatOpen) liftRide = { u: 0 };

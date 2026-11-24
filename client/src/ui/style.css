@@ -469,3 +469,12 @@ body.nocursor, body.nocursor canvas { cursor: none; }
 .routing .toast { top: 108px; }
 .routehint.auto::before { content: 'AUTO · '; color: #5fd38a; }
 .photo .hud, .photo .minimap, .photo .vitals, .photo .warmring, .photo .phone-btn, .photo .routehint, .photo .ntag, .photo .tags, .photo .hpbars { display: none !important; }
+/* gliding (lane L4): height, speed and the vario, bottom middle */
+.glidehud { position: fixed; left: 50%; bottom: 74px; transform: translateX(-50%); display: none; gap: 12px; align-items: baseline; padding: 6px 16px; border: 3px solid var(--ink); border-radius: 999px; background: var(--glass); color: #fff; font: 800 14px Nunito, sans-serif; box-shadow: 0 3px 0 var(--ink); pointer-events: none; z-index: 2; white-space: nowrap; }
+.glidehud.on { display: flex; }
+.glidehud b { font: 900 20px Nunito, sans-serif; color: #ffd27a; }
+.glidehud i { font-style: normal; color: #cfe6ff; }
+.glidehud i.up { color: #5fd38a; }
+.glidehud i.dn { color: #ff8a7a; }
+.glidehud em { font-style: normal; color: #7cd8ff; }
+.photo .glidehud { display: none !important; }

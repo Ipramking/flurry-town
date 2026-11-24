@@ -12,6 +12,8 @@ export const GEAR = [
   { sku: 'gear:snowmobile', kind: 'snowmobile', name: 'Snowmobile', blurb: 'Your own snowmobile, parked at your door. A big one.', price: 1500 },
   // sold at the Snow Patrol post (shared/health.js COUNTERS): soaks up half of every hit until it wears through
   { sku: 'gear:vest', kind: 'vest', name: 'Padded vest', blurb: 'Patrol-issue padding: soaks up half of every hit until it wears through.', price: 120 },
+  // sold at the Summit Shop (lane L4): launch from the ramp on the crest whenever you like (or rent one by the hour)
+  { sku: 'gear:glider', kind: 'glider', name: 'Glider', blurb: 'A cloth wing of your own: fly off Mount Frosty whenever you like.', price: 400 },
 ];
 
 // paint jobs for your own snowmobile (the first one comes with it)

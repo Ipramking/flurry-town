@@ -103,6 +103,24 @@ export const HealthMethods = {
     if (this.bumps.size > 300) for (const [k, t] of this.bumps) if (t < now) this.bumps.delete(k);
   },
 
+  // rentals (lane L3: a glider, a pro board, skis) and board wax: { what: until }, kept by the town for a wallet (so
+  // they last through a reconnect) or for this visit (a guest)
+  rentalOf(p, what) {
+    return this.rentals?.get(p.addr ?? `guest:${p.id}`)?.[what] ?? 0;
+  },
+  setRental(p, what, until) {
+    this.rentals ??= new Map();
+    const k = p.addr ?? `guest:${p.id}`;
+    this.rentals.set(k, { ...(this.rentals.get(k) ?? {}), [what]: until });
+  },
+  rentalRows(p) {
+    const now = Date.now();
+    return Object.entries(this.rentals?.get(p.addr ?? `guest:${p.id}`) ?? {}).filter(([, u]) => u > now);
+  },
+  hasGlider(p) {
+    return !!p.owned?.has('gear:glider') || this.rentalOf(p, 'glider') > Date.now();
+  },
+
   // a counter: food at the cafe, a patch-up at the clinic, a padded vest (or mending) at the Snow Patrol post
   async counter(ws, p, m) {
     const now = Date.now();
@@ -113,14 +131,26 @@ export const HealthMethods = {
     if (!it || p.a !== 'inside') return;
     const toast = (text) => this.send(ws, { t: 'toast', text });
     if (it.sku) {
-      // the vest: a thing you own (wallets only), with its padding fresh on
-      if (p.owned?.has(it.sku)) return toast("You've got one. If it's worn, ask to have it mended.");
+      // a thing you own (wallets only): the vest (with its padding fresh on), a glider of your own (lane L3)
+      const vest = it.sku === 'gear:vest';
+      if (p.owned?.has(it.sku)) return toast(vest ? "You've got one. If it's worn, ask to have it mended." : "You've got one already!");
       await this.buy(ws, p, it.sku);
-      if (p.owned?.has(it.sku)) {
+      if (vest && p.owned?.has(it.sku)) {
         p.pad = PAD_MAX;
         this.hpMsg(p);
       }
+      if (it.sku === 'gear:glider' && p.owned?.has(it.sku)) toast('A glider of your own! The launch is west along the crest from the Summit Hut.');
       return;
+    }
+    if (it.rent || it.wax) {
+      const what = it.rent ?? 'wax';
+      if (it.rent === 'glider' && p.owned?.has('gear:glider')) return toast('You have a glider of your own! Off you go, the launch is west along the crest.');
+      const paid = await this.spendFlakes(p, it.price, `${m.shop}:${m.item}`);
+      if (!paid.ok) return toast(`That's ${it.price} Flakes, and you have ${paid.have}. Jobs and games pay.`);
+      const until = Math.max(now, this.rentalOf(p, what)) + it.ms;
+      this.setRental(p, what, until);
+      this.send(ws, { t: 'rented', what, until });
+      return toast(it.wax ? 'Waxed and buffed: your board runs a touch quicker for four hours.' : `Rented ${it.name.replace(/^Rent /, '')} for ${it.note}.${it.rent === 'glider' ? ' The launch is west along the crest from the Summit Hut.' : ''}`);
     }
     if (it.needs && !p.owned?.has(it.needs)) return toast("You haven't got a vest to mend. The Patrol sells them.");
     if (it.pad && p.pad >= PAD_MAX) return toast("Your vest's as good as new.");

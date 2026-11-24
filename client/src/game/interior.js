@@ -12,6 +12,7 @@ import { makeYeti, dress } from './yeti.js';
 import { Player } from './player.js';
 import { M, textTexture } from './world.js';
 import { mat } from './palette.js';
+import { COURSES, LIFT, LODGE, SUMMIT_HUT, LAUNCH } from '../../../shared/mountain.js';
 
 const R = 4.3; // the room's radius (in its own units: the whole room is then scaled up by S)
 const H = 3.95; // its height
@@ -73,6 +74,105 @@ function shell(g, colliders) {
   colliders.length = 0;
 }
 
+// a timber room (the Ski Lodge, the Summit Hut: lane L2): log walls under a low beamed roof and a plank floor, on the
+// same round footprint as an igloo (so walking about, the camera and the doorway all work the same)
+const CABIN_N = 14;
+const WALL = R * Math.cos(Math.PI / CABIN_N) - 0.06; // where things hang on the walls (inside the flat faces)
+function rod(g, a, b, r, name) {
+  const A = new THREE.Vector3(...a);
+  const B = new THREE.Vector3(...b);
+  const q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), B.clone().sub(A).normalize());
+  add(g, new THREE.CylinderGeometry(r, r, A.distanceTo(B), 6), name, new THREE.Matrix4().compose(A.clone().add(B).multiplyScalar(0.5), q, new THREE.Vector3(1, 1, 1)));
+}
+function cabinShell(g, colliders) {
+  const wallH = 2.9;
+  const roofH = 1.7;
+  add(g, flipped(new THREE.CylinderGeometry(R, R, wallH, CABIN_N, 1, true)), 'Wood', M(0, wallH / 2, 0), 0);
+  for (let k = 0; k < 7; k++) add(g, new THREE.TorusGeometry(WALL + 0.02, 0.07, 4, CABIN_N), 'WoodDark', M(0, 0.2 + k * 0.42, 0, Math.PI / CABIN_N, 1, 1, 1, Math.PI / 2), 0);
+  add(g, flipped(new THREE.ConeGeometry(R + 0.05, roofH, CABIN_N, 1, true)), 'WoodDark', M(0, wallH + roofH / 2, 0), 0);
+  for (let i = 0; i < 7; i++) {
+    const a = (i / 7) * TAU + 0.2;
+    rod(g, [Math.sin(a) * (WALL - 0.1), wallH - 0.05, Math.cos(a) * (WALL - 0.1)], [0, wallH + roofH - 0.25, 0], 0.09, 'Wood');
+  }
+  add(g, new THREE.CircleGeometry(R, CABIN_N).rotateX(-Math.PI / 2), 'Wood', M(0, 0.01, 0), 0);
+  for (let i = -3; i <= 3; i++) {
+    const half = Math.sqrt(Math.max(0, (WALL - 0.1) ** 2 - (i * 1.15) ** 2));
+    add(g, new THREE.BoxGeometry(0.035, 0.012, half * 2), 'WoodDark', M(i * 1.15, 0.02, 0), 0);
+  }
+  // the doorway out: dark, in a timber frame
+  add(g, new THREE.PlaneGeometry(1.5, 2.3), 'Ink', M(0, 1.15, WALL - 0.01, Math.PI), 0);
+  for (const sx of [-0.8, 0.8]) add(g, new THREE.BoxGeometry(0.14, 2.45, 0.14), 'WoodDark', M(sx, 1.22, WALL - 0.06));
+  add(g, new THREE.BoxGeometry(1.75, 0.16, 0.16), 'WoodDark', M(0, 2.42, WALL - 0.06));
+  // windows bright with the snow outside, and two lanterns
+  for (const a of [-1.2, 1.2]) {
+    const wx = Math.sin(a) * WALL;
+    const wz = Math.cos(a) * WALL;
+    add(g, new THREE.PlaneGeometry(1.0, 0.8), 'EmitWindow', M(wx, 1.75, wz, a + Math.PI), 0);
+    add(g, new THREE.BoxGeometry(1.15, 0.09, 0.08), 'WoodDark', M(wx, 1.75, wz, a + Math.PI));
+    add(g, new THREE.BoxGeometry(0.09, 0.92, 0.08), 'WoodDark', M(wx, 1.75, wz, a + Math.PI));
+  }
+  for (const [lx, lz] of [[-1.5, -0.4], [1.5, -0.4]]) {
+    add(g, new THREE.CylinderGeometry(0.015, 0.015, 0.9, 4), 'Ink', M(lx, wallH - 0.1, lz), 0);
+    add(g, new THREE.SphereGeometry(0.17, 12, 8), 'EmitWarm', M(lx, wallH - 0.62, lz), 0);
+    add(g, new THREE.ConeGeometry(0.22, 0.16, 8), 'RockDark', M(lx, wallH - 0.47, lz));
+  }
+  colliders.length = 0;
+}
+// something hung flat on a timber wall at angle a (0 is the doorway's side), at height y
+const onWall = (a, y) => M(Math.sin(a) * (WALL - 0.03), y, Math.cos(a) * (WALL - 0.03), a + Math.PI);
+
+// the mountain's trail map (the lodge and the hut): both courses, the lift and the launch, drawn on parchment
+function trailMap() {
+  const c = document.createElement('canvas');
+  c.width = 640;
+  c.height = 512;
+  const x = c.getContext('2d');
+  x.fillStyle = '#f3ead4';
+  x.fillRect(0, 0, 640, 512);
+  x.strokeStyle = '#8a6a3e';
+  x.lineWidth = 10;
+  x.strokeRect(5, 5, 630, 502);
+  const px = (wx) => 320 + wx * 2.1;
+  const py = (wz) => 470 + (wz + 120) * 2.0;
+  const line = (pts, color, width, dash = []) => {
+    x.strokeStyle = color;
+    x.lineWidth = width;
+    x.setLineDash(dash);
+    x.lineJoin = 'round';
+    x.beginPath();
+    pts.forEach(([wx, wz], i) => (i ? x.lineTo(px(wx), py(wz)) : x.moveTo(px(wx), py(wz))));
+    x.stroke();
+    x.setLineDash([]);
+  };
+  line(COURSES.descent.gates, '#2f6bd1', 9);
+  line(COURSES.downhill.gates, '#d9453d', 7);
+  line([[LIFT.base.x, LIFT.base.z], [LIFT.top.x, LIFT.top.z]], '#24324f', 4, [10, 8]);
+  line([[LAUNCH.x, LAUNCH.z], [LAUNCH.x, LAUNCH.z + LAUNCH.length]], '#8657da', 8);
+  const label = (text, wx, wz, color = '#24324f', size = 24) => {
+    x.font = `900 ${size}px Nunito, sans-serif`;
+    x.fillStyle = color;
+    x.textAlign = 'center';
+    x.fillText(text, px(wx), py(wz));
+  };
+  label('TRAIL MAP', 0, -322, '#8a6a3e', 34);
+  label('Summit Hut', SUMMIT_HUT.x + 32, SUMMIT_HUT.z + 2);
+  label('Glider launch', LAUNCH.x + 6, LAUNCH.z - 8, '#8657da');
+  label('Chairlift', LIFT.base.x - 22, -205, '#24324f', 20);
+  label('Frosty Descent', 72, -232, '#2f6bd1', 22);
+  label('Downhill', -66, -212, '#d9453d', 22);
+  label('Ski Lodge', LODGE.x + 26, LODGE.z + 6);
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  return t;
+}
+function framed(g, tex, matrix, w, h) {
+  const s = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshStandardMaterial({ name: 'Sign', map: tex }));
+  s.applyMatrix4(matrix);
+  s.userData.outline = 0;
+  g.add(s);
+  add(g, new THREE.BoxGeometry(w + 0.16, h + 0.16, 0.04), 'WoodDark', matrix.clone().multiply(M(0, 0, -0.03)));
+}
+
 // a point in front of a piece of furniture (its local +z), in the room
 const front = (x, z, ry, d) => [x + Math.sin(ry) * d, z + Math.cos(ry) * d];
 
@@ -124,6 +224,41 @@ function wardrobeCab(g, colliders, x, z, ry) {
   for (const sx of [-0.06, 0.06]) add(g, new THREE.SphereGeometry(0.04, 8, 6), 'Gold', at(sx, 1.1, 0.35), 0);
   colliders.push({ type: 'b', x, z, hw: 0.72, hd: 0.34, ry });
   SPOTS.push({ kind: 'wardrobe', x, z, ry: ry + Math.PI, use: front(x, z, ry, 1.1), label: 'Open the wardrobe' });
+}
+
+// a stone fireplace against the wall, a fire in it, a mantel (warm your hands at it)
+function fireplace(g, colliders, x, z, ry) {
+  const b = M(x, 0, z, ry);
+  const at = (px, py, pz) => b.clone().multiply(M(px, py, pz));
+  add(g, new THREE.BoxGeometry(2.2, 1.5, 0.9), 'Rock', at(0, 0.75, 0));
+  add(g, new THREE.BoxGeometry(1.2, 0.85, 0.1), 'Ink', at(0, 0.52, 0.42), 0);
+  add(g, new THREE.BoxGeometry(0.9, 0.5, 0.05), 'EmitWarm', at(0, 0.4, 0.45), 0);
+  for (const s of [-0.22, 0.22]) add(g, new THREE.CylinderGeometry(0.08, 0.08, 0.8, 6), 'WoodDark', at(0, 0.2, 0.3).multiply(M(s, 0, 0, 0, 1, 1, 1, 0, Math.PI / 2 + s)));
+  add(g, new THREE.BoxGeometry(2.5, 0.14, 1.0), 'WoodDark', at(0, 1.56, 0.05));
+  add(g, new THREE.BoxGeometry(1.1, 2.2, 0.7), 'Rock', at(0, 2.7, -0.1));
+  for (const s of [-0.7, 0.7]) add(g, new THREE.CylinderGeometry(0.09, 0.07, 0.24, 10), s < 0 ? 'Gold' : 'Teal', at(s, 1.75, 0.05));
+  colliders.push({ type: 'b', x, z, hw: 1.15, hd: 0.5, ry });
+  SPOTS.push({ kind: 'warm', x, z, ry: ry + Math.PI, use: front(x, z, ry, 1.35), label: 'Warm up by the fire', say: 'Toasty! The fire warms you right through.' });
+}
+
+// a counter along its local x, served from behind, customers at its front (+z); key: whose menu it opens
+function counter(g, colliders, x, z, ry, key, label, len = 2.2, goods = ['Orange', 'Gold', 'Red']) {
+  const b = M(x, 0, z, ry);
+  const at = (px, py, pz) => b.clone().multiply(M(px, py, pz));
+  add(g, new THREE.BoxGeometry(len, 1.0, 0.75), 'Wood', at(0, 0.5, 0));
+  add(g, new THREE.BoxGeometry(len + 0.1, 0.08, 0.85), 'WoodDark', at(0, 1.04, 0));
+  goods.forEach((col, i) => add(g, new THREE.CylinderGeometry(0.11, 0.09, 0.22, 10), col, at(-len / 3 + (i * len) / 3, 1.19, -0.12)));
+  colliders.push({ type: 'b', x, z, hw: len / 2 + 0.05, hd: 0.42, ry });
+  SPOTS.push({ kind: 'counter', key, x, z, ry: ry + Math.PI, use: front(x, z, ry, 0.95), label });
+}
+
+// boards and skis leaning on the wall behind the rental desk
+function boardRack(g, colliders, x, z, ry) {
+  const b = M(x, 0, z, ry);
+  const at = (px, py, pz, rz = 0) => b.clone().multiply(M(px, py, pz, 0, 1, 1, 1, 0, rz));
+  add(g, new THREE.BoxGeometry(1.9, 0.08, 0.3), 'WoodDark', at(0, 0.2, 0));
+  ['Teal', 'Purple', 'Red', 'Gold', 'Lime'].forEach((col, i) => add(g, new THREE.BoxGeometry(0.28, 1.55, 0.05), col, at(-0.76 + i * 0.38, 0.95, 0.06, 0.08)));
+  colliders.push({ type: 'b', x, z, hw: 0.95, hd: 0.2, ry });
 }
 
 function rug(g, color = 'Red') {
@@ -230,6 +365,42 @@ const ROOMS = {
     sign(g, [{ text: `Plot ${spec.id}`, size: 120, y: 80 }, { text: 'empty, and for sale soon', size: 64, y: 190, color: '#ffd27a' }], M(0, 1.6, -R + 0.45), 2.6, 1.0, { w: 1024, h: 300, bg: '#24324f' });
     add(g, new THREE.BoxGeometry(0.12, 1.2, 0.12), 'WoodDark', M(0, 0.6, -R + 0.5));
   },
+  // the Ski Lodge (lane L2): a stone fireplace with armchairs, Chef Fondue's café counter, the rental desk with its
+  // boards, a table, today's best times on the courses and the trail map
+  lodge(g, c, spec) {
+    rug(g, 'Red');
+    fireplace(g, c, 0, -3.3, 0);
+    const face = (x, z) => Math.atan2(0 - x, -3.3 - z);
+    armchair(g, c, -1.45, -1.45, face(-1.45, -1.45), 'Red');
+    armchair(g, c, 1.45, -1.45, face(1.45, -1.45), 'Teal');
+    counter(g, c, -2.75, 0.5, Math.PI / 2, 'lodge', 'The Lodge café: something hot?', 2.0);
+    shelf(g, c, -3.62, 0.5, Math.PI / 2, ['Orange', 'Gold', 'Red', 'Ice']);
+    counter(g, c, 2.75, 0.5, -Math.PI / 2, 'rental', 'The rental desk: boards, skis and gliders', 2.0, ['Teal', 'Purple', 'Lime']);
+    boardRack(g, c, 3.62, 0.5, -Math.PI / 2);
+    table(g, c, -1.5, 2.3, null, [0.3, 2.4], 'Red');
+    const rows = spec.board?.length ? spec.board : [{ course: 'Frosty Descent', line: 'No runs yet today' }, { course: 'Downhill', line: 'No runs yet today' }];
+    const lines = [{ text: "Today's best", size: 74, y: 70, color: '#ffd27a' }];
+    rows.slice(0, 2).forEach((r, i) => {
+      lines.push({ text: r.course, size: 56, y: 160 + i * 150, color: '#7cd8ff' });
+      lines.push({ text: r.line, size: 48, y: 220 + i * 150 });
+    });
+    sign(g, lines, onWall(Math.PI + 0.72, 1.85), 1.7, 1.15, { w: 768, h: 520, bg: '#24324f' });
+    framed(g, trailMap(), onWall(Math.PI - 0.72, 1.85), 1.6, 1.28);
+    sign(g, [{ text: 'Ski Lodge', size: 120, y: 92 }, { text: 'café · rentals · a warm fire', size: 60, y: 200, color: '#ffd27a' }], onWall(0.62, 2.45), 1.6, 0.48, { w: 1024, h: 300, bg: '#24324f' });
+  },
+  // the Summit Hut (lane L2): Peaks's shop (cocoa, snacks, board wax, gliders), a stove, an armchair by the window,
+  // the trail map, and the way to the glider launch
+  hut(g, c) {
+    rug(g, 'Teal');
+    counter(g, c, 0, -2.5, 0, 'summit', 'The Summit Shop: cocoa, snacks, wax and gliders', 2.4, ['Orange', 'Lime', 'Purple']);
+    shelf(g, c, -1.25, -3.6, 0, ['Gold', 'Red', 'Teal', 'Ice']);
+    shelf(g, c, 1.25, -3.6, 0, ['Purple', 'Lime', 'Orange', 'Pink']);
+    stove(g, c, -2.9, 0.4, Math.PI / 2);
+    armchair(g, c, 2.4, 0.9, -2.2, 'Purple');
+    framed(g, trailMap(), onWall(-Math.PI / 2 - 0.15, 1.8), 1.4, 1.12);
+    sign(g, [{ text: 'Summit Shop', size: 110, y: 90 }, { text: 'the highest shop in the valley', size: 56, y: 195, color: '#ffd27a' }], onWall(Math.PI, 2.45), 1.6, 0.48, { w: 1024, h: 300, bg: '#24324f' });
+    sign(g, [{ text: 'Glider launch', size: 96, y: 90 }, { text: 'out of the door and west along the crest', size: 50, y: 190, color: '#ffd27a' }], onWall(0.55, 2.3), 1.3, 0.4, { w: 1024, h: 300, bg: '#3b2f57' });
+  },
   shop(g, c, spec) {
     rug(g, 'Purple');
     add(g, new THREE.BoxGeometry(3.0, 1.0, 0.8), 'Wood', M(0, 0.5, -1.6));
@@ -244,7 +415,7 @@ const ROOMS = {
 };
 
 // the shops with something to sell (the rest open later)
-export const OPEN_SHOPS = new Set(['estates', 'garage', 'outfits', 'cafe', 'clinic', 'patrol']); // (the last three: shared/health.js COUNTERS)
+export const OPEN_SHOPS = new Set(['estates', 'garage', 'outfits', 'cafe', 'clinic', 'patrol', 'lodge', 'rental', 'summit']); // (the last three: shared/health.js COUNTERS)
 
 // a pretend keyboard that walks you forward (walking yourself in through the door and back out)
 const FORWARD = { axis: () => ({ x: 0, y: 1 }), consume: () => false, running: () => false };
@@ -331,7 +502,7 @@ export class Interior {
     this.spec = spec;
     if (this.room) this.scene.remove(this.room);
     this.room = new THREE.Group();
-    shell(this.room, this.colliders);
+    (spec.shell === 'cabin' ? cabinShell : shell)(this.room, this.colliders);
     SPOTS = [];
     (ROOMS[spec.room] ?? ROOMS.home)(this.room, this.colliders, spec);
     applyToon(this.room);
@@ -408,15 +579,16 @@ export class Interior {
       r.position.set(spot.use[0], 0, spot.use[1]);
       r.rotation.set(0, spot.ry, 0);
       pl.to('warm', { fade: 0.25 });
-      this.hooks.say?.('Toasty. The stove warms you right through.');
+      this.hooks.say?.(spot.say ?? 'Toasty. The stove warms you right through.');
     } else if (spot.kind === 'counter') {
       r.position.set(spot.use[0], 0, spot.use[1]);
       r.rotation.set(0, spot.ry, 0);
       pl.to('idle', { fade: 0.2 });
-      if (OPEN_SHOPS.has(this.spec?.key)) {
+      const key = spot.key ?? this.spec?.key;
+      if (OPEN_SHOPS.has(key)) {
         this.seat = { spot, t: 0 };
-        this.mirror = this.spec.key === 'outfits'; // the changing room has a mirror
-        this.hooks.onCounter?.(this.spec);
+        this.mirror = key === 'outfits'; // the changing room has a mirror
+        this.hooks.onCounter?.({ ...this.spec, key });
       } else this.hooks.say?.(`The ${this.spec?.name ?? 'shop'} opens soon. Come back later!`);
       if (!this.seat) return;
     } else if (spot.kind === 'wardrobe') {

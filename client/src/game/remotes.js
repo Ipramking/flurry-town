@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { makeYeti, dress, Animator } from './yeti.js';
 import { tintFur, applyToon } from '../toon.js';
 import { gearModel } from './board.js';
+import { wingModel } from './glider.js';
 import { standDrop } from './player.js';
 
 const SEATED_ANIMS = new Set(['ride', 'rideidle', 'sled', 'sledidle', 'mount', 'dismount', 'sitdown', 'standup', 'sit', 'chair', 'chairsit', 'chairup']);
@@ -122,10 +123,10 @@ export class Remotes {
   }
 
   snapshot(list, now) {
-    for (const [id, x, z, ry, a, g] of list) {
+    for (const [id, x, z, ry, a, g, y] of list) {
       const r = this.map.get(id);
       if (!r) continue;
-      r.buf.push({ t: now, x, z, ry, a, g });
+      r.buf.push({ t: now, x, z, ry, a, g, y }); // y: only while they glide (lane L4)
       if (r.buf.length > 8) r.buf.shift();
     }
   }
@@ -199,6 +200,7 @@ export class Remotes {
       const onFoot = r.lod === 'near' && !r.gearKind && !SEATED_ANIMS.has(s1.a);
       root.position.set(rx, this.groundAt(rx, rz) - (onFoot ? standDrop(this.groundAt, rx, rz) : 0), rz);
       root.rotation.y = lerpAngle(s0.ry, s1.ry, k);
+      if (s1.a === 'glide' && s1.y != null) root.position.y = (s0.y ?? s1.y) + (s1.y - (s0.y ?? s1.y)) * k; // up in the air
       const speed = s1.t > s0.t ? Math.hypot(s1.x - s0.x, s1.z - s0.z) / ((s1.t - s0.t) / 1000) : 0;
       if (s1.a === 'walk') r.anim.to('walk', { timeScale: Math.max(0.5, speed / 2) });
       else if (s1.a === 'run') r.anim.to('run', { timeScale: Math.max(0.66, speed / 5) });
@@ -209,7 +211,7 @@ export class Remotes {
       // on the slopes: their board (or skis) under their feet
       if ((s1.g ?? null) !== (r.gearKind ?? null)) {
         if (r.gearMesh) root.remove(r.gearMesh);
-        r.gearMesh = s1.g ? gearModel({ kind: s1.g, color: 'Wood' }, mat) : null;
+        r.gearMesh = s1.g === 'glider' ? wingModel('Teal') : s1.g ? gearModel({ kind: s1.g, color: 'Wood' }, mat) : null;
         if (r.gearMesh) {
           applyToon(r.gearMesh);
           root.add(r.gearMesh);

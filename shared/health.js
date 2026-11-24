@@ -40,8 +40,43 @@ export const COUNTERS = {
     keeper: 'Chief Hailey',
     line: 'Heading out past the fence? Patrol-issue padding takes the sting out of it.',
     items: {
-      vest: { name: 'Padded vest', price: 120, sku: 'gear:vest' },
+      vest: { name: 'Padded vest', price: 120, sku: 'gear:vest', note: 'soaks up half of every hit' },
       mend: { name: 'Mend my vest', price: 20, pad: PAD_MAX, needs: 'gear:vest' },
+    },
+  },
+  // Mount Frosty (lane L3): the Ski Lodge's café and rental desk, and the Summit Shop at the top. Rentals last a
+  // while (ms); wax makes your board a little quicker for the rest of the day
+  lodge: {
+    name: 'Lodge café',
+    keeper: 'Chef Fondue',
+    line: 'Ooh la la, a hungry skier! Fondue? Soup? Something to warm the toes?',
+    items: {
+      cocoa: { name: 'Hot cocoa', price: 4, hp: 10, warmth: 30 },
+      pancakes: { name: 'Stack of pancakes', price: 5, hp: 25 },
+      fondue: { name: 'Cheese fondue', price: 10, hp: 50, warmth: 20 },
+      chili: { name: 'Mountain chili', price: 14, hp: 70, warmth: 25 },
+    },
+  },
+  rental: {
+    name: 'Rental desk',
+    keeper: 'Penny',
+    line: 'Boards, skis and gliders, by the hour. What are we riding today?',
+    items: {
+      board: { name: 'Rent a pro board', price: 8, rent: 'gear:board-pro', ms: 60 * 60000, note: 'an hour' },
+      skis: { name: 'Rent skis', price: 6, rent: 'gear:skis', ms: 60 * 60000, note: 'an hour' },
+      glider: { name: 'Rent a glider', price: 10, rent: 'glider', ms: 30 * 60000, note: 'half an hour' },
+    },
+  },
+  summit: {
+    name: 'Summit Shop',
+    keeper: 'Peaks',
+    line: 'Welcome to the top! Cocoa, snacks, wax for your board, and gliders for the brave.',
+    items: {
+      cocoa: { name: 'Hot cocoa', price: 5, hp: 10, warmth: 30 },
+      trailmix: { name: 'Trail mix', price: 4, hp: 20 },
+      wax: { name: 'Board wax', price: 12, wax: true, ms: 4 * 3600000, note: 'a little quicker on the runs for four hours' },
+      glider: { name: 'Rent a glider', price: 10, rent: 'glider', ms: 30 * 60000, note: 'half an hour' },
+      own: { name: 'A glider of your own', price: 400, sku: 'gear:glider', note: 'fly whenever you like' },
     },
   },
 };
@@ -52,6 +87,6 @@ export function itemLabel(it) {
   if (it.hp) bits.push(it.hp >= HP_MAX ? 'full Health' : `+${it.hp} Health`);
   if (it.warmth) bits.push(it.warmth >= 100 ? 'full Warmth' : `+${it.warmth} Warmth`);
   if (it.pad) bits.push('padding like new');
-  if (it.sku) bits.push('soaks up half of every hit');
+  if (it.note) bits.push(it.note);
   return `${it.name} (${bits.join(', ')}) · ${it.price} Flakes`;
 }

@@ -2,6 +2,7 @@
 // Pure data and functions (no I/O) so lines and missions can be tested without a server.
 // Standing (how an NPC feels about a player) comes from the Ledger; long memories come from Engram (memory.js).
 import { FLAKE_SPOTS, LAMP_SPOTS } from './townmap.js';
+import { POSTS } from '../../shared/mountain.js';
 
 // Yetis wander the town (they were the bots); snowmen stay at their posts. `at` = [x, z, facing].
 export const NPCS = [
@@ -30,6 +31,16 @@ export const NPCS = [
   { key: 'coco', name: 'Coco', kind: 'snowman', hat: 'beanie', scarf: '38bdf8', at: [-9.3, -2.4, 1.32], role: 'cocoa stand', about: "I run the cocoa stand!", tic: 'Hiii!', jobs: ['cocoa'], voice: 'bubbly and obsessed with hot cocoa' },
   { key: 'bucket', name: 'Old Bucket', kind: 'snowman', hat: 'bucket', scarf: '8ce04f', at: [-24.85, -10.55, 1.169], role: 'Games Hall host', about: "I run the Games Hall with young Pebble. Seen many an avalanche, I have.", tic: 'Eh?', jobs: ['dash'], voice: 'a very old snowman who has seen many avalanches and now runs the Games Hall' },
   { key: 'muffin', name: 'Muffin', kind: 'snowman', hat: 'earmuffs', scarf: 'e58bd3', at: [-5.6, 16.5, 2.8], role: 'lamplighter', about: "I light the lanterns... when I'm brave enough.", tic: 'Oh! Um...', jobs: ['lanterns', 'lost'], voice: 'shy and a little afraid of the dark' },
+  // Mount Frosty's staff (lane L1): they live in the Ski Lodge and the Summit Hut and work the mountain by day
+  { key: 'chip', name: 'Chip', kind: 'yeti', fur: 'e8761c', acc: ['beanie'], role: 'chairlift (bottom)', about: 'I run the chairlift. Bar down, hold on, enjoy the view!', tic: 'Bar down!', jobs: [], voice: 'a chirpy lift operator who loves safety rules and terrible lift puns' },
+  { key: 'tilly', name: 'Tilly', kind: 'yeti', fur: '38bdf8', acc: ['earmuffs'], role: 'chairlift (top)', about: 'I help everyone off at the top. Mind the ramp!', tic: 'Mind the ramp!', jobs: [], voice: 'calm and cheerful, a bit windswept from working at the top of the mountain' },
+  { key: 'coach', name: 'Coach Powder', kind: 'yeti', fur: 'f4c84a', acc: ['goggles'], role: 'ski school', about: "Knees bent, eyes up, and you'll fly down that mountain.", tic: 'Knees bent!', jobs: ['dash'], voice: 'an upbeat sports coach who believes in everyone and loves a pep talk' },
+  { key: 'ridge', name: 'Ridge', kind: 'yeti', fur: '5c6c88', acc: ['backpack'], role: 'mountain guide', about: 'I know every path on Mount Frosty. Ask me the way anywhere.', tic: 'This way!', jobs: [], voice: 'a seasoned mountain guide, calm, full of stories about the peaks and the weather' },
+  { key: 'mitts', name: 'Medic Mitts', kind: 'yeti', fur: 'd9453d', acc: ['scarf'], role: 'ski patrol', about: "Had a tumble? I'll patch you up. Ski patrol, at your service.", tic: 'Easy does it!', jobs: [], voice: 'a brave and kind ski-patrol medic who fusses about helmets' },
+  { key: 'fondue', name: 'Chef Fondue', kind: 'yeti', fur: 'eef3fa', acc: ['beanie'], role: 'Ski Lodge chef', about: 'Melted cheese fixes everything. Come in and warm up!', tic: 'Ooh la la!', jobs: ['cocoa'], voice: 'a theatrical chef who is passionate about melted cheese and hot soup' },
+  { key: 'peaks', name: 'Peaks', kind: 'yeti', fur: '1da78c', acc: ['shades'], role: 'Summit Shop', about: 'The highest shop in the valley. Cocoa, snacks, board wax and gliders!', tic: 'Up here!', jobs: [], voice: 'a chatty shopkeeper who never gets tired of the view from the top' },
+  { key: 'gale', name: 'Captain Gale', kind: 'yeti', fur: '8657da', acc: ['goggles'], role: 'glider instructor', about: 'The sky is just a slope with no snow on it. Fancy a flight?', tic: "Wind's good!", jobs: [], voice: 'a dashing glider pilot who talks about wind, thermals and soft landings' },
+  { key: 'flagg', name: 'Starter Flagg', kind: 'snowman', hat: 'tophat', scarf: 'f4c84a', at: POSTS.start, role: 'the starter', about: 'Three, two, one, GO! I never get tired of it.', tic: 'On your marks!', jobs: [], voice: 'a race starter who counts everything down and announces records' },
 ];
 export const NPC = Object.fromEntries(NPCS.map((n) => [n.key, n]));
 

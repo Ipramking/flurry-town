@@ -2,6 +2,7 @@
 // and the organisations they belong to. Their days run on the world's clock (shared/events.js: real time), so the
 // server decides where they are and every client sees the same. Their words and jobs are server/src/npcs.js.
 import { SERVICES, HOMES, CABINS, CAMPS, PLAZA_R } from './village.js';
+import { POSTS, LODGE_DOOR, HUT_DOOR } from './mountain.js';
 
 const R = 4.5; // an igloo's dome (game/igloos.js)
 
@@ -14,6 +15,7 @@ export function doorOf(site, out = 0.8) {
 const service = (key) => SERVICES.find((s) => s.key === key);
 const homeOf = (key) => HOMES.find((h) => h.npc === key);
 
+const POST_LABELS = { liftBase: 'the chairlift', liftTop: 'the top of the chairlift', lodge: 'the Ski Lodge', lessons: 'the ski school', trailhead: 'the trail map', patrol: 'the Finish Tower', hut: 'the Summit Hut', launch: 'the glider launch', start: 'the start gate' };
 // a place: { x, z, door (can go inside), area (m to potter about in), label }. Someone working at a building stands
 // beside its door, not on the doorstep (so they never block it)
 const at = (site, label) => {
@@ -29,6 +31,10 @@ export const PLACES = {
   ...Object.fromEntries(SERVICES.map((s) => [s.key, at(s, s.title)])),
   ...Object.fromEntries(CABINS.map(([x, z, face], i) => [`cabin${i}`, { x: x + Math.sin(face) * 3.4, z: z + Math.cos(face) * 3.4, ry: face + Math.PI, door: true, area: 3, out: true, label: 'the cabin' }])),
   ...Object.fromEntries(CAMPS.map(([x, z], i) => [`camp${i}`, { x: x + 2.6, z, door: false, area: 3, out: true, label: 'the campfire' }])),
+  // Mount Frosty (lane L1): the staff's posts, and the Ski Lodge and Summit Hut they live in
+  ...Object.fromEntries(Object.entries(POSTS).map(([k, [x, z, ry]]) => [`mt_${k}`, { x, z, ry, door: false, area: k === 'trailhead' || k === 'lessons' ? 2.5 : 1.2, out: true, label: POST_LABELS[k] ?? k }])),
+  lodgeIn: { ...LODGE_DOOR, door: true, area: 1, out: true, label: 'the Ski Lodge' },
+  hutIn: { ...HUT_DOOR, door: true, area: 1, out: true, label: 'the Summit Hut' },
 };
 
 // who's who: home (a village home, or an Outskirts place), work, where they go at night if they stay out (owl)
@@ -53,6 +59,15 @@ export const TOWNSFOLK = {
   tundra: { home: 'cabin0', work: 'camp0', owl: 'camp0' },
   moss: { home: 'cabin1', work: 'cabin1' },
   fern: { home: 'cabin2', work: 'cabin2', owl: 'cabin2' },
+  // Mount Frosty's staff (lane L1): up at the Ski Lodge or the Summit Hut, at their posts from six till half past eight
+  chip: { home: 'lodgeIn', work: 'mt_liftBase' },
+  tilly: { home: 'hutIn', work: 'mt_liftTop' },
+  coach: { home: 'lodgeIn', work: 'mt_lessons' },
+  ridge: { home: 'lodgeIn', work: 'mt_trailhead' },
+  mitts: { home: 'lodgeIn', work: 'mt_patrol' },
+  fondue: { home: 'lodgeIn', work: 'mt_lodge' },
+  peaks: { home: 'hutIn', work: 'mt_hut' },
+  gale: { home: 'hutIn', work: 'mt_launch' },
 };
 export const HOSTS = new Set(['pebble', 'bucket']); // talk to them and they open the Games Hall's board
 

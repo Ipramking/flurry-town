@@ -12,6 +12,32 @@ export const FINISH = { x: 0, z: -126 }; // under the Finish Tower, on Frosty Ro
 export const SUMMIT_HUT = { x: 16, z: -295, ry: Math.PI }; // its door faces the start
 export const LODGE = { x: 26, z: -124, ry: -Math.PI / 2 }; // the ski lodge, by the road, its door facing it
 export const LIFT = { base: { x: -30, z: -121 }, top: { x: -30, z: -289 }, speed: 8, height: 7 }; // the chairlift
+// the glider launch (lane L4): a timber ramp on the crest west of the lift, running down the south face
+export const LAUNCH = { x: -95, z: -306, ry: 0, length: 15 };
+
+// in front of a mountain building's door: depth (its local z size), out (m past the wall), side (m along it)
+const doorFront = (b, depth, out = 0.8, side = 0) => ({
+  x: b.x + Math.sin(b.ry) * (depth / 2 + out) + Math.cos(b.ry) * side,
+  z: b.z + Math.cos(b.ry) * (depth / 2 + out) - Math.sin(b.ry) * side,
+  ry: b.ry,
+});
+export const LODGE_SIZE = [11, 7]; // width, depth (client/src/game/mountain.js builds them)
+export const HUT_SIZE = [8, 6];
+export const LODGE_DOOR = doorFront(LODGE, LODGE_SIZE[1]);
+export const HUT_DOOR = doorFront(SUMMIT_HUT, HUT_SIZE[1]);
+
+// where the mountain's staff work (lane L1): [x, z, facing]
+export const POSTS = {
+  liftBase: [LIFT.base.x + 3.2, LIFT.base.z + 2.6, Math.PI * 0.75], // Chip, at the bottom of the chairlift
+  liftTop: [LIFT.top.x + 3.2, LIFT.top.z - 2.6, Math.PI * 0.25], // Tilly, helping riders off at the top
+  lodge: [doorFront(LODGE, LODGE_SIZE[1], 1.2, 2.6).x, doorFront(LODGE, LODGE_SIZE[1], 1.2, 2.6).z, LODGE.ry], // Chef Fondue
+  lessons: [12, -116, -Math.PI / 2], // Coach Powder's ski school, between the finish and the lodge
+  trailhead: [-37, -116, Math.PI / 2], // Ridge the guide, by the trail map at the foot of the lift
+  patrol: [8, -120, Math.PI], // Medic Mitts, by the Finish Tower
+  hut: [doorFront(SUMMIT_HUT, HUT_SIZE[1], 1.2, 2.6).x, doorFront(SUMMIT_HUT, HUT_SIZE[1], 1.2, 2.6).z, SUMMIT_HUT.ry], // Peaks
+  launch: [LAUNCH.x - 4, LAUNCH.z + 1, 0], // Captain Gale, at the top of the launch ramp
+  start: [SUMMIT.x - 7, SUMMIT.z - 2, Math.PI / 2], // Starter Flagg (a snowman), by the start gate
+};
 
 // a course: gates [x, z] from the start to the finish (you ride between each gate's two flags), its width there
 export const COURSES = {
@@ -127,5 +153,7 @@ export function onRuns(x, z, pad = 0) {
   const t = Math.max(0, Math.min(1, (z - base.z) / (top.z - base.z)));
   if (Math.hypot(x - (base.x + (top.x - base.x) * t), z - (base.z + (top.z - base.z) * t)) < 5 + pad) return true;
   for (const p of [SUMMIT_HUT, LODGE, FINISH, LIFT.base, LIFT.top]) if (Math.hypot(x - p.x, z - p.z) < 14 + pad) return true;
+  // the glider launch and the first stretch below it (no trees in a glider's way off the ramp)
+  for (let k = 0; k <= 3; k++) if (Math.hypot(x - LAUNCH.x, z - (LAUNCH.z + k * 12)) < 12 + pad) return true;
   return false;
 }

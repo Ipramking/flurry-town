@@ -748,6 +748,16 @@ const CLIPS = [
   // on a sled: sat low, legs out in front, hands gripping the sides
   ['sled', 1.2, sledPose, true],
   // stopped on a snowmobile: sat up, looking about, the right hand resting on the knee
+  // hanging under a glider's wing (lane L4): hands on the control bar overhead, legs together, a gentle sway
+  [
+    'glide',
+    2.8,
+    (t) => {
+      const p = t * TAU;
+      return { ...stand(0), hipsPos: [0, HIPS_Y, 0], hips: [0.05 * S(p), 0, 0.04 * S(p + 1)], chest: [0.08, 0, 0], head: [-0.32, 0.14 * S(p), 0], ...sym({ upper_arm: [-2.85, 0, 0.32], forearm: [-0.2, 0, 0], thigh: [0.16 + 0.05 * S(p), 0, 0.03], shin: [0.22, 0, 0], foot: [0.4, 0, 0] }) };
+    },
+    true,
+  ],
   [
     'rideidle',
     4.0,

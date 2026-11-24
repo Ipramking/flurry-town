@@ -23,6 +23,8 @@ import { CampMethods } from './camps.js';
 import { VehicleMethods, VEH_HP } from './vehiclehp.js';
 import { HealthMethods } from './health.js';
 import { BelongingsMethods } from './belongings.js';
+import { GlideMethods } from './glide.js';
+import { GLIDE } from '../../shared/glider.js';
 import { HP_MAX } from '../../shared/health.js';
 import { seatsOf } from '../../shared/camps.js';
 import { FOES, SPAWNS as FOE_SPAWNS, BANDIT_CAMPS, LOOT, WARM_MAX, CLINIC_FEE, BANDIT_PINCH, RESPAWN_MS, SAFE_R } from '../../shared/wilds.js';
@@ -73,6 +75,7 @@ const MAX_SPEED = 9; // m/s, generous: running is 4.6
 const RIDE_SPEED = 28; // on a snowmobile or a sled (they top out near 24)
 const BOARD_SPEED = 37; // on a board or skis down Mount Frosty (they top out at 34: shared/mountain.js)
 const BOARDING = new Set(['board', 'grab', 'jump', 'hit']); // what a rider's moves say while boarding
+const GLIDE_SPEED = GLIDE.maxSpeed; // gliding off Mount Frosty (lane L4)
 const THROW_RANGE = 9;
 const FIX_NEEDED = 3; // seconds of hands-on work to rebuild a snowman (helpers add up)
 
@@ -221,7 +224,7 @@ export class TownRoom extends DurableObject {
     }
     if (this.ticks % 50 === 0) this.sweepLoot(now);
     const p = [];
-    for (const q of this.players.values()) p.push(q.g ? [q.id, r2(q.x), r2(q.z), r2(q.ry), q.a, q.g] : [q.id, r2(q.x), r2(q.z), r2(q.ry), q.a]);
+    for (const q of this.players.values()) p.push(q.y != null ? [q.id, r2(q.x), r2(q.z), r2(q.ry), q.a, q.g, r2(q.y)] : q.g ? [q.id, r2(q.x), r2(q.z), r2(q.ry), q.a, q.g] : [q.id, r2(q.x), r2(q.z), r2(q.ry), q.a]);
     for (const b of this.bots) p.push([b.id, r2(b.x), r2(b.z), r2(b.ry), b.a]);
     for (const s of this.snowmen) p.push([s.id, r2(s.x), r2(s.z), r2(s.ry), s.moving ? 'slide' : s.a]);
     for (const w of this.walkers ?? []) p.push([w.id, r2(w.x), r2(w.z), r2(w.ry), w.a]);
@@ -928,7 +931,8 @@ export class TownRoom extends DurableObject {
       const now = Date.now();
       const dist = Math.hypot(x - p.x, z - p.z);
       const dtm = Math.max(0.05, (now - p.lastMove) / 1000);
-      const limit = p.v ? RIDE_SPEED : BOARDING.has(m.a) ? BOARD_SPEED : MAX_SPEED;
+      const gliding = !!p.glide && m.a === 'glide';
+      const limit = p.v ? RIDE_SPEED : gliding ? GLIDE_SPEED : BOARDING.has(m.a) ? BOARD_SPEED : MAX_SPEED;
       if (dist / dtm > limit && dist > 1.5) return; // teleport/speed hack: ignore
       const r = Math.hypot(x, z);
       const k = r > WALK_RADIUS + 1 ? (WALK_RADIUS + 1) / r : 1;
@@ -938,7 +942,9 @@ export class TownRoom extends DurableObject {
       p.z = z * k;
       p.ry = Number(m.ry) || 0;
       p.a = ANIMS.has(m.a) ? m.a : 'idle';
-      p.g = BOARDING.has(p.a) && (m.g === 'board' || m.g === 'skis') ? m.g : null; // on the slopes: a board or skis (others see it)
+      p.g = BOARDING.has(p.a) && (m.g === 'board' || m.g === 'skis') ? m.g : gliding ? 'glider' : null; // on the slopes: a board or skis (others see it)
+      p.y = gliding && Number.isFinite(Number(m.y)) ? Number(m.y) : null; // in the air (others see you up there)
+      if (p.glide) this.glideMove(p, gliding);
       const ride = p.v && this.vehicles.get(p.v);
       if (ride && SEATED.has(p.a)) Object.assign(ride, { x: p.x, z: p.z, ry: p.ry }); // it goes where its rider goes (not while they climb on or off)
       p.lastMove = now;
@@ -955,6 +961,10 @@ export class TownRoom extends DurableObject {
       this.dismount(p, m);
     } else if (m.t === 'vehhit') {
       this.vehHit(ws, p, m);
+    } else if (m.t === 'launch') {
+      this.launchGlide(ws, p);
+    } else if (m.t === 'land') {
+      this.landGlide(ws, p, m);
     } else if (m.t === 'bring') {
       this.bringRide(ws, p, String(m.kind));
     } else if (m.t === 'fall') {
@@ -1118,6 +1128,7 @@ export class TownRoom extends DurableObject {
       foes: (this.foes ?? []).map((f) => this.foeLook(f)),
       loot: [...(this.loot?.values() ?? [])].map((b) => [b.id, b.x, b.z, b.kind]),
       warmth: Math.round(p.warmth),
+      rentals: this.rentalRows(p), // lane L3: what you've rented (and your board wax), till when
       hp: Math.round(p.hp ?? HP_MAX),
       pad: Math.round(p.pad ?? 0),
       fires: this.fireRows(),
@@ -1437,6 +1448,7 @@ export class TownRoom extends DurableObject {
     }
     const ride = this.fleetOf(key);
     if (ride && !ride.broken) choices.push(['borrow', ride.lentTo === p.id ? `About your ${ride.kind}...` : `Could I borrow your ${ride.kind}?`]);
+    choices.push(['way', 'Can you point me somewhere?']); // the client lists places and sets a route (lane L1)
     choices.push(['news', "What's the news?"]);
     if (!p.guest || p.flakes >= 5) choices.push(['gift', 'Give 5 Flakes']);
     choices.push(['bye', 'Bye!']);
@@ -1455,6 +1467,7 @@ export class TownRoom extends DurableObject {
       this.npcSay(key, text, mood, p);
       this.send(ws, { t: 'npc', npc: key, name: def.name, line: text, choices, mood });
     };
+    if (c === 'way') return; // directions are the client's (it knows the map)
     const q = this.quests.get(p.id);
     if (c === 'borrow') return this.borrow(ws, p, key, say);
     if (c === 'job') {
@@ -1946,3 +1959,4 @@ Object.assign(TownRoom.prototype, CampMethods); // campfires: server/src/camps.j
 Object.assign(TownRoom.prototype, VehicleMethods); // vehicle health: server/src/vehiclehp.js
 Object.assign(TownRoom.prototype, HealthMethods); // Health, falls, being run over, the counters: server/src/health.js
 Object.assign(TownRoom.prototype, BelongingsMethods); // borrowing, buying, remembering: server/src/belongings.js
+Object.assign(TownRoom.prototype, GlideMethods); // gliding off Mount Frosty: server/src/glide.js
