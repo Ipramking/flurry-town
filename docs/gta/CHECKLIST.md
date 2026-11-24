@@ -38,13 +38,13 @@ The owner said go on 2026-11-23. Order (README): A and B, then C, I, J, L, N, K,
 | J3 Minimap upgrade (route line, wider at speed; turning with you is a setting for H8) | [x] | [x] | [ ] |
 | J4 Directions (route on roads and paths, trail, turn hints) | [x] | [x] | [ ] |
 | J5 Auto-drive and auto-walk | [x] | [x] | [ ] |
-| J6 Call a taxi (moved to lane E: needs townsfolk drivers) | | | |
+| J6 Call a taxi (moved to lane E: needs townsfolk drivers) ([#50](https://github.com/Ipramking/flurry-town/issues/50)) | | | |
 | **K Wallet** | | | |
-| K1 Wallet app (connect, address, network, SUI balance) | [ ] | [ ] | [ ] |
-| K2 Your Flurry items | [ ] | [ ] | [ ] |
-| K3 NFT gallery on your igloo wall | [ ] | [ ] | [ ] |
+| K1 Wallet app (connect, address, network, SUI balance) ([#1](https://github.com/Ipramking/flurry-town/issues/1)) | [ ] | [ ] | [ ] |
+| K2 Your Flurry items ([#2](https://github.com/Ipramking/flurry-town/issues/2)) | [ ] | [ ] | [ ] |
+| K3 NFT gallery on your igloo wall ([#3](https://github.com/Ipramking/flurry-town/issues/3)) | [ ] | [ ] | [ ] |
 | ~~K4 Lofi holder perks~~ (dropped) | | | |
-| K5 Game activity with explorer links | [ ] | [ ] | [ ] |
+| K5 Game activity with explorer links ([#4](https://github.com/Ipramking/flurry-town/issues/4)) | [ ] | [ ] | [ ] |
 | ~~K6 Sponsored gas~~ (owner: no) | | | |
 | **L Mountain** | | | |
 | L1 Mountain staff with routines; directions from every townsfolk | [x] | [x] | [ ] |
@@ -155,23 +155,23 @@ The owner said go on 2026-11-23. Order (README): A and B, then C, I, J, L, N, K,
 | O11.2 One-click start | [ ] | [ ] | [ ] |
 | O11.3 A "What's on" board | [ ] | [ ] | [ ] |
 | **P Betting and buying power** | | | |
-| P1a What you can bet on | [ ] | [ ] | [ ] |
-| P1b Shared pools, 5% burned, live odds | [ ] | [ ] | [ ] |
-| P1c Flurry Tote booths and the phone Bets page | [ ] | [ ] | [ ] |
-| P1d Duels with held stakes | [ ] | [ ] | [ ] |
-| P1e Fair play (no betting on yourself, server results, anti-fixing) | [ ] | [ ] | [ ] |
-| P1f Limits (daily and per-bet caps, level gate, take a break, history) | [ ] | [ ] | [ ] |
-| P2a Gear with real stats, Basic to Legend | [ ] | [ ] | [ ] |
-| P2b Tuning and upgrades | [ ] | [ ] | [ ] |
-| P2c Consumables | [ ] | [ ] | [ ] |
-| P2d Open and Equal classes | [ ] | [ ] | [ ] |
+| P1a What you can bet on ([#33](https://github.com/Ipramking/flurry-town/issues/33)) | [ ] | [ ] | [ ] |
+| P1b Shared pools, 5% burned, live odds ([#34](https://github.com/Ipramking/flurry-town/issues/34)) | [ ] | [ ] | [ ] |
+| P1c Flurry Tote booths and the phone Bets page ([#35](https://github.com/Ipramking/flurry-town/issues/35)) | [ ] | [ ] | [ ] |
+| P1d Duels with held stakes ([#36](https://github.com/Ipramking/flurry-town/issues/36)) | [ ] | [ ] | [ ] |
+| P1e Fair play (no betting on yourself, server results, anti-fixing) ([#37](https://github.com/Ipramking/flurry-town/issues/37)) | [ ] | [ ] | [ ] |
+| P1f Limits (daily and per-bet caps, level gate, take a break, history) ([#38](https://github.com/Ipramking/flurry-town/issues/38)) | [ ] | [ ] | [ ] |
+| P2a Gear with real stats, Basic to Legend ([#39](https://github.com/Ipramking/flurry-town/issues/39)) | [ ] | [ ] | [ ] |
+| P2b Tuning and upgrades ([#40](https://github.com/Ipramking/flurry-town/issues/40)) | [ ] | [ ] | [ ] |
+| P2c Consumables ([#41](https://github.com/Ipramking/flurry-town/issues/41)) | [ ] | [ ] | [ ] |
+| P2d Open and Equal classes ([#42](https://github.com/Ipramking/flurry-town/issues/42)) | [ ] | [ ] | [ ] |
 | ~~P2e Real money~~ (owner: no) | | | |
 | **M Jobs** | | | |
-| M1 Every building staffed | [ ] | [ ] | [ ] |
-| M2 Player shift jobs | [ ] | [ ] | [ ] |
-| M3 Townsfolk asking for help | [ ] | [ ] | [ ] |
-| M4 Standing pays off (and organisation standing) | [ ] | [ ] | [ ] |
-| M5 Jobs app | [ ] | [ ] | [ ] |
+| M1 Every building staffed ([#5](https://github.com/Ipramking/flurry-town/issues/5)) | [ ] | [ ] | [ ] |
+| M2 Player shift jobs ([#6](https://github.com/Ipramking/flurry-town/issues/6)) | [ ] | [ ] | [ ] |
+| M3 Townsfolk asking for help ([#7](https://github.com/Ipramking/flurry-town/issues/7)) | [ ] | [ ] | [ ] |
+| M4 Standing pays off (and organisation standing) ([#8](https://github.com/Ipramking/flurry-town/issues/8)) | [ ] | [ ] | [ ] |
+| M5 Jobs app ([#9](https://github.com/Ipramking/flurry-town/issues/9)) | [ ] | [ ] | [ ] |
 | **C Health and HUD** | | | |
 | C1 Health and `hurt()` | [x] | [x] | [ ] |
 | C2 Healing (regen to 60, food, clinic, sleep) | [x] | [x] | [ ] |
@@ -182,40 +182,40 @@ The owner said go on 2026-11-23. Order (README): A and B, then C, I, J, L, N, K,
 | C7 Knocked out and caught screens | [x] | [x] | [ ] |
 | C8 Overhead bars | [x] | [x] | [ ] |
 | **G Gear and scuffles** | | | |
-| G1 Gear wheel and gear | [ ] | [ ] | [ ] |
-| G2 Aim with lock-on | [ ] | [ ] | [ ] |
-| G3 Melee combo | [ ] | [ ] | [ ] |
-| G4 Dodge roll | [ ] | [ ] | [ ] |
-| G5 Hit reactions | [ ] | [ ] | [ ] |
-| G6 Server rules | [ ] | [ ] | [ ] |
+| G1 Gear wheel and gear ([#15](https://github.com/Ipramking/flurry-town/issues/15)) | [ ] | [ ] | [ ] |
+| G2 Aim with lock-on ([#16](https://github.com/Ipramking/flurry-town/issues/16)) | [ ] | [ ] | [ ] |
+| G3 Melee combo ([#17](https://github.com/Ipramking/flurry-town/issues/17)) | [ ] | [ ] | [ ] |
+| G4 Dodge roll ([#18](https://github.com/Ipramking/flurry-town/issues/18)) | [ ] | [ ] | [ ] |
+| G5 Hit reactions ([#19](https://github.com/Ipramking/flurry-town/issues/19)) | [ ] | [ ] | [ ] |
+| G6 Server rules ([#20](https://github.com/Ipramking/flurry-town/issues/20)) | [ ] | [ ] | [ ] |
 | **D Heat and the Snow Patrol** | | | |
-| D1 Heat stars | [ ] | [ ] | [ ] |
-| D2 Patrol units by star level | [ ] | [ ] | [ ] |
-| D3 Losing them (search circle, hiding, Snow & Spray) | [ ] | [ ] | [ ] |
-| D4 Caught (fine, the Cooler) | [ ] | [ ] | [ ] |
-| D5 Patrol post and the Chief's bounties | [ ] | [ ] | [ ] |
-| D6 Fair play rules | [ ] | [ ] | [ ] |
+| D1 Heat stars ([#21](https://github.com/Ipramking/flurry-town/issues/21)) | [ ] | [ ] | [ ] |
+| D2 Patrol units by star level ([#22](https://github.com/Ipramking/flurry-town/issues/22)) | [ ] | [ ] | [ ] |
+| D3 Losing them (search circle, hiding, Snow & Spray) ([#23](https://github.com/Ipramking/flurry-town/issues/23)) | [ ] | [ ] | [ ] |
+| D4 Caught (fine, the Cooler) ([#24](https://github.com/Ipramking/flurry-town/issues/24)) | [ ] | [ ] | [ ] |
+| D5 Patrol post and the Chief's bounties ([#25](https://github.com/Ipramking/flurry-town/issues/25)) | [ ] | [ ] | [ ] |
+| D6 Fair play rules ([#26](https://github.com/Ipramking/flurry-town/issues/26)) | [ ] | [ ] | [ ] |
 | **E Streets** | | | |
-| E1 Traffic | [ ] | [ ] | [ ] |
-| E2 Pedestrians react | [ ] | [ ] | [ ] |
-| E3 Borrowing a ride, only by asking | [x] | [ ] | [ ] |
-| E4 Snow bus | [ ] | [ ] | [ ] |
-| E5 Garage ("Snow & Spray") | [ ] | [ ] | [ ] |
-| E6 Stands for the bus and the Patrol | [ ] | [ ] | [ ] |
+| E1 Traffic ([#27](https://github.com/Ipramking/flurry-town/issues/27)) | [ ] | [ ] | [ ] |
+| E2 Pedestrians react ([#28](https://github.com/Ipramking/flurry-town/issues/28)) | [ ] | [ ] | [ ] |
+| E3 Borrowing a ride, only by asking ([#29](https://github.com/Ipramking/flurry-town/issues/29)) | [x] | [ ] | [ ] |
+| E4 Snow bus ([#30](https://github.com/Ipramking/flurry-town/issues/30)) | [ ] | [ ] | [ ] |
+| E5 Garage ("Snow & Spray") ([#31](https://github.com/Ipramking/flurry-town/issues/31)) | [ ] | [ ] | [ ] |
+| E6 Stands for the bus and the Patrol ([#32](https://github.com/Ipramking/flurry-town/issues/32)) | [ ] | [ ] | [ ] |
 | **F Missions** | | | |
-| F1 Mission framework | [ ] | [ ] | [ ] |
+| F1 Mission framework ([#10](https://github.com/Ipramking/flurry-town/issues/10)) | [ ] | [ ] | [ ] |
 | F1b Pay rules: work checked by the server, story pays once, side-job cap 400 | [ ] | [ ] | [ ] |
-| F2 Story arcs (Gang, Patrol rookie, Snowglobe Rescue) | [ ] | [ ] | [ ] |
-| F3 Mission contacts in the phone (the phone itself is J1) | [ ] | [ ] | [ ] |
-| F4 Side jobs (taxi, plough, rescues, bounties, parcels) | [ ] | [ ] | [ ] |
-| F5 Golden Flakes, stunt jumps, photo spots | [ ] | [ ] | [ ] |
+| F2 Story arcs (Gang, Patrol rookie, Snowglobe Rescue) ([#11](https://github.com/Ipramking/flurry-town/issues/11)) | [ ] | [ ] | [ ] |
+| F3 Mission contacts in the phone (the phone itself is J1) ([#12](https://github.com/Ipramking/flurry-town/issues/12)) | [ ] | [ ] | [ ] |
+| F4 Side jobs (taxi, plough, rescues, bounties, parcels) ([#13](https://github.com/Ipramking/flurry-town/issues/13)) | [ ] | [ ] | [ ] |
+| F5 Golden Flakes, stunt jumps, photo spots ([#14](https://github.com/Ipramking/flurry-town/issues/14)) | [ ] | [ ] | [ ] |
 | F6 (moved to J2 to J5) | | | |
 | **H Refine** | | | |
-| H1 Plaza frame rate (before E) | [ ] | [ ] | [ ] |
-| H2 Vehicle radio | [ ] | [ ] | [ ] |
-| H3 Camera | [ ] | [ ] | [ ] |
-| H4 Animation pass | [ ] | [ ] | [ ] |
-| H5 Sound pass | [ ] | [ ] | [ ] |
+| H1 Plaza frame rate (before E) ([#43](https://github.com/Ipramking/flurry-town/issues/43)) | [ ] | [ ] | [ ] |
+| H2 Vehicle radio ([#44](https://github.com/Ipramking/flurry-town/issues/44)) | [ ] | [ ] | [ ] |
+| H3 Camera ([#45](https://github.com/Ipramking/flurry-town/issues/45)) | [ ] | [ ] | [ ] |
+| H4 Animation pass ([#46](https://github.com/Ipramking/flurry-town/issues/46)) | [ ] | [ ] | [ ] |
+| H5 Sound pass ([#47](https://github.com/Ipramking/flurry-town/issues/47)) | [ ] | [ ] | [ ] |
 | H6 Save carried items (moved to I3) | [ ] | [ ] | [ ] |
-| H7 Known gaps | [ ] | [ ] | [ ] |
-| H8 Settings menu | [ ] | [ ] | [ ] |
+| H7 Known gaps ([#48](https://github.com/Ipramking/flurry-town/issues/48)) | [ ] | [ ] | [ ] |
+| H8 Settings menu ([#49](https://github.com/Ipramking/flurry-town/issues/49)) | [ ] | [ ] | [ ] |

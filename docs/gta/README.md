@@ -78,8 +78,8 @@ The owner asked to share the workload. The house rules for everyone (people and 
   - P (betting and buying power);
   - H (refine).
 
-  Assign yourself, put your name in the checklist's Started column, branch from , and open a pull request into
-  .
+  Assign yourself, put your name in the checklist's Started column, branch from `dev`, and open a pull request into
+  `dev`.
 - **Claude carries on with:** L (the rest of the mountain), Q (the endless ice), N (the Frozen Lake) and O (the
   brainstorm).
 - **Already done:** A, B, C, I, J, and L1 to L4.
