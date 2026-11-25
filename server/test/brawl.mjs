@@ -53,16 +53,7 @@ for (let i = 0; i < 16; i++) {
 }
 const moved = mine();
 ok(Math.hypot(moved[1], moved[2]) < Math.hypot(start[1], start[2]) - 0.8, 'the server moves us from the stick');
-// a Belly Slide: hold the wind-up a moment (flag 128), then let go (flag 16)
-for (let i = 0; i < 12; i++) {
-  ws.send(JSON.stringify({ t: 'in', mx: 0, mz: 0, s: 0, b: 0, c: 1, p: 0 }));
-  await sleep(50);
-}
-const winding = mine() && mine()[6] & 128;
-ws.send(JSON.stringify({ t: 'in', mx: 0, mz: 0, s: 0, b: 0, c: 0, p: 0 }));
-const sliding = await until(() => mine() && mine()[6] & 16, 1500);
-ok(!!winding && !!sliding, 'a Belly Slide: wound up, then launched');
-await sleep(2700); // (its cooldown)
+// the Spin and the shove first: both on the spot (a Belly Slide that misses carries you on past, out of the ring)
 ws.send(JSON.stringify({ t: 'in', mx: 0, mz: 0, s: 0, b: 0, c: 0, p: 1 }));
 const spinning = await until(() => mine() && mine()[6] & 32, 1500);
 ok(!!spinning, 'a Spin');
@@ -76,6 +67,16 @@ for (let k = 0; k < 4 && !shoving; k++) {
   shoving = await until(() => mine() && mine()[6] & 1, 1200);
 }
 ok(!!shoving, `a shove (flags before each try: ${flagsSeen.join(', ')})`);
+await sleep(600);
+// a Belly Slide: hold the wind-up a moment (flag 128), then let go (flag 16)
+for (let i = 0; i < 12; i++) {
+  ws.send(JSON.stringify({ t: 'in', mx: 0, mz: 0, s: 0, b: 0, c: 1, p: 0 }));
+  await sleep(50);
+}
+const winding = mine() && mine()[6] & 128;
+ws.send(JSON.stringify({ t: 'in', mx: 0, mz: 0, s: 0, b: 0, c: 0, p: 0 }));
+const sliding = await until(() => mine() && mine()[6] & 16, 1500);
+ok(!!winding && !!sliding, 'a Belly Slide: wound up, then launched');
 // power-ups turn up on the ice
 await until(() => powersSeen.size > 0, 12000);
 ok(powersSeen.size > 0, `power-ups on the ice: ${[...powersSeen].join(', ')}`);

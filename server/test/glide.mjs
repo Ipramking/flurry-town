@@ -67,9 +67,14 @@ const staff = ['chip', 'tilly', 'coach', 'ridge', 'mitts', 'fondue', 'peaks', 'g
 const bots = new Map((P.welcome?.players ?? []).filter((p) => p.npc).map((p) => [p.npc, p]));
 ok(staff.every((k) => bots.has(k)), `the mountain's staff: ${staff.filter((k) => bots.has(k)).map((k) => bots.get(k).name).join(', ')}`);
 ok((P.welcome?.npcs ?? []).some((s) => s.npc === 'flagg'), 'Starter Flagg (a snowman) at the start gate');
-await sleep(1500);
 const galeId = bots.get('gale')?.id;
-const gale = (P.last() ?? []).find((e) => e[0] === galeId);
+// (if the test starts at night she's home at the Summit Hut: give her up to a minute to walk over to her post)
+let gale = null;
+for (let i = 0; i < 120; i++) {
+  await sleep(500);
+  gale = (P.last() ?? []).find((e) => e[0] === galeId);
+  if (gale && gale[4] !== 'inside' && Math.hypot(gale[1] - LAUNCH_TOP.x, gale[2] - LAUNCH_TOP.z) < 40) break;
+}
 ok(gale && gale[4] !== 'inside' && Math.hypot(gale[1] - LAUNCH_TOP.x, gale[2] - LAUNCH_TOP.z) < 40, `Captain Gale is out at the launch (${gale?.[1]}, ${gale?.[2]})`);
 
 // ---- 2) no glider, no flight; rent one
