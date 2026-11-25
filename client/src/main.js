@@ -24,6 +24,7 @@ import { Terrain } from './game/terrain.js';
 import { Forest } from './game/forest.js';
 import { Igloos } from './game/igloos.js';
 import { WalletApp } from './ui/wallet-app.js';
+import { Drifts } from './game/drifts.js';
 import { ShiftGame } from './ui/shift.js';
 import { suiWallets } from './sui/wallet.js';
 import { SKU, wearWith } from '../../shared/cosmetics.js';
@@ -170,6 +171,7 @@ async function boot() {
   const glider = new Glider(scene, groundAt, ui); // gliding off the crest (lane L4)
   const ice = new Ice(scene); // the frozen sea past the shore, and the endless ice (lane Q)
   const rink = new Rink(scene, groundAt); // Frostbite Rink on the Frozen Lake (lane N)
+  const drifts = new Drifts(scene, groundAt); // snowdrifts on the roads after a blizzard, for the plough (lane F4)
   town.colliders.push(...rink.colliders);
   const skates = new Skates(groundAt); // skating on the Frozen Lake (lane N3)
   const frostCup = new FrostCup(ui); // the Frost Cup: a minute of figure skating for the judges (lane N5)
@@ -908,6 +910,7 @@ async function boot() {
     for (const b of welcome.loot ?? []) wilds.addBag(b);
     if (typeof welcome.warmth === 'number') wilds.setWarmth(welcome.warmth, false);
     camps.setAll(welcome.fires);
+    drifts.setAll(welcome.drifts ?? []);
     camps.setLogs(welcome.logs ?? 0, player);
     for (const k of Object.keys(myPack)) delete myPack[k];
     Object.assign(myPack, welcome.pack ?? {});
@@ -1016,6 +1019,8 @@ async function boot() {
     missionLine();
     missionRoute();
   });
+  net.on('drifts', (m) => drifts.setAll(m.on ?? []));
+  net.on('drift', (m) => drifts.set(m.id, !!m.on));
   net.on('jobs', (m) => {
     hiring = m;
     if (phone.isOpen && phone.app === 'jobs') phone.render();
@@ -1567,6 +1572,7 @@ async function boot() {
     },
     guide, // lane J: directions, the big map and the phone
     walletApp, // lane K: the phone's Wallet app
+    drifts, // lane F4 (tests)
     get mission() {
       return mission; // lane F1 (tests)
     },

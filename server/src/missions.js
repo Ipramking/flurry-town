@@ -8,6 +8,7 @@ import { FOES } from '../../shared/wilds.js';
 import { WAYPOINTS, STATIC_OBSTACLES } from './townmap.js';
 import { NPC, TALK_RANGE, whereIs } from './npcs.js';
 import { SIDE_JOBS, sideJobsFrom } from '../../shared/sidejobs.js';
+import { PLOUGH_PAY } from '../../shared/plough.js';
 
 const r2 = (v) => Math.round(v * 100) / 100;
 const far = (a, x, z) => Math.hypot(a.x - x, a.z - z);
@@ -90,7 +91,7 @@ export const MissionMethods = {
     return Object.entries(MISSIONS)
       .filter(([id, def]) => def.giver === key && (def.side || !done.has(id)) && (def.needs ?? []).every((n) => done.has(n)))
       .map(([id]) => id)
-      .concat(sideJobsFrom(key).map((id) => `${id}@${key}`)); // the side jobs they hand out (lane F4)
+      .concat(sideJobsFrom(key).filter((id) => SIDE_JOBS[id].when?.({ drifts: this.drifts?.size ?? 0 }) ?? true).map((id) => `${id}@${key}`)); // the side jobs they hand out now (lane F4)
   },
 
   async startMission(ws, p, ask) {
@@ -113,11 +114,12 @@ export const MissionMethods = {
       const passengers = this.bots
         .filter((b) => !b.inside && !(b.talkUntil > now) && !b.follow && NPC[b.npc]?.kind === 'yeti' && b.npc !== giver && far(b, p.x, p.z) < 70)
         .map((b) => ({ npc: b.npc, name: NPC[b.npc].name, x: b.x, z: b.z }));
-      made = def.make({ rand: Math.random, giver, passengers });
+      made = def.make({ rand: Math.random, giver, passengers, drifts: this.drifts?.size ?? 0 });
       if (!made) return this.send(ws, { t: 'toast', text: 'Nobody needs that just now. Try again in a bit!' });
     }
     p.mission = { id, step: 0, checkpoint: 0, started: Date.now(), fails: 0, giver, def: made ? { ...def, ...made } : null };
     if (def.intro) this.send(ws, { t: 'toast', text: `${NPC[giver]?.name ?? 'Someone'}: "${def.intro}"` });
+    if (def.vehicle) this.lendTownRide(p, def.vehicle); // the plough, for the plough job (lane F4)
     this.enterStep(p);
   },
 
@@ -159,6 +161,10 @@ export const MissionMethods = {
       }
     }
     if (s.kind === 'bounty') m.got = 0;
+    if (s.kind === 'plough') {
+      m.got = 0;
+      m.pay = 0;
+    }
     if (s.kind === 'rescue') {
       m.patient = this.spawnPatient(p, s.from);
       m.carrying = false;
@@ -195,8 +201,8 @@ export const MissionMethods = {
     // where to point the player: who to talk to or deliver to, who to catch, or the place (an escort: where you're
     // taking them, not them)
     const target =
-      s.kind === 'talk' ? (s.npc === 'friend' ? null : { npc: s.npc }) : s.kind === 'escort' && !m.metUp ? { npc: s.npc } : s.kind === 'rescue' && !m.carrying ? { foe: m.patient } : s.kind === 'taxi' && !m.aboard ? { npc: s.npc } : s.kind === 'deliver' && s.to ? { npc: s.to } : s.kind === 'chase' ? { foe: m.foes?.[0] } : s.at ? { x: s.at[0], z: s.at[1] } : null;
-    this.send(p.ws, { t: 'mission', id: m.id, title: def.title, n: m.step + 1, of: def.steps.length, kind: s.kind, text: s.text, target, left: m.deadline ? Math.max(0, m.deadline - Date.now()) : null, lives: m.lives ?? null, count: s.kind === 'bounty' ? s.count : null, got: s.kind === 'bounty' ? (m.got ?? 0) : null, ...extra });
+      s.kind === 'talk' ? (s.npc === 'friend' ? null : { npc: s.npc }) : s.kind === 'escort' && !m.metUp ? { npc: s.npc } : s.kind === 'rescue' && !m.carrying ? { foe: m.patient } : s.kind === 'taxi' && !m.aboard ? { npc: s.npc } : s.kind === 'plough' ? this.ploughTarget(p) : s.kind === 'deliver' && s.to ? { npc: s.to } : s.kind === 'chase' ? { foe: m.foes?.[0] } : s.at ? { x: s.at[0], z: s.at[1] } : null;
+    this.send(p.ws, { t: 'mission', id: m.id, title: def.title, n: m.step + 1, of: def.steps.length, kind: s.kind, text: s.text, target, left: m.deadline ? Math.max(0, m.deadline - Date.now()) : null, lives: m.lives ?? null, count: s.kind === 'bounty' || s.kind === 'plough' ? s.count : null, got: s.kind === 'bounty' || s.kind === 'plough' ? (m.got ?? 0) : null, ...extra });
   },
 
   // every step, looked at four times a second
@@ -250,6 +256,15 @@ export const MissionMethods = {
         this.missionSend(p, { note: 'Got them! Now to the clinic, quick!' });
       }
       if (m.carrying && far(q, s.at[0], s.at[1]) <= (s.r ?? 5)) this.nextStep(p, 'Safe and warm at the clinic!');
+    } else if (s.kind === 'plough') {
+      // the roads came clear (melted, or someone else ploughed them): paid for what you did
+      if (!this.drifts?.size) return m.got ? this.nextStep(p, 'The roads are clear!') : this.quitMission(p, "The snow's gone: no ploughing needed.");
+      // on the plough now? point at the nearest drift (once, then as each is cleared)
+      const riding = this.vehicles.get(p.v)?.kind === 'plough';
+      if (riding !== !!m.riding) {
+        m.riding = riding;
+        this.missionSend(p);
+      }
     } else if (s.kind === 'taxi') {
       const b = this.bots.find((q) => q.npc === s.npc);
       if (!b) return this.failStep(p, 'Your passenger wandered off.');
@@ -447,6 +462,31 @@ export const MissionMethods = {
     p.mission.got = (p.mission.got ?? 0) + 1;
     if (p.mission.got >= (s.count ?? 1)) return this.nextStep(p, (s.count ?? 1) > 1 ? `That's all ${s.count}!` : 'Got them!');
     this.missionSend(p);
+  },
+
+  // the plough job (lane F4): each stretch cleared while you're on it pays (server/src/plough.js calls this)
+  ploughed(p, id) {
+    const s = p?.mission && this.step(p);
+    if (!s || s.kind !== 'plough') return;
+    const m = p.mission;
+    m.got = (m.got ?? 0) + 1;
+    m.pay = m.got * PLOUGH_PAY;
+    if (m.got >= s.count) return this.nextStep(p, `That's ${s.count} stretches clear! Bring the plough back to the garage.`);
+    this.missionSend(p);
+  },
+  // where the plough job points you: the plough (till you're on it), then the nearest drift
+  ploughTarget(p) {
+    const v = [...this.vehicles.values()].find((q) => q.kind === 'plough');
+    if (v && p.v !== v.id) return { x: Math.round(v.x * 10) / 10, z: Math.round(v.z * 10) / 10 };
+    const s = this.nearestDrift(p.x, p.z);
+    return s ? { x: s.x, z: s.z } : null;
+  },
+  // a town ride lent for a job (the plough): yours till you bring it back (the borrowing rules: lane I)
+  lendTownRide(p, kind) {
+    const v = [...this.vehicles.values()].find((q) => q.kind === kind);
+    if (!v) return;
+    Object.assign(v, { lentTo: p.id, lentName: p.name, lentUntil: Date.now() + 40 * 60 * 1000, lentWarned: false });
+    this.broadcast({ t: 'vehlend', id: v.id, to: p.id });
   },
 
   // a rescue (lane F4): a frozen yeti, huddled in the snow till you reach them, then following you (riding behind you

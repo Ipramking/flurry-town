@@ -28,6 +28,7 @@ import { BelongingsMethods } from './belongings.js';
 import { GlideMethods } from './glide.js';
 import { IceMethods } from './ice.js';
 import { MissionMethods } from './missions.js';
+import { PloughMethods } from './plough.js';
 import { MISSIONS } from '../../shared/missions.js';
 import { GLIDE } from '../../shared/glider.js';
 import { HP_MAX } from '../../shared/health.js';
@@ -214,6 +215,7 @@ export class TownRoom extends DurableObject {
       for (const p of this.players.values()) this.maybeAsk(p, now); // townsfolk asking for help (lane M3)
     }
     this.missionTick(now); // missions (lane F1)
+    this.ploughTick(now); // the plough clearing drifts (lane F4)
     for (const w of this.walkers ?? []) this.stepWalker(w, dt, now);
     for (const f of this.foes ?? []) this.stepFoe(f, dt, now);
     this.stepPatients(dt); // (lane F4)
@@ -839,6 +841,7 @@ export class TownRoom extends DurableObject {
     }
     if (ev.blizzard !== this.events.blizzard) {
       this.events.blizzard = ev.blizzard;
+      if (!ev.blizzard) this.driftAll(Date.now()); // the roads drift over (lane F4)
       if (ev.blizzard) this.npcSay('sleet', 'Hmph. A blizzard. Of course. Stay near the fires.', 'grumpy');
       this.broadcast({ t: 'event', name: 'blizzard', on: ev.blizzard ? 1 : 0 });
     }
@@ -1178,6 +1181,7 @@ export class TownRoom extends DurableObject {
       vehicles: [...this.vehicles.values()].map((v) => this.vehRow(v)),
       homes: this.homeRows(p),
       foes: (this.foes ?? []).map((f) => this.foeLook(f)),
+      drifts: [...(this.drifts ?? [])], // the roads still drifted after a blizzard (lane F4)
       loot: [...(this.loot?.values() ?? [])].map((b) => [b.id, b.x, b.z, b.kind]),
       warmth: Math.round(p.warmth),
       rentals: this.rentalRows(p), // lane L3: what you've rented (and your board wax), till when
@@ -2148,3 +2152,4 @@ Object.assign(TownRoom.prototype, BelongingsMethods); // borrowing, buying, reme
 Object.assign(TownRoom.prototype, GlideMethods); // gliding off Mount Frosty: server/src/glide.js
 Object.assign(TownRoom.prototype, IceMethods); // the frozen sea and the endless ice: server/src/ice.js
 Object.assign(TownRoom.prototype, MissionMethods); // missions, step by step: server/src/missions.js (lane F1)
+Object.assign(TownRoom.prototype, PloughMethods); // the town plough and the drifts: server/src/plough.js (lane F4)

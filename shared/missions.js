@@ -13,7 +13,7 @@
 // survive and defend need one). A mission: { title, giver, intro, steps, pay, side (a repeatable side job), needs }.
 import { STORIES } from './stories.js';
 
-export const STEP_KINDS = ['goto', 'talk', 'collect', 'deliver', 'escort', 'chase', 'race', 'survive', 'defend', 'bounty', 'rescue', 'taxi'];
+export const STEP_KINDS = ['goto', 'talk', 'collect', 'deliver', 'escort', 'chase', 'race', 'survive', 'defend', 'bounty', 'rescue', 'taxi', 'plough'];
 export const SIDE_DECAY = 0.75; // a side job pays a little less each repeat on the same day
 
 // story missions pay once (a replay is for fun); side jobs pay under the side-job cap, a quarter less each repeat today
@@ -42,6 +42,7 @@ export function badMission(def) {
     if (s.kind === 'bounty' && (!s.foe || !(s.count > 0 && s.count <= 10))) return bad('needs a foe kind and a count (1 to 10)');
     if (s.kind === 'rescue' && (!pt(s.from) || !pt(s.at))) return bad('needs from (where they are) and at (where to take them)');
     if (s.kind === 'taxi' && (!s.npc || !pt(s.at))) return bad('needs a passenger (npc) and at');
+    if (s.kind === 'plough' && !(s.count > 0 && s.count <= 80)) return bad('needs a count of stretches (1 to 80)');
     if (['chase', 'race', 'survive', 'defend', 'rescue', 'taxi'].includes(s.kind) && !(s.seconds > 0 && s.seconds <= 600)) return bad('needs seconds (up to 600)');
   }
   return null;

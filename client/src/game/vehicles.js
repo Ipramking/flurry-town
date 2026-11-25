@@ -107,7 +107,7 @@ export const PAINTS = ['Red', 'Jersey', 'Gold', 'Teal', 'Orange', 'Purple'];
 
 // a snowmobile, nose to +z: curved hood and cowling, windscreen, padded seat, a track with its wheels, two skis on
 // suspension arms, handlebars with hand guards (the grips stay where the rider's hands reach: GRIPS below)
-function snowmobile(paint = 'Red') {
+function snowmobile(paint = 'Red', blade = false) {
   const g = new Batcher(0.012);
   const nose = (z) => 1 - 0.36 * Math.min(1, Math.max(0, (z - 0.55) / 1.1)) ** 1.3; // narrower toward the nose
   // hood and cowling
@@ -180,6 +180,14 @@ function snowmobile(paint = 'Red') {
   part(g, tube([[-0.3, 0.66, -1.05], [-0.31, 0.8, -1.25], [0, 0.82, -1.36], [0.31, 0.8, -1.25], [0.3, 0.66, -1.05]], 0.022, 18), 'RockDark', null);
   part(g, new THREE.BoxGeometry(0.42, 0.08, 0.04), 'EmitWarm', M(0, 0.5, -1.37));
   part(g, rod([-0.3, 0.3, 1.0], [-0.34, 0.24, 1.3], 0.04), 'RockDark', null);
+  if (blade) {
+    // the town plough (lane F4): a big angled blade out front on two push arms, a steel edge, an amber beacon
+    part(g, new THREE.BoxGeometry(2.1, 0.62, 0.09), 'Orange', M(0, 0.42, 2.02, 0.22));
+    part(g, new THREE.BoxGeometry(2.12, 0.09, 0.13), 'RockDark', M(0, 0.12, 2.03, 0.22));
+    for (const s of [-1, 1]) part(g, rod([s * 0.32, 0.36, 1.42], [s * 0.6, 0.4, 1.95], 0.05), 'RockDark', null);
+    part(g, new THREE.BoxGeometry(0.2, 0.06, 0.2), 'RockDark', M(0, 1.0, 0.55));
+    part(g, new THREE.CylinderGeometry(0.09, 0.09, 0.14, 10), 'EmitWarm', M(0, 1.1, 0.55));
+  }
   return finish(g);
 }
 
@@ -212,7 +220,7 @@ function sled() {
 
 // the models on their own (the viewer shows them)
 export function vehicleModel(kind, paint) {
-  return kind === 'sled' ? sled() : snowmobile(paint);
+  return kind === 'sled' ? sled() : kind === 'plough' ? snowmobile('Gold', true) : snowmobile(paint);
 }
 
 // tilt to lie on the ground under a vehicle facing ry
@@ -374,7 +382,7 @@ export class Vehicles {
     const air = ride && v === ride.v && ride.air;
     const y = air ? ride.y : this.groundAt(v.x, v.z);
     // a snowmobile with someone on it idles with a little engine shake
-    const shake = v.kind === 'snowmobile' && (v.rider || this.traffic.has(v.id)) ? Math.sin(performance.now() * 0.07) * 0.006 : 0;
+    const shake = v.kind !== 'sled' && (v.rider || this.traffic.has(v.id)) ? Math.sin(performance.now() * 0.07) * 0.006 : 0;
     v.mesh.position.set(v.x, y + shake, v.z);
     v.mesh.rotation.set(v.pitch, v.ry, v.roll, 'YXZ');
     if (!air && this.tracks) {
@@ -446,7 +454,7 @@ export class Vehicles {
       v.mesh.visible = !!v.rider || !camPos || Math.hypot(v.x - camPos.x, v.z - camPos.z) < 140;
       if (v.mesh.visible) this.place(dt, v, ride);
       // a dented snowmobile's engine smokes (grey under 50, dark and thick under 25)
-      if (this.puffs && v.kind === 'snowmobile' && (v.hp ?? 100) < 50 && v.mesh.visible && (!camPos || Math.hypot(v.x - camPos.x, v.z - camPos.z) < 60)) {
+      if (this.puffs && v.kind !== 'sled' && (v.hp ?? 100) < 50 && v.mesh.visible && (!camPos || Math.hypot(v.x - camPos.x, v.z - camPos.z) < 60)) {
         v.smokeT = (v.smokeT ?? 0) - dt;
         if (v.smokeT <= 0) {
           const bad = v.hp < 25;
@@ -458,7 +466,7 @@ export class Vehicles {
       if (!v.rider) continue;
       const who = v.rider === myId ? me : remotes.map.get(v.rider);
       const name = who?.anim?.name;
-      if (who && RIDING.has(name) && (v.rider !== myId || ride.phase === 'go')) holdOn(who.yeti, v, IDLE.has(name) && v.kind === 'snowmobile' ? ['L'] : ['L', 'R']);
+      if (who && RIDING.has(name) && (v.rider !== myId || ride.phase === 'go')) holdOn(who.yeti, v, IDLE.has(name) && v.kind !== 'sled' ? ['L'] : ['L', 'R']);
     }
   }
 }
@@ -604,6 +612,7 @@ const RIDING = new Set(['ride', 'rideidle', 'sled', 'sledidle']);
 const HANDLING = {
   snowmobile: { rMin: 6.5, aLat: 11, grip: 7, back: 0.75 },
   sled: { rMin: 8, aLat: 9, grip: 4.5, back: 0.55 },
+  plough: { rMin: 9, aLat: 8, grip: 7.5, back: 0.7 }, // heavy: turns wide (lane F4)
 };
 const YAW_MAX = 1.3; // rad/s: even the tightest turn takes about 5 s to go right round
 const ICE_GRIP = 1.1; // the Frozen Lake: it slides

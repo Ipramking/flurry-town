@@ -7,10 +7,12 @@
 import { HOMES, SERVICES, GATES, PLAZA_R } from './village.js';
 import { doorOf } from './townsfolk.js';
 import { onRuns } from './mountain.js';
+import { PLOUGH_AT } from './plough.js';
 
 export const KINDS = {
   snowmobile: { name: 'snowmobile', max: 19, reverse: 4, seat: 0.95 },
   sled: { name: 'sled', max: 24, reverse: 0, seat: 0.32 },
+  plough: { name: 'plough', max: 13, reverse: 4, seat: 0.95 }, // the town plough (lane F4): slow, heavy, a big blade
 };
 
 export const MOUNT_RANGE = 3.2; // how close you need to be to hop on
@@ -44,11 +46,13 @@ function parkBeside(home) {
   return { x: d.x + rx * 3.6, z: d.z + rz * 3.6, ry: home.ry + Math.PI / 2 };
 }
 
+// (the town plough, lane F4: Sprocket's, kept outside the Powder Garage, only out on the plough job)
 // where each one lives: { id, kind, npc (its owner, a townsfolk key), npcName, lends, x, z, ry }
 export const SPAWNS = FLEET.map(([npc, kind, lends = true], i) => {
   const home = HOMES.find((h) => h.npc === npc);
   return { id: i + 1, kind, npc, npcName: home.owner, lends, ...parkBeside(home) };
 });
+SPAWNS.push({ id: SPAWNS.length + 1, kind: 'plough', npc: 'sprocket', npcName: 'Sprocket', lends: false, town: true, ...PLOUGH_AT });
 
 // a player's own vehicle keeps the same id every visit (from who owns it and what it is)
 export function vehicleId(addr, kind) {
