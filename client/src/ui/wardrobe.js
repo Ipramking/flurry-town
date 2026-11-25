@@ -1,6 +1,7 @@
 // The Wardrobe stall: try on furs and accessories, buy premium looks with Flakes. Bought looks are minted to the
 // buyer's Sui wallet as Cosmetic objects (the server pays the gas). Guests can try the free looks only.
 import { CATALOG, wearWith } from '../../../shared/cosmetics.js';
+import { priceAfter } from '../../../shared/standing.js';
 
 const FLAKE = '<svg viewBox="0 0 24 24" width="14" height="14"><g stroke="#7cd8ff" stroke-width="2.4" stroke-linecap="round"><path d="M12 2v20M3.3 7l17.4 10M3.3 17 20.7 7"/></g></svg>';
 
@@ -36,7 +37,8 @@ export class Wardrobe {
     return this.el.classList.contains('on');
   }
 
-  open({ look, owned, flakes, guest }) {
+  open({ look, owned, flakes, guest, off = 0 }) {
+    this.off = off; // a friend's discount at the Outfit Shop (lane M4)
     this.look = { fur: look.fur, acc: [...(look.acc ?? [])] };
     this.owned = new Set(owned);
     this.flakes = flakes ?? 0;
@@ -63,11 +65,16 @@ export class Wardrobe {
     return item.price === 0 || this.owned.has(item.sku);
   }
 
+  // the price the server will charge (a friend's discount: lane M4)
+  cost(item) {
+    return priceAfter(item.price, this.off);
+  }
+
   render() {
     this.el.querySelector('.wr-flakes b').textContent = String(this.flakes);
     const card = (it) => {
       const wearing = it.kind === 'fur' ? this.look.fur === it.item : this.look.acc.includes(it.item);
-      const state = this.has(it) ? (it.price ? 'Owned' : 'Free') : this.guest ? 'Wallet only' : this.confirm === it.sku ? `Buy for ${it.price}?` : `${FLAKE}${it.price}`;
+      const state = this.has(it) ? (it.price ? 'Owned' : 'Free') : this.guest ? 'Wallet only' : this.confirm === it.sku ? `Buy for ${this.cost(it)}?` : `${FLAKE}${this.cost(it)}`;
       const swatch = it.kind === 'fur' ? `<i class="sw" style="--c:#${it.item}"></i>` : `<i class="acc-ico ${it.item}"></i>`;
       return `<button class="wr-item${wearing ? ' on' : ''}${this.has(it) ? '' : ' locked'}${this.confirm === it.sku ? ' confirm' : ''} r${it.rarity}" data-sku="${it.sku}">${swatch}<span class="nm">${it.name}</span><span class="st">${state}</span></button>`;
     };
@@ -82,13 +89,13 @@ export class Wardrobe {
       if (this.guest) return this.say('Connect a Sui wallet to buy looks: they go in your wallet.', 'warn');
       if (this.confirm !== sku) {
         this.confirm = sku;
-        this.say(`${it.name} costs ${it.price} Flakes. Click again to buy.`);
+        this.say(`${it.name} costs ${this.cost(it)} Flakes. Click again to buy.`);
         return this.render();
       }
-      if (this.flakes < it.price) {
+      if (this.flakes < this.cost(it)) {
         this.confirm = null;
         this.render();
-        return this.say(`You need ${it.price - this.flakes} more Flakes. Collect them in town or win them in the games!`, 'warn');
+        return this.say(`You need ${this.cost(it) - this.flakes} more Flakes. Collect them in town or win them in the games!`, 'warn');
       }
       this.confirm = null;
       this.pending = sku;

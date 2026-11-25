@@ -4,6 +4,7 @@
 // do the rest. Mixed into TownRoom (server/src/town.js).
 import { HP_MAX, PAD_MAX, REGEN_TO, REGEN_AFTER_MS, COLD, FALL_SAFE, COUNTERS } from '../../shared/health.js';
 import { WARM_MAX } from '../../shared/wilds.js';
+import { priceAfter } from '../../shared/standing.js';
 
 export const HealthMethods = {
   // a newcomer: full Health; padding if they own a vest
@@ -143,11 +144,12 @@ export const HealthMethods = {
       if (it.sku === 'gear:glider' && p.owned?.has(it.sku)) toast('A glider of your own! The launch is just west of the chairlift, at the top.');
       return;
     }
+    const price = priceAfter(it.price, p.perks?.discounts?.[m.shop]); // a friend's price (lane M4)
     if (it.rent || it.wax) {
       const what = it.rent ?? 'wax';
       if (it.rent === 'glider' && p.owned?.has('gear:glider')) return toast('You have a glider of your own! Off you go: the launch is just west of the chairlift, at the top.');
-      const paid = await this.spendFlakes(p, it.price, `${m.shop}:${m.item}`);
-      if (!paid.ok) return toast(`That's ${it.price} Flakes, and you have ${paid.have}. Jobs and games pay.`);
+      const paid = await this.spendFlakes(p, price, `${m.shop}:${m.item}`);
+      if (!paid.ok) return toast(`That's ${price} Flakes, and you have ${paid.have}. Jobs and games pay.`);
       const until = Math.max(now, this.rentalOf(p, what)) + it.ms;
       this.setRental(p, what, until);
       this.send(ws, { t: 'rented', what, until });
@@ -155,8 +157,8 @@ export const HealthMethods = {
     }
     if (it.needs && !p.owned?.has(it.needs)) return toast("You haven't got a vest to mend. The Patrol sells them.");
     if (it.pad && p.pad >= PAD_MAX) return toast("Your vest's as good as new.");
-    const paid = await this.spendFlakes(p, it.price, `${m.shop}:${m.item}`);
-    if (!paid.ok && !it.kind) return toast(`That's ${it.price} Flakes, and you have ${paid.have}. Jobs and games pay.`);
+    const paid = await this.spendFlakes(p, price, `${m.shop}:${m.item}`);
+    if (!paid.ok && !it.kind) return toast(`That's ${price} Flakes, and you have ${paid.have}. Jobs and games pay.`);
     if (it.hp) p.hp = Math.min(HP_MAX, (p.hp ?? HP_MAX) + it.hp);
     if (it.warmth) {
       p.warmth = Math.min(WARM_MAX, (p.warmth ?? WARM_MAX) + it.warmth);

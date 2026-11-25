@@ -15,6 +15,7 @@ import { PLOTS, PLOT_SIZES } from '../../shared/village.js';
 import { SPIN_COST, SPINS_PER_DAY, PRIZES, TOTAL } from '../../shared/lucky.js';
 import { trophyInfo, HELPER_JOBS, FRIENDS, GAME_NAMES } from '../../shared/trophies.js';
 import { MAX_PICKS } from '../../shared/nft.js';
+import { priceAfter } from '../../shared/standing.js';
 
 export const DAILY_CAP = 600; // Flakes a wallet can earn per UTC day from jobs, games and loot
 export const ROOM_CAP = 30;
@@ -509,6 +510,11 @@ export class Ledger extends DurableObject {
   }
 
   // ---- NPCs
+  // every one of the townsfolk's standing with a player (lane M4: what standing pays off)
+  async standingAll(addr) {
+    return Object.fromEntries(this.sql.exec('SELECT * FROM npc_standing WHERE addr = ?', addr).toArray().map((r) => [r.npc, { helped: r.helped, hurt: r.hurt, gifts: r.gifts, missions: r.missions, met: r.met }]));
+  }
+
   async npcStanding(npc, addr) {
     const r = this.sql.exec('SELECT * FROM npc_standing WHERE npc = ? AND addr = ?', npc, addr).toArray()[0];
     return r ? { helped: r.helped, hurt: r.hurt, gifts: r.gifts, missions: r.missions, met: r.met, first: r.first_ms, last: r.last_ms, lastKind: r.last_kind } : null;
@@ -736,13 +742,15 @@ export class Ledger extends DurableObject {
 
   // buy something with Flakes: the price leaves the balance and it's yours. A look (shared/cosmetics.js) is also
   // minted to your wallet as a Cosmetic; gear from the Powder Garage (shared/shop.js) stays in the game's records
-  async buy(addr, name, sku) {
+  // off: a friend's discount, worked out by the town (lane M4; never more than MAX_OFF)
+  async buy(addr, name, sku, off = 0) {
     const look = SKU[sku];
     const item = look ?? SHOP_SKU[sku];
     if (!item || item.price <= 0) return { ok: false, error: 'That one is not for sale.' };
+    const price = priceAfter(item.price, off);
     if (this.sql.exec('SELECT 1 FROM owned WHERE addr = ? AND sku = ?', addr, sku).toArray().length) return { ok: false, error: 'Already yours!' };
-    const paid = await this.spend(addr, item.price, `shop:${sku}`);
-    if (!paid.ok) return { ok: false, error: `You need ${item.price} Flakes for that.`, flakes: paid.flakes };
+    const paid = await this.spend(addr, price, `shop:${sku}`);
+    if (!paid.ok) return { ok: false, error: `You need ${price} Flakes for that.`, flakes: paid.flakes };
     this.sql.exec('INSERT INTO owned (addr, sku, at) VALUES (?, ?, ?)', addr, sku, Date.now());
     if (look) await this.queueChain({ kind: 'grant', addr, sku });
     return { ok: true, flakes: paid.flakes, owned: await this.owned(addr) };
@@ -760,14 +768,15 @@ export class Ledger extends DurableObject {
   }
 
   // buy a plot from Igloo Estates: one home per wallet per town, each plot sold once
-  async buyHome(room, id, addr, name) {
+  async buyHome(room, id, addr, name, off = 0) {
     const plot = PLOTS.find((p) => p.id === Number(id));
     if (!plot) return { ok: false, error: 'There is no such plot.' };
     const size = PLOT_SIZES[plot.size];
     if (this.sql.exec('SELECT 1 FROM homes WHERE room = ? AND addr = ?', room, addr).toArray().length) return { ok: false, error: 'You already have an igloo in this town.' };
     if (this.sql.exec('SELECT 1 FROM homes WHERE room = ? AND id = ?', room, plot.id).toArray().length) return { ok: false, error: 'Someone has just bought that one!' };
-    const paid = await this.spend(addr, size.price, `home:${room}:${plot.id}`);
-    if (!paid.ok) return { ok: false, error: `A ${size.name.toLowerCase()} igloo costs ${size.price.toLocaleString('en-US')} Flakes. Keep working!`, flakes: paid.flakes };
+    const price = priceAfter(size.price, off); // (a friend's discount: lane M4)
+    const paid = await this.spend(addr, price, `home:${room}:${plot.id}`);
+    if (!paid.ok) return { ok: false, error: `A ${size.name.toLowerCase()} igloo costs ${price.toLocaleString('en-US')} Flakes. Keep working!`, flakes: paid.flakes };
     this.sql.exec('INSERT INTO homes (room, id, addr, name, at) VALUES (?, ?, ?, ?, ?)', room, plot.id, addr, name, Date.now());
     return { ok: true, flakes: paid.flakes, id: plot.id, homes: await this.homes(room) };
   }

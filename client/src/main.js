@@ -62,6 +62,7 @@ import { BigMap } from './ui/bigmap.js';
 import { Phone } from './ui/phone.js';
 import { districtAt } from '../../shared/worldmap.js';
 import { COUNTERS, itemLabel } from '../../shared/health.js';
+import { priceAfter } from '../../shared/standing.js';
 import { FOES } from '../../shared/wilds.js';
 import { FIRES, CARRY } from '../../shared/camps.js';
 import { InkLod } from './game/inklod.js';
@@ -358,6 +359,7 @@ async function boot() {
   };
   // the phone's Wallet app (lane K): your Sui wallet (read-only), your Flurry items, the NFTs on your igloo's walls
   let myGallery = []; // GET /me/gallery
+  let perks = { discounts: {}, orgs: [], friends: [] }; // what your standing pays off (lane M4)
   const toTitle = () => {
     const u = new URL(location.href);
     u.searchParams.delete('guest');
@@ -747,19 +749,20 @@ async function boot() {
       input.enabled = false;
       input.keys.clear();
       counterOpen = true;
-      const choices = Object.entries(counter.items).map(([id, it]) => [id, itemLabel(it)]);
-      dialogue.open({ npc: `counter:${spec.key}`, name: `${counter.keeper} · ${counter.name}`, line: counter.line, choices: [...choices, ['bye', 'Not now']], mood: 'happy' });
+      const off = perks.discounts?.[spec.key] ?? 0; // a friend's price (lane M4)
+      const choices = Object.entries(counter.items).map(([id, it]) => [id, itemLabel({ ...it, price: priceAfter(it.price, off) })]);
+      dialogue.open({ npc: `counter:${spec.key}`, name: `${counter.keeper} · ${counter.name}`, line: off ? `${counter.line} (For a friend: ${Math.round(off * 100)}% off.)` : counter.line, choices: [...choices, ['bye', 'Not now']], mood: 'happy' });
       return;
     }
     input.enabled = false;
     input.keys.clear();
-    shop.open(spec.key, { flakes: myFlakes, guest: !!me?.guest, owned: [...owned], homes: myHomes, paint: stored('ft.paint') ?? 'Red' });
+    shop.open(spec.key, { flakes: myFlakes, guest: !!me?.guest, owned: [...owned], homes: myHomes, paint: stored('ft.paint') ?? 'Red', off: perks.discounts?.[spec.key] ?? 0 });
   };
   // the wardrobe: in your room at the Snowdrift Inn (and later in your own igloo)
   const openWardrobe = () => {
     input.enabled = false;
     input.keys.clear();
-    wardrobe.open({ look: { fur: prefs.fur, acc: prefs.acc ?? [] }, owned, flakes: myFlakes, guest: !!me?.guest });
+    wardrobe.open({ look: { fur: prefs.fur, acc: prefs.acc ?? [] }, owned, flakes: myFlakes, guest: !!me?.guest, off: perks.discounts?.outfits ?? 0 });
   };
   // a sleep in your bed: rested (jobs pay more for a while), and you start at the inn next time
   const slept = () => {
@@ -937,6 +940,10 @@ async function boot() {
     dialogue.open(m);
     sound.play('talk');
     phone.log(m.line, m.name);
+  });
+  // what your standing pays off (lane M4): friends, organisations, and the discount at each shop (the server charges it)
+  net.on('perks', (m) => {
+    perks = m;
   });
   // the townsfolk asking for help (lane M3): a wave as you pass, or a message on your phone
   net.on('ask', (m) => {

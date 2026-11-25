@@ -5,6 +5,7 @@ import { FLAKE_SPOTS, LAMP_SPOTS } from './townmap.js';
 import { POSTS } from '../../shared/mountain.js';
 import { JUDGE_SEATS } from '../../shared/lake.js';
 import { TOWNSFOLK, PLACES } from '../../shared/townsfolk.js';
+import { relation } from '../../shared/standing.js';
 
 // Yetis wander the town (they were the bots); snowmen stay at their posts. `at` = [x, z, facing].
 export const NPCS = [
@@ -75,13 +76,8 @@ const choose = (arr, ...seed) => arr[Math.floor(h01(...seed) * arr.length) % arr
 const fill = (s, v) => s.replace(/\{(\w+)\}/g, (_, k) => String(v[k] ?? ''));
 
 // ---------------------------------------------------------------- relationships
-export function relationship(st) {
-  if (!st) return 'stranger';
-  const good = (st.helped ?? 0) + (st.missions ?? 0) + (st.gifts ?? 0);
-  if ((st.hurt ?? 0) > good) return 'grudge';
-  if (good >= 3) return 'friend';
-  return st.met ? 'known' : 'stranger';
-}
+// (the same rule everywhere: shared/standing.js)
+export const relationship = (st) => relation(st);
 
 const GREET = {
   stranger: [

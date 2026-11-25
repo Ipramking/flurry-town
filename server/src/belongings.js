@@ -8,6 +8,7 @@
 // - The town's fires and woodpiles are kept in its own storage, so a restart doesn't reset them.
 // Mixed into TownRoom (server/src/town.js).
 import { LEND_MS, tidySpot } from '../../shared/vehicles.js';
+import { FRIEND_LEND } from '../../shared/standing.js';
 import { FIRES, seatsOf } from '../../shared/camps.js';
 import { SPAWNS as FOE_SPAWNS, SAFE_R } from '../../shared/wilds.js';
 import { SERVICES } from '../../shared/village.js';
@@ -74,10 +75,11 @@ export const BelongingsMethods = {
     if (answer === 'favour') return say("Hmm, I don't really know you yet. Do me a favour first?", [['job', 'What do you need?'], ['bye', 'Maybe later']]);
     v.lentTo = p.id;
     v.lentName = p.name;
-    v.lentUntil = Date.now() + LEND_MS;
+    const friend = p.perks?.friends?.includes(key); // a friend lends it for longer (lane M4)
+    v.lentUntil = Date.now() + LEND_MS * (friend ? FRIEND_LEND : 1);
     v.lentWarned = false;
     this.broadcast({ t: 'vehlend', id: v.id, to: p.id });
-    return say(`Go on then! My ${kind}'s parked by my igloo. Bring it back within ten minutes, mind.`, [['bye', 'Thanks!']], 'happy');
+    return say(`Go on then! My ${kind}'s parked by my igloo. Bring it back within ${friend ? 'twenty minutes: for you, friend' : 'ten minutes, mind'}.`, [['bye', 'Thanks!']], 'happy');
   },
 
   // after you get off: a borrowed ride brought home is returned; your own is remembered where you left it

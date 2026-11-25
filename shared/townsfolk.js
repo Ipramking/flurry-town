@@ -156,12 +156,15 @@ export function plan(key, hour, storm = 0) {
 
 // organisations: a base, members, and (later) a standing with you that unlocks discounts, outfits and missions
 export const ORGS = {
-  council: { name: 'Town Council', base: 'hall', members: ['mayor', 'sleet'] },
+  council: { name: 'Town Council', base: 'hall', members: ['mayor', 'sleet', 'doc', 'poppy'] }, // (and the clinic)
   patrol: { name: 'Snow Patrol', base: 'patrol', members: ['hailey', 'brr', 'dusk'] },
   riders: { name: 'Board Riders Club', base: 'garage', members: ['sprocket', 'pebble'] },
   fishers: { name: "Ice Fishers' Guild", base: 'fish', members: ['gill', 'tundra'] },
   cocoa: { name: 'Cocoa Co.', base: 'cafe', members: ['biscuit', 'mochi', 'nana', 'coco'] },
   explorers: { name: "Explorers' Society", base: 'cabin2', members: ['fern', 'juniper', 'moss', 'frosty'] },
+  traders: { name: "Traders' Guild", base: 'outfits', members: ['velvet', 'mortimer', 'postie', 'stamp', 'pixel'] }, // (lane M4)
+  mountain: { name: 'Mount Frosty crew', base: 'lodgeIn', members: ['chip', 'tilly', 'coach', 'ridge', 'mitts', 'fondue', 'peaks', 'gale'] },
+  rink: { name: 'Frostbite Rink crew', base: 'rk_manager', members: ['glide', 'blades', 'drift', 'mugsy'] },
   grumble: { name: 'Grumble Gang', base: null, members: [] }, // the bandits out in the Wilds (R8)
 };
 export const orgOf = (key) => Object.entries(ORGS).find(([, o]) => o.members.includes(key))?.[0] ?? null;

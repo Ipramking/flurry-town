@@ -17,7 +17,8 @@ import { flavour } from './voice.js';
 import { allowedLook } from '../../shared/cosmetics.js';
 import { eventsAt, phaseAt, cleanZone } from '../../shared/events.js';
 import { weatherAt } from '../../shared/weather.js';
-import { plan as dayPlan, OPEN } from '../../shared/townsfolk.js';
+import { plan as dayPlan, OPEN, ORGS, orgOf } from '../../shared/townsfolk.js';
+import { relation, orgRelation, discount, goodOf, SHOP_KEEPERS, FRIEND_JOB } from '../../shared/standing.js';
 import { BOSSES, SHIFTS } from '../../shared/shifts.js';
 import { VILLAGE_R, PLOTS, PLOT_SIZES, SERVICES } from '../../shared/village.js';
 import { CampMethods } from './camps.js';
@@ -1124,6 +1125,7 @@ export class TownRoom extends DurableObject {
     this.startWorld();
     if (!guest) this.ledger().setLook(p.addr, p.name, p.fur, p.acc).catch(() => {});
     if (!guest) this.ledger().seenIn(p.addr, this.zone ?? 0).catch(() => {}); // (Aurora Hour for shift pay: lane M2)
+    this.sendPerks(p).catch(() => {}); // what your standing pays off (lane M4)
     // the homes sold in this town (who lives where), and your own snowmobile and sled at your door
     if (!this.homes) {
       try {
@@ -1237,7 +1239,7 @@ export class TownRoom extends DurableObject {
     p.lastBuy = now;
     let r;
     try {
-      r = await this.ledger().buyHome(this.room ?? 'town-1', id, p.addr, p.name);
+      r = await this.ledger().buyHome(this.room ?? 'town-1', id, p.addr, p.name, p.perks?.discounts?.estates ?? 0);
     } catch {
       r = { ok: false, error: 'Igloo Estates is busy. Try again in a moment.' };
     }
@@ -1281,7 +1283,7 @@ export class TownRoom extends DurableObject {
     p.lastBuy = now;
     let r;
     try {
-      r = await this.ledger().buy(p.addr, p.name, sku);
+      r = await this.ledger().buy(p.addr, p.name, sku, p.perks?.discounts?.[SHOP_SKU[sku] ? 'garage' : 'outfits'] ?? 0);
     } catch {
       r = { ok: false, error: 'The shop is busy. Try again in a moment.' };
     }
@@ -1320,6 +1322,35 @@ export class TownRoom extends DurableObject {
   }
 
   // ---------------------------------------------------------------- NPCs
+  // standing pays off (lane M4): your friends among the townsfolk, how each organisation sees you, and the discount at
+  // each shop. Kept on the player (charges and pay use it) and sent to the client to show
+  async perksOf(p) {
+    let rows = {};
+    if (p.guest) {
+      for (const [k, st] of this.guestStanding) if (k.endsWith(`|${p.id}`)) rows[k.split('|')[0]] = st;
+    } else {
+      try {
+        rows = await this.ledger().standingAll(p.addr);
+      } catch {
+        rows = {};
+      }
+    }
+    const orgs = Object.entries(ORGS)
+      .filter(([, o]) => o.members.length)
+      .map(([key, o]) => ({ key, name: o.name, rel: orgRelation(o.members.map((m) => rows[m]).filter(Boolean)), good: o.members.reduce((a, m) => a + goodOf(rows[m]), 0) }));
+    const orgRel = Object.fromEntries(orgs.map((o) => [o.key, o.rel]));
+    const discounts = {};
+    for (const [shop, npc] of Object.entries(SHOP_KEEPERS)) {
+      const off = discount(relation(rows[npc]), orgRel[orgOf(npc)] ?? 'stranger');
+      if (off > 0) discounts[shop] = off;
+    }
+    return { discounts, orgs, friends: Object.keys(rows).filter((k) => relation(rows[k]) === 'friend') };
+  }
+  async sendPerks(p) {
+    p.perks = await this.perksOf(p);
+    if (p.ws) this.send(p.ws, { t: 'perks', ...p.perks });
+  }
+
   // townsfolk ask you for help (lane M3): a yeti near you who's free waves you down, or someone you've met messages your
   // phone. One ask every few minutes at most, and only with a job they really have for you today (a delivery or a
   // favour: the rest wait to be asked)
@@ -1381,6 +1412,7 @@ export class TownRoom extends DurableObject {
       if (col) st[col]++;
       st.lastKind = col ? kind : st.lastKind;
       this.guestStanding.set(k, st);
+      this.sendPerks(p).catch(() => {});
       return { st };
     }
     let r;
@@ -1396,6 +1428,7 @@ export class TownRoom extends DurableObject {
     if (r.firstHurt) notes.push(memoryText(def, p.name, 'first_hurt'));
     for (const text of notes) this.ctx.waitUntil(this.memory.remember(def.name, text));
     for (const tr of r.trophies ?? []) if (p.ws) this.send(p.ws, { t: 'trophy', ...tr });
+    this.sendPerks(p).catch(() => {}); // (what standing pays off may have changed: lane M4)
     return r;
   }
 
@@ -1589,7 +1622,8 @@ export class TownRoom extends DurableObject {
       this.quests.delete(p.id);
       for (const id of q.items.keys()) this.send(ws, { t: 'item', id, on: 0 });
       const rested = (p.restedUntil ?? 0) > Date.now() ? 1 + REST_BONUS : 1;
-      const pay = Math.round(q.job.reward * (this.events.aurora ? 2 : 1) * rested);
+      const friend = p.perks?.friends?.includes(q.giver) ? FRIEND_JOB : 1; // a friend's jobs pay a quarter more (lane M4)
+      const pay = Math.round(q.job.reward * (this.events.aurora ? 2 : 1) * rested * friend);
       const credited = q.job.side ? await this.reward(ws, p, pay, 'shift:lamps', { side: true }) : await this.reward(ws, p, pay, `npc:${q.giver}`);
       if (p.guest) (p.jobsDone ??= new Set()).add(q.giver);
       else this.ledger().setNpcJob(p.addr, q.giver, today(), q.job.kind, true).catch(() => {});

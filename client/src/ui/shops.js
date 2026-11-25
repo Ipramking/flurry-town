@@ -4,10 +4,12 @@
 import { PLOTS, PLOT_SIZES } from '../../../shared/village.js';
 import { GEAR, PAINT_JOBS, SHOP_SKU } from '../../../shared/shop.js';
 import { PALETTE } from '../game/palette.js';
+import { priceAfter } from '../../../shared/standing.js';
 
 const FLAKE = '<svg viewBox="0 0 24 24" width="14" height="14"><g stroke="#7cd8ff" stroke-width="2.4" stroke-linecap="round"><path d="M12 2v20M3.3 7l17.4 10M3.3 17 20.7 7"/></g></svg>';
 const hex = (name) => `#${(PALETTE[name] ?? 0x9fb0d0).toString(16).padStart(6, '0')}`;
 const n = (v) => v.toLocaleString('en-US');
+const cost = (st, price) => priceAfter(price, st.off ?? 0); // a friend's price (lane M4): what the server charges
 
 export class ShopPanel {
   constructor(ui, { onBuy, onBuyHome, onPaint, onClose }) {
@@ -77,10 +79,10 @@ export class ShopPanel {
       const sold = new Map((st.homes ?? []).map(([id, name, mine]) => [id, { name, mine }]));
       html += head('Igloo Estates');
       for (const [size, info] of Object.entries(PLOT_SIZES)) {
-        html += `<div class="wr-label">${info.name} igloos · ${n(info.price)} Flakes <span>(${info.about})</span></div><div class="wr-grid">`;
+        html += `<div class="wr-label">${info.name} igloos · ${n(cost(st, info.price))} Flakes${st.off ? " (a friend's price)" : ''} <span>(${info.about})</span></div><div class="wr-grid">`;
         for (const p of PLOTS.filter((q) => q.size === size)) {
           const s = sold.get(p.id);
-          const status = s ? (s.mine ? 'Yours' : s.name) : `${FLAKE}${n(info.price)}`;
+          const status = s ? (s.mine ? 'Yours' : s.name) : `${FLAKE}${n(cost(st, info.price))}`;
           const cls = ['wr-item', s?.mine ? 'on' : '', s && !s.mine ? 'locked' : '', this.confirm === `plot:${p.id}` ? 'confirm' : ''].join(' ');
           html += `<button class="${cls}" data-pick="plot:${p.id}"><span class="sw" style="--c:${s ? (s.mine ? '#5ee49a' : '#5c6c88') : '#ffd27a'}"></span><span class="nm">Plot ${p.id}</span><span class="st">${status}</span></button>`;
         }
@@ -93,7 +95,7 @@ export class ShopPanel {
         const have = st.owned.has(g.sku);
         const cls = ['wr-item', have ? 'on' : '', this.confirm === g.sku ? 'confirm' : ''].join(' ');
         const sw = g.kind === 'snowmobile' ? 'Red' : g.kind === 'sled' ? 'Wood' : g.color;
-        return `<button class="${cls}" data-pick="${g.sku}" title="${g.blurb ?? ''}"><span class="sw" style="--c:${hex(sw)}"></span><span class="nm">${g.name}</span><span class="st">${have ? 'Yours' : `${FLAKE}${n(g.price)}`}</span></button>`;
+        return `<button class="${cls}" data-pick="${g.sku}" title="${g.blurb ?? ''}"><span class="sw" style="--c:${hex(sw)}"></span><span class="nm">${g.name}</span><span class="st">${have ? 'Yours' : `${FLAKE}${n(cost(st, g.price))}`}</span></button>`;
       };
       html += '<div class="wr-label">Boards and skis <span>(for the mountain runs)</span></div><div class="wr-grid">';
       html += GEAR.filter((g) => g.kind === 'board' || g.kind === 'skis').map(item).join('');
@@ -105,7 +107,7 @@ export class ShopPanel {
         for (const p of PAINT_JOBS) {
           const have = p.price === 0 || st.owned.has(p.sku);
           const cls = ['wr-item', st.paint === p.color ? 'on' : '', this.confirm === p.sku ? 'confirm' : ''].join(' ');
-          html += `<button class="${cls}" data-pick="${p.sku}"><span class="sw" style="--c:${hex(p.color)}"></span><span class="nm">${p.name}</span><span class="st">${have ? (st.paint === p.color ? 'On it' : 'Yours') : `${FLAKE}${p.price}`}</span></button>`;
+          html += `<button class="${cls}" data-pick="${p.sku}"><span class="sw" style="--c:${hex(p.color)}"></span><span class="nm">${p.name}</span><span class="st">${have ? (st.paint === p.color ? 'On it' : 'Yours') : `${FLAKE}${cost(st, p.price)}`}</span></button>`;
         }
         html += '</div>';
       }
@@ -130,7 +132,7 @@ export class ShopPanel {
       if (st.guest) return this.say('Connect a Sui wallet to buy an igloo.', 'warn');
       if (this.myHome()) return this.say(`You already have an igloo here (plot ${this.myHome()}).`, 'warn');
       const plot = PLOTS.find((p) => p.id === id);
-      const price = PLOT_SIZES[plot.size].price;
+      const price = cost(st, PLOT_SIZES[plot.size].price);
       if (this.confirm !== key) {
         this.confirm = key;
         this.render();
@@ -153,7 +155,7 @@ export class ShopPanel {
     if (this.confirm !== key) {
       this.confirm = key;
       this.render();
-      return this.say((st.flakes ?? 0) >= item.price ? `${item.name}: ${n(item.price)} Flakes. Click again to buy.` : `${item.name} costs ${n(item.price)} Flakes. You have ${n(st.flakes ?? 0)}.`, 'warn');
+      return this.say((st.flakes ?? 0) >= cost(st, item.price) ? `${item.name}: ${n(cost(st, item.price))} Flakes. Click again to buy.` : `${item.name} costs ${n(cost(st, item.price))} Flakes. You have ${n(st.flakes ?? 0)}.`, 'warn');
     }
     this.confirm = null;
     this.say('Wrapping it up...');
