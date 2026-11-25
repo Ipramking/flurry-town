@@ -216,6 +216,7 @@ export class TownRoom extends DurableObject {
     this.missionTick(now); // missions (lane F1)
     for (const w of this.walkers ?? []) this.stepWalker(w, dt, now);
     for (const f of this.foes ?? []) this.stepFoe(f, dt, now);
+    this.stepPatients(dt); // (lane F4)
     this.vehicleBumps(now); // anyone on foot in front of a fast vehicle gets knocked aside (lane C)
     this.separate(now);
     for (const s of this.snowmen) {
@@ -241,6 +242,7 @@ export class TownRoom extends DurableObject {
     for (const s of this.snowmen) p.push([s.id, r2(s.x), r2(s.z), r2(s.ry), s.moving ? 'slide' : s.a]);
     for (const w of this.walkers ?? []) p.push([w.id, r2(w.x), r2(w.z), r2(w.ry), w.a]);
     for (const f of this.foes ?? []) p.push([f.id, r2(f.x), r2(f.z), r2(f.ry), f.a]);
+    for (const q of this.patients ?? []) p.push([q.id, r2(q.x), r2(q.z), r2(q.ry), q.a]); // a rescue's frozen yeti (lane F4)
     this.broadcast({ t: 's', p });
     if (now - this.boardAt > 8000) {
       this.boardAt = now;
@@ -1613,7 +1615,10 @@ export class TownRoom extends DurableObject {
       const [from, to] = OPEN[SHIFTS[shift].at] ?? [8, 18];
       if (hour >= from && hour < to) choices.push([`shift:${shift}`, `Work a shift: ${SHIFTS[shift].title}`]);
     }
-    for (const id of this.missionsFrom(key, p)) choices.push([`mission:${id}`, `${MISSIONS[id].side ? 'Side job' : 'Mission'}: ${MISSIONS[id].title}`]); // (lane F1)
+    for (const id of this.missionsFrom(key, p)) {
+      const md = this.missionDef(id.split('@')[0]); // (a side job carries its giver: lane F4)
+      choices.push([`mission:${id}`, `${md.side ? 'Side job' : 'Mission'}: ${md.title}`]); // (lane F1)
+    }
     choices.push(['way', 'Can you point me somewhere?']); // the client lists places and sets a route (lane L1)
     choices.push(['news', "What's the news?"]);
     if (!p.guest || p.flakes >= 5) choices.push(['gift', 'Give 5 Flakes']);
@@ -1972,6 +1977,7 @@ export class TownRoom extends DurableObject {
       f.a = 'dizzy';
       f.until = now + 1600;
       f.killer = p.id;
+      this.missionBounty(p, f); // a bounty (lane F4)
     }
   }
 

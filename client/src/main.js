@@ -973,7 +973,7 @@ async function boot() {
     if (!mission) return;
     const left = mission.until ? Math.max(0, Math.ceil((mission.until - performance.now()) / 1000)) : null;
     const time = left !== null ? ` · ${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}` : '';
-    const lives = mission.lives != null ? ` · ${'♥'.repeat(Math.max(0, mission.lives))}` : '';
+    const lives = mission.lives != null ? ` · ${'♥'.repeat(Math.max(0, mission.lives))}` : mission.count != null ? ` · ${mission.got ?? 0}/${mission.count}` : '';
     hud.quest({ title: `${mission.title} · ${mission.n}/${mission.of}`, step: `${mission.text}${time}${lives}` });
   };
   const missionRoute = () => {

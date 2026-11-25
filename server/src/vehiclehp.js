@@ -18,6 +18,7 @@ export const VehicleMethods = {
     p.vehHitAt = now;
     const dmg = Math.min(40, Math.round((Math.min(n, 30) - 4) * 3.5));
     if (dmg <= 0) return;
+    if (p.mission) p.mission.bumps = (p.mission.bumps ?? 0) + 1; // (no tip for a bumpy taxi ride: lane F4)
     v.hp = Math.max(0, (v.hp ?? VEH_HP) - dmg);
     this.broadcast({ t: 'vehhp', id: v.id, hp: v.hp });
     // a crash hard enough to throw you off hurts (lane C)
