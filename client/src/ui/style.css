@@ -453,6 +453,7 @@ body.nocursor, body.nocursor canvas { cursor: none; }
 .ph-list li p { margin: 4px 0 0; }
 .ph-list li small { display: block; margin-top: 2px; color: #5c6c88; }
 .ph-list .ph-none { color: #5c6c88; border-style: dashed; }
+.ph-list .ph-done { color: #1da78c; background: #f0fbf6; } /* a mission done (lane F3) */
 .ph-row { display: flex; gap: 6px; margin-top: 6px; flex-wrap: wrap; }
 .ph-row button { border: 2px solid var(--ink); border-radius: 999px; background: #ffd27a; padding: 4px 10px; font: 800 12px Nunito, sans-serif; cursor: pointer; }
 /* shift jobs (lane M2) */

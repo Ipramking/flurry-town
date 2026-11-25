@@ -1071,6 +1071,11 @@ export class TownRoom extends DurableObject {
       await this.startMission(ws, p, String(m.id));
     } else if (m.t === 'mquit') {
       this.quitMission(p);
+    } else if (m.t === 'missions') {
+      if (Date.now() - (p.lastMissions ?? 0) > 1000) {
+        p.lastMissions = Date.now();
+        this.send(ws, { t: 'missions', list: this.missionList(p) }); // the phone's Missions app (lane F3)
+      }
     } else if (m.t === 'jobs') {
       if (Date.now() - (p.lastJobs ?? 0) > 1500) {
         p.lastJobs = Date.now();

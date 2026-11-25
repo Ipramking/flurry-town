@@ -419,6 +419,8 @@ async function boot() {
     askHiring: () => net.ready && net.send({ t: 'jobs' }),
     mission: () => mission,
     quitMission: () => net.ready && net.send({ t: 'mquit' }),
+    missions: () => missionList,
+    askMissions: () => net.ready && net.send({ t: 'missions' }),
     perks: () => perks,
     photo: () => {
       photoMode = true;
@@ -961,6 +963,11 @@ async function boot() {
   });
   // missions (lane F1): the objective line (the step, the time left, the lives) and a quiet route to the target
   let mission = null; // { id, title, n, of, text, target, until, lives }
+  let missionList = null; // the phone's Missions app (lane F3)
+  net.on('missions', (m) => {
+    missionList = m.list ?? [];
+    if (phone.isOpen && phone.app === 'missions') phone.render();
+  });
   let missionAim = null; // where the route last pointed
   const missionLine = () => {
     if (!mission) return;

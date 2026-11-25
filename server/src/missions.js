@@ -6,7 +6,7 @@
 import { MISSIONS, missionPay, badMission } from '../../shared/missions.js';
 import { FOES } from '../../shared/wilds.js';
 import { WAYPOINTS, STATIC_OBSTACLES } from './townmap.js';
-import { NPC, TALK_RANGE } from './npcs.js';
+import { NPC, TALK_RANGE, whereIs } from './npcs.js';
 
 const r2 = (v) => Math.round(v * 100) / 100;
 const far = (a, x, z) => Math.hypot(a.x - x, a.z - z);
@@ -36,6 +36,43 @@ export const MissionMethods = {
     if (bad) return { ok: false, error: bad };
     (this.devMissions ??= new Map()).set(String(id), { ...def, id: String(id) });
     return { ok: true };
+  },
+
+  // every mission there is: the stories, the side jobs, and (local tests) any dev missions with a giver
+  allMissions() {
+    return [...Object.entries(MISSIONS), ...[...(this.devMissions ?? new Map())].filter(([, d]) => d.giver)];
+  },
+
+  // the phone's Missions app (lane F3): every arc, each mission done, open (who gives it, and where) or locked
+  missionList(p) {
+    const done = p.missionsDone ?? new Set();
+    return this.allMissions().map(([id, def]) => {
+      const open = (def.needs ?? []).every((n) => done.has(n));
+      const g = def.giver ? this.npcEnt(def.giver) : null;
+      return {
+        id,
+        arc: def.arc ?? (def.side ? 'Side jobs' : 'Missions'),
+        title: def.title,
+        pay: def.pay ?? 0,
+        side: !!def.side,
+        state: p.mission?.id === id ? 'now' : done.has(id) && !def.side ? 'done' : open ? 'open' : 'locked',
+        after: open ? null : (def.needs ?? []).filter((n) => !done.has(n)).map((n) => this.missionDef(n)?.title ?? n),
+        who: NPC[def.giver]?.name ?? null,
+        where: def.giver ? whereIs(def.giver) : null,
+        x: g ? Math.round(g.x * 10) / 10 : null,
+        z: g ? Math.round(g.z * 10) / 10 : null,
+      };
+    });
+  },
+
+  // the missions a finished one opens up: their givers text you (lane F3)
+  textUnlocked(p, doneId) {
+    const done = p.missionsDone ?? new Set();
+    for (const [id, def] of this.allMissions()) {
+      if (done.has(id) || !def.giver || !(def.needs ?? []).includes(doneId) || !(def.needs ?? []).every((n) => done.has(n))) continue;
+      const text = `${def.intro ?? 'I could use your help.'} Come and find me at ${whereIs(def.giver)}.`;
+      if (p.ws) this.send(p.ws, { t: 'ask', npc: def.giver, name: NPC[def.giver]?.name ?? def.giver, text, phone: true, mission: id });
+    }
   },
 
   // the missions someone can give you now (they show in the conversation)
@@ -229,6 +266,7 @@ export const MissionMethods = {
     else this.ledger().missionDone(p.addr, m.id).catch(() => {});
     if (def.giver && NPC[def.giver]) await this.npcEvent(def.giver, p, 'mission', def.title).catch(() => {});
     if (p.ws) this.send(p.ws, { t: 'mission', id: m.id, title: def.title, over: true, done: true, reward: credited, replay: !def.side && counts.ever > 0 });
+    this.textUnlocked(p, m.id); // whoever gives the next one texts you (lane F3)
   },
 
   // a step that's a conversation: "talk to her", "take it to him"

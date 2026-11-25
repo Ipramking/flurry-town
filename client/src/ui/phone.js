@@ -8,6 +8,7 @@ const APPS = [
   ['messages', 'Messages', '#e8761c', '💬'],
   ['friends', 'Friends', '#8657da', '👥'],
   ['jobs', 'Jobs', '#c99a24', '🧰'],
+  ['missions', 'Missions', '#b4235e', '⭐'], // the story arcs and their givers (lane F3)
   ['wallet', 'Wallet', '#0e7490', '👛'],
   ['camera', 'Camera', '#d9453d', '📷'],
   ['settings', 'Settings', '#5c6c88', '⚙️'],
@@ -87,6 +88,7 @@ export class Phone {
     if (app === 'messages') this.unread = 0;
     if (app === 'wallet') this.walletApp?.reset();
     if (app === 'jobs') this.ctx.askHiring?.(); // who's hiring now (lane M5)
+    if (app === 'missions') this.ctx.askMissions?.(); // the story arcs (lane F3)
     this.render();
   }
 
@@ -138,6 +140,25 @@ export class Phone {
         : '<p class="w-dim">Asking around town…</p>';
       const standing = `<h4>Your standing</h4><ul class="ph-list">${orgs.map((o) => `<li><b>${esc(o.name)}</b> · ${o.rel === 'friend' ? 'friends: their shops take more off for you' : o.rel === 'grudge' ? "they're not happy with you" : 'they know you'}</li>`).join('') || '<li class="ph-none">Help the townsfolk, and their organisations get to know you.</li>'}</ul>`;
       body = `${back}<h3>Jobs</h3><ul class="ph-list">${mine}</ul>${hiring}${standing}`;
+    } else if (app === 'missions') {
+      // the story arcs (lane F3): your mission now, then each arc's missions, done, open (who and where) or locked
+      const list = this.ctx.missions?.();
+      const mi = this.ctx.mission?.();
+      const now = mi ? `<ul class="ph-list"><li><b>Now: ${esc(mi.title)}</b><p>${esc(mi.text)} (step ${mi.n} of ${mi.of})</p><div class="ph-row"><button data-act="mquit">Give it up</button></div></li></ul>` : '';
+      const arcs = new Map();
+      for (const e of list ?? []) {
+        if (!arcs.has(e.arc)) arcs.set(e.arc, []);
+        arcs.get(e.arc).push(e);
+      }
+      const row = (e) =>
+        e.state === 'done'
+          ? `<li class="ph-done"><b>✓ ${esc(e.title)}</b></li>`
+          : e.state === 'now'
+            ? `<li><b>▶ ${esc(e.title)}</b><small>on it now</small></li>`
+            : e.state === 'open'
+              ? `<li><b>${esc(e.title)}</b><small>${esc(e.who ?? '')} · ${esc(e.where ?? '')} · ${e.pay} Flakes</small>${Number.isFinite(e.x) ? `<div class="ph-row"><button data-act="go" data-arg="${e.x}|${e.z}|${esc(e.who ?? 'them')}">Show the way</button></div>` : ''}</li>`
+              : `<li class="ph-none">🔒 ${esc(e.title)}<small>after ${esc((e.after ?? []).join(', '))}</small></li>`;
+      body = `${back}<h3>Missions</h3>${now}${list ? [...arcs].map(([arc, l]) => `<h4>${esc(arc)}</h4><ul class="ph-list">${l.map(row).join('')}</ul>`).join('') : '<p class="w-dim">Calling round…</p>'}`;
     } else if (app === 'wallet') {
       body = back + (this.walletApp?.html() ?? '<h3>Wallet</h3>');
     } else if (app === 'camera') {
