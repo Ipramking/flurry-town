@@ -132,6 +132,8 @@ export function gossip(npc, g, who, visit = 0) {
 }
 
 // ---------------------------------------------------------------- jobs
+const ROUND_LAMPS = 10; // the lamplighter's evening round (lane M2)
+
 // A job is the same all day for a given player and NPC. kind: lost | cocoa | dash | lanterns
 export function jobFor(npc, who, day, { night = false } = {}) {
   let kinds = npc.jobs.filter((k) => k !== 'lanterns' || night);
@@ -156,8 +158,15 @@ export function jobFor(npc, who, day, { night = false } = {}) {
     return { kind, title: `Score ${target}+ in the Avalanche Dash today`, target, reward: 12 };
   }
   // lanterns: three lamp posts nearest a random gate path
-  const spots = [...LAMP_SPOTS].sort((a, b) => h01(npc.key, who, day, a.join()) - h01(npc.key, who, day, b.join())).slice(0, 3);
-  return { kind, title: 'Light three lanterns before full dark', item: 'lantern', spots, reward: 10 };
+  const shuffled = [...LAMP_SPOTS].sort((a, b) => h01(npc.key, who, day, a.join()) - h01(npc.key, who, day, b.join()));
+  if (npc.role === 'lamplighter') {
+    // the lamplighter's evening round (lane M2: the job became a shift): a lamp and its nine nearest, two Flakes a
+    // lamp, paid under the side-job cap
+    const [sx, sz] = shuffled[0];
+    const spots = [...LAMP_SPOTS].sort((a, b) => Math.hypot(a[0] - sx, a[1] - sz) - Math.hypot(b[0] - sx, b[1] - sz)).slice(0, ROUND_LAMPS);
+    return { kind, title: `The evening lamp round: light ${ROUND_LAMPS} lamps`, item: 'lantern', spots, reward: ROUND_LAMPS * 2, side: true };
+  }
+  return { kind, title: 'Light three lanterns before full dark', item: 'lantern', spots: shuffled.slice(0, 3), reward: 10 };
 }
 
 export function offerLine(npc, job, who) {
@@ -171,7 +180,9 @@ export function offerLine(npc, job, who) {
     case 'dash':
       return `Think you're quick? Score ${job.target} or more in the Avalanche Dash today and come back to tell me.`;
     default:
-      return "It's getting dark and I'm... not keen on the dark. Could you light three lanterns on the paths?";
+      return job.side
+        ? `Evening round time! Light ${job.spots.length} lamps along the paths for me: two Flakes a lamp, paid at the end.`
+        : "It's getting dark and I'm... not keen on the dark. Could you light three lanterns on the paths?";
   }
 }
 
@@ -179,7 +190,7 @@ export function progressLine(npc, job, q) {
   if (job.kind === 'lost') return q.have ? `My ${job.item}! You found it!` : `Still no sign of my ${job.item}? Try the paths.`;
   if (job.kind === 'cocoa') return q.have ? 'Ooh, is that cocoa? Lovely and warm!' : `Pop over to Coco's stand for the cocoa.`;
   if (job.kind === 'dash') return `Score ${job.target} in the Avalanche Dash. The gate's to the north!`;
-  return `${q.got ?? 0} of 3 lanterns lit. Keep going!`;
+  return `${q.got ?? 0} of ${job.spots?.length ?? 3} lanterns lit. Keep going!`;
 }
 
 // you walk up with the job done: they notice before you say a word
@@ -187,7 +198,7 @@ export function readyLine(npc, job) {
   if (job.kind === 'lost') return `Wait... is that my ${job.item}?!`;
   if (job.kind === 'cocoa') return job.to === npc.key ? 'Ooh, is that hot cocoa for me?' : `Is that the cocoa for ${NPC[job.to]?.name ?? 'them'}?`;
   if (job.kind === 'dash') return `Well? Did you hit ${job.target}? Tell me everything!`;
-  return 'All three lanterns lit? I can see them from here!';
+  return job.side ? 'Every lantern on the round, lit? The paths look lovely!' : 'All three lanterns lit? I can see them from here!';
 }
 
 export function doneLine(npc, job, who, rel) {

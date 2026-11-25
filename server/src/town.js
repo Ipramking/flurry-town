@@ -1251,14 +1251,15 @@ export class TownRoom extends DurableObject {
   }
 
   // Flakes to a player: the Ledger (daily cap) for wallets, the session for guests
-  async reward(ws, p, n, source) {
+  // (opts.side: a shift or side job, paid under the side-job cap: lane M2)
+  async reward(ws, p, n, source, opts = {}) {
     if (p.guest) {
       p.flakes += n;
       this.send(ws, { t: 'bal', n: p.flakes, guest: true });
       return n;
     }
     try {
-      const r = await this.ledger().earn(p.addr, p.name, n, source);
+      const r = await this.ledger().earn(p.addr, p.name, n, source, opts);
       this.send(ws, { t: 'bal', n: r.flakes, today: r.today, capped: r.capped });
       return r.added;
     } catch {
@@ -1541,7 +1542,8 @@ export class TownRoom extends DurableObject {
       this.quests.delete(p.id);
       for (const id of q.items.keys()) this.send(ws, { t: 'item', id, on: 0 });
       const rested = (p.restedUntil ?? 0) > Date.now() ? 1 + REST_BONUS : 1;
-      const credited = await this.reward(ws, p, Math.round(q.job.reward * (this.events.aurora ? 2 : 1) * rested), `npc:${q.giver}`);
+      const pay = Math.round(q.job.reward * (this.events.aurora ? 2 : 1) * rested);
+      const credited = q.job.side ? await this.reward(ws, p, pay, 'shift:lamps', { side: true }) : await this.reward(ws, p, pay, `npc:${q.giver}`);
       if (p.guest) (p.jobsDone ??= new Set()).add(q.giver);
       else this.ledger().setNpcJob(p.addr, q.giver, today(), q.job.kind, true).catch(() => {});
       const r = await this.npcEvent(q.giver, p, 'mission', q.job.title);
