@@ -161,6 +161,8 @@ export class Ledger extends DurableObject {
     this.sql.exec('CREATE TABLE IF NOT EXISTS owned_from (addr TEXT NOT NULL, sku TEXT NOT NULL, src TEXT NOT NULL, PRIMARY KEY (addr, sku))');
     // the time zone of the town each player last joined (its room reports it): Aurora Hour there doubles shift pay (lane M2)
     this.sql.exec('CREATE TABLE IF NOT EXISTS zones (addr TEXT PRIMARY KEY, zone REAL NOT NULL, at INTEGER NOT NULL)');
+    // missions done (lane F1): a story mission pays once; a side job a little less each repeat on the same day
+    this.sql.exec('CREATE TABLE IF NOT EXISTS missions_done (addr TEXT NOT NULL, id TEXT NOT NULL, at INTEGER NOT NULL)');
     this.sql.exec('CREATE TABLE IF NOT EXISTS chain_items (addr TEXT NOT NULL, kind TEXT NOT NULL, ref TEXT NOT NULL, label TEXT, digest TEXT, at INTEGER NOT NULL)');
     this.sql.exec('CREATE TABLE IF NOT EXISTS gallery (addr TEXT NOT NULL, slot INTEGER NOT NULL, object TEXT NOT NULL, network TEXT NOT NULL, name TEXT, image TEXT NOT NULL, at INTEGER NOT NULL, PRIMARY KEY (addr, slot))');
     // homes: the plot each wallet has bought in each town room (one each per room; Igloo Estates sells them)
@@ -617,6 +619,19 @@ export class Ledger extends DurableObject {
       richest: one('SELECT name, flakes AS n FROM balances WHERE flakes > 0 ORDER BY flakes DESC LIMIT 1'),
       busiest: busy && busyName ? { name: busyName, n: busy.n } : null,
     };
+  }
+
+  // missions (lane F1): how often a player has done one (ever, and today), recording one, and which they've done
+  async missionCounts(addr, id) {
+    const since = Date.parse(`${today()}T00:00:00Z`);
+    const r = this.sql.exec('SELECT COUNT(*) AS ever, COALESCE(SUM(CASE WHEN at >= ? THEN 1 ELSE 0 END), 0) AS today FROM missions_done WHERE addr = ? AND id = ?', since, addr, id).toArray()[0];
+    return { ever: r?.ever ?? 0, today: r?.today ?? 0 };
+  }
+  async missionDone(addr, id) {
+    this.sql.exec('INSERT INTO missions_done (addr, id, at) VALUES (?, ?, ?)', addr, id, Date.now());
+  }
+  async missionsDone(addr) {
+    return this.sql.exec('SELECT DISTINCT id FROM missions_done WHERE addr = ?', addr).toArray().map((r) => r.id);
   }
 
   // a town room saying which time zone a player is playing in (their town's, not the client's word)

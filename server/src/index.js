@@ -122,6 +122,14 @@ export default {
       }
 
       // test hook for local runs only: hold the townsfolk's clock at an hour (h=0..24, storm=0..1), or clear it
+      // test hook for local runs only: a mission for a town to run (lane F1's test brings its own, every step kind)
+      if (url.pathname === '/dev/mission' && req.method === 'POST' && env.DEV_TOOLS === '1' && ['127.0.0.1', 'localhost'].includes(url.hostname)) {
+        const room = url.searchParams.get('room') ?? 'town-1';
+        if (!/^town-\d{1,3}$/.test(room)) return json({ error: 'bad room' }, 400, cors);
+        const body = await req.json().catch(() => ({}));
+        return json(await env.TOWN.get(env.TOWN.idFromName(room)).registerDevMission(String(body.id ?? 'dev'), body.def), 200, cors);
+      }
+
       // test hook for local runs only: the townsfolk may ask everyone in a town for help again now (lane M3)
       if (url.pathname === '/dev/ask' && env.DEV_TOOLS === '1' && ['127.0.0.1', 'localhost'].includes(url.hostname)) {
         const room = url.searchParams.get('room') ?? 'town-1';

@@ -27,6 +27,8 @@ import { HealthMethods } from './health.js';
 import { BelongingsMethods } from './belongings.js';
 import { GlideMethods } from './glide.js';
 import { IceMethods } from './ice.js';
+import { MissionMethods } from './missions.js';
+import { MISSIONS } from '../../shared/missions.js';
 import { GLIDE } from '../../shared/glider.js';
 import { HP_MAX } from '../../shared/health.js';
 import { seatsOf } from '../../shared/camps.js';
@@ -211,6 +213,7 @@ export class TownRoom extends DurableObject {
       this.askAt = now;
       for (const p of this.players.values()) this.maybeAsk(p, now); // townsfolk asking for help (lane M3)
     }
+    this.missionTick(now); // missions (lane F1)
     for (const w of this.walkers ?? []) this.stepWalker(w, dt, now);
     for (const f of this.foes ?? []) this.stepFoe(f, dt, now);
     this.vehicleBumps(now); // anyone on foot in front of a fast vehicle gets knocked aside (lane C)
@@ -347,6 +350,7 @@ export class TownRoom extends DurableObject {
   }
 
   stepBot(b, dt, now, again = false) {
+    if (b.follow && !again) return this.followStep(b, dt); // escorting someone on a mission (lane F1)
     b.speed ??= rand(1.35, 1.95);
     b.lane ??= rand(-0.7, 0.7);
     b.vx ??= 0;
@@ -1063,6 +1067,10 @@ export class TownRoom extends DurableObject {
       await this.fix(ws, p, String(m.npc));
     } else if (m.t === 'buy') {
       await this.buy(ws, p, String(m.sku));
+    } else if (m.t === 'mstart') {
+      await this.startMission(ws, p, String(m.id));
+    } else if (m.t === 'mquit') {
+      this.quitMission(p);
     } else if (m.t === 'jobs') {
       if (Date.now() - (p.lastJobs ?? 0) > 1500) {
         p.lastJobs = Date.now();
@@ -1131,6 +1139,7 @@ export class TownRoom extends DurableObject {
     if (!guest) this.ledger().setLook(p.addr, p.name, p.fur, p.acc).catch(() => {});
     if (!guest) this.ledger().seenIn(p.addr, this.zone ?? 0).catch(() => {}); // (Aurora Hour for shift pay: lane M2)
     this.sendPerks(p).catch(() => {}); // what your standing pays off (lane M4)
+    if (!guest) this.ledger().missionsDone(p.addr).then((ids) => (p.missionsDone = new Set(ids)), () => {}); // (lane F1)
     // the homes sold in this town (who lives where), and your own snowmobile and sled at your door
     if (!this.homes) {
       try {
@@ -1556,6 +1565,7 @@ export class TownRoom extends DurableObject {
     if (!def || !ent || ent.inside) return; // indoors: not out here to talk to
     if (Math.hypot(ent.x - p.x, ent.z - p.z) > TALK_RANGE) return;
     this.hold(ent, p);
+    if (p.mission && this.missionTalk(ws, p, key)) return; // a mission's "talk to" or "take it to" (lane F1)
     const now = Date.now();
     if (now - (p.lastTalk ?? 0) < 500) return;
     p.lastTalk = now;
@@ -1598,6 +1608,7 @@ export class TownRoom extends DurableObject {
       const [from, to] = OPEN[SHIFTS[shift].at] ?? [8, 18];
       if (hour >= from && hour < to) choices.push([`shift:${shift}`, `Work a shift: ${SHIFTS[shift].title}`]);
     }
+    for (const id of this.missionsFrom(key, p)) choices.push([`mission:${id}`, `${MISSIONS[id].side ? 'Side job' : 'Mission'}: ${MISSIONS[id].title}`]); // (lane F1)
     choices.push(['way', 'Can you point me somewhere?']); // the client lists places and sets a route (lane L1)
     choices.push(['news', "What's the news?"]);
     if (!p.guest || p.flakes >= 5) choices.push(['gift', 'Give 5 Flakes']);
@@ -1627,6 +1638,7 @@ export class TownRoom extends DurableObject {
     }
     if (c === 'accept') {
       if (q) return say('One job at a time, friend!');
+      if (p.mission) return say('Finish your mission first, friend!');
       const job = await this.jobAvailable(p, key);
       if (!job) return say("That's all for today. Come back tomorrow!");
       const nq = { giver: key, job, have: false, got: 0, started: Date.now(), items: new Map() };
@@ -1689,6 +1701,7 @@ export class TownRoom extends DurableObject {
   }
 
   async take(ws, p, id) {
+    if (p.mission?.items?.has(id)) return this.missionTake(ws, p, id); // a mission's pick-up (lane F1)
     const q = this.quests.get(p.id);
     const it = q?.items.get(id);
     if (!it || Math.hypot(it.x - p.x, it.z - p.z) > TAKE_RANGE) return;
@@ -1763,6 +1776,7 @@ export class TownRoom extends DurableObject {
   }
 
   stepFoe(f, dt, now) {
+    if (f.mission) return this.stepMissionFoe(f, dt, now); // a mission's runner or raider (lane F1)
     const S = FOES[f.kind];
     if (f.state === 'gone') {
       if (now > f.respawnAt) this.respawnFoe(f);
@@ -2106,6 +2120,7 @@ export class TownRoom extends DurableObject {
     this.dismount(p); // leaving on a vehicle parks it where you were
     this.rememberMe(p); // where you were and what you carry, for next time
     this.unparkGear(p);
+    if (p.mission) this.quitMission(p, 'You left town.'); // (its foes and follower go too)
     this.players.delete(p.id);
     this.quests.delete(p.id);
     for (const s of this.snowmen) s.fixers.delete(p.id);
@@ -2121,3 +2136,4 @@ Object.assign(TownRoom.prototype, HealthMethods); // Health, falls, being run ov
 Object.assign(TownRoom.prototype, BelongingsMethods); // borrowing, buying, remembering: server/src/belongings.js
 Object.assign(TownRoom.prototype, GlideMethods); // gliding off Mount Frosty: server/src/glide.js
 Object.assign(TownRoom.prototype, IceMethods); // the frozen sea and the endless ice: server/src/ice.js
+Object.assign(TownRoom.prototype, MissionMethods); // missions, step by step: server/src/missions.js (lane F1)

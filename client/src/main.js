@@ -417,6 +417,8 @@ async function boot() {
     walletApp,
     hiring: () => hiring,
     askHiring: () => net.ready && net.send({ t: 'jobs' }),
+    mission: () => mission,
+    quitMission: () => net.ready && net.send({ t: 'mquit' }),
     perks: () => perks,
     photo: () => {
       photoMode = true;
@@ -793,6 +795,11 @@ async function boot() {
   };
   const dialogue = new Dialogue(ui, {
     onChoose: (npc, c) => {
+      if (String(c).startsWith('mission:')) {
+        dialogue.close();
+        net.send({ t: 'mstart', id: c.slice(8) }); // a mission (lane F1)
+        return;
+      }
       if (String(c).startsWith('shift:')) {
         dialogue.close();
         setTimeout(() => startShift(c.slice(6)), 0); // a shift job (lane M2)
@@ -920,7 +927,10 @@ async function boot() {
     trophyCase.set(welcome.trophies ?? [], !!welcome.you.guest);
     if (welcome.you.guest) hud.toast('Exploring as a guest: Flakes reset when you leave');
   };
-  net.on('join', (m) => remotes.add(m));
+  net.on('join', (m) => {
+    if (m.foe) foeKinds.set(m.id, m.foe); // (a mission's runner or raiders: lane F1)
+    remotes.add(m);
+  });
   net.on('leave', (m) => remotes.remove(m.id));
   net.on('s', (m) => {
     const t = performance.now();
@@ -948,6 +958,56 @@ async function boot() {
   // what your standing pays off (lane M4): friends, organisations, and the discount at each shop (the server charges it)
   net.on('perks', (m) => {
     perks = m;
+  });
+  // missions (lane F1): the objective line (the step, the time left, the lives) and a quiet route to the target
+  let mission = null; // { id, title, n, of, text, target, until, lives }
+  let missionAim = null; // where the route last pointed
+  const missionLine = () => {
+    if (!mission) return;
+    const left = mission.until ? Math.max(0, Math.ceil((mission.until - performance.now()) / 1000)) : null;
+    const time = left !== null ? ` · ${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}` : '';
+    const lives = mission.lives != null ? ` · ${'♥'.repeat(Math.max(0, mission.lives))}` : '';
+    hud.quest({ title: `${mission.title} · ${mission.n}/${mission.of}`, step: `${mission.text}${time}${lives}` });
+  };
+  const missionRoute = () => {
+    if (!mission?.target || !player) return;
+    const t = mission.target;
+    const at = t.npc ? npcPos(t.npc) : t.foe ? entPos(t.foe) : { x: t.x, z: t.z };
+    if (!at || (missionAim && Math.hypot(at.x - missionAim.x, at.z - missionAim.z) < 6)) return;
+    missionAim = { x: at.x, z: at.z };
+    guide.go(at.x, at.z, 'your objective', player.root.position, { walk: !ride.v });
+    bigmap.update({ route: guide.route?.pts ?? null, dest: guide.dest });
+  };
+  setInterval(() => {
+    if (!mission) return;
+    missionLine();
+    missionRoute();
+  }, 500);
+  net.on('mission', (m) => {
+    if (m.failed && !m.over) {
+      hud.toast(`${m.failed} Back to the last checkpoint.`, 3500);
+      sound.play('ui');
+      return;
+    }
+    if (m.over) {
+      mission = null;
+      missionAim = null;
+      guide.clear();
+      bigmap.update({ route: null, dest: null });
+      if (m.done) {
+        hud.quest({ title: m.title, step: m.reward ? `Mission complete! +${m.reward} Flakes` : m.replay ? 'Mission complete! (a replay: just for fun)' : 'Mission complete!', done: true });
+        sound.play('quest');
+      } else hud.quest({ title: 'Mission over', step: m.failed ?? '', done: true, failed: true });
+      return;
+    }
+    const fresh = !mission || mission.n !== m.n || mission.id !== m.id;
+    mission = { ...m, until: m.left != null ? performance.now() + m.left : null };
+    if (fresh) {
+      missionAim = null;
+      sound.play('ui');
+    }
+    missionLine();
+    missionRoute();
   });
   net.on('jobs', (m) => {
     hiring = m;
@@ -1500,6 +1560,9 @@ async function boot() {
     },
     guide, // lane J: directions, the big map and the phone
     walletApp, // lane K: the phone's Wallet app
+    get mission() {
+      return mission; // lane F1 (tests)
+    },
     shift: shiftGame, // lane M2: shift jobs (tests)
     startShift: (job) => startShift(job),
     get me() {

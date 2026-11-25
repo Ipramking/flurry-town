@@ -54,6 +54,9 @@ export class Phone {
       } else if (act === 'photo') {
         this.close();
         this.ctx.photo();
+      } else if (act === 'mquit') {
+        this.ctx.quitMission?.(); // give a mission up (lane F1)
+        this.render();
       } else if (act === 'settings') {
         this.close();
         this.ctx.settings();
@@ -127,7 +130,9 @@ export class Phone {
       const shifts = (h?.hiring ?? []).filter((e) => e.kind === 'shift' && e.open);
       const folk = (h?.hiring ?? []).filter((e) => e.kind === 'npc');
       const orgs = (this.ctx.perks?.()?.orgs ?? []).filter((o) => o.rel !== 'stranger');
-      const mine = j ? `<li><b>Your job</b><p>${esc(j.text)}</p>${way(j.x, j.z, j.label ?? 'your job')}</li>` : '<li class="ph-none">No job right now. Pick one below, or ask anyone "Any jobs for me?"</li>';
+      const mi = this.ctx.mission?.(); // your mission (lane F1)
+      const quest = mi ? `<li><b>Your mission: ${esc(mi.title)}</b><p>${esc(mi.text)} (step ${mi.n} of ${mi.of})</p><div class="ph-row"><button data-act="mquit">Give it up</button></div></li>` : '';
+      const mine = quest + (j ? `<li><b>Your job</b><p>${esc(j.text)}</p>${way(j.x, j.z, j.label ?? 'your job')}</li>` : mi ? '' : '<li class="ph-none">No job right now. Pick one below, or ask anyone "Any jobs for me?"</li>');
       const hiring = h
         ? `<h4>Shifts open now</h4><ul class="ph-list">${shifts.map(row).join('') || '<li class="ph-none">Every shop is shut just now. Shifts start at 7 in the morning.</li>'}</ul><h4>Jobs for you today</h4><ul class="ph-list">${folk.slice(0, 12).map(row).join('') || "<li class=\"ph-none\">You've done everyone's job today. Come back tomorrow!</li>"}${folk.length > 12 ? `<li class="ph-none">and ${folk.length - 12} more about town</li>` : ''}</ul>`
         : '<p class="w-dim">Asking around town…</p>';

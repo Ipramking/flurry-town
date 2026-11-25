@@ -160,6 +160,7 @@ button { font: inherit; cursor: pointer; }
 .dialogue .choice kbd { display: inline-grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; background: var(--ink); color: #fff; font: 900 11px Nunito, sans-serif; }
 .quest { position: absolute; top: 64px; left: 12px; display: none; flex-direction: column; gap: 2px; max-width: 300px; background: var(--glass); border: 3px solid var(--ink); border-left: 8px solid var(--warm); border-radius: 14px; padding: 8px 12px; box-shadow: 0 3px 0 var(--ink); }
 .quest.on { display: flex; }
+.routing .quest { top: 108px; } /* (below the route hint: lane F1) */
 .quest .qt { font: 800 15px Gluten, Nunito, sans-serif; color: #fff; }
 .quest .qs { font-size: 13px; font-weight: 800; color: #cfdcf3; }
 .quest.done { border-left-color: #5ee49a; }
