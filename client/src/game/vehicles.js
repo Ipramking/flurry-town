@@ -242,7 +242,7 @@ export class Vehicles {
     this.groundAt = groundAt;
     this.tracks = tracks;
     this.map = new Map();
-    this.tpl = { sled: sled() };
+    this.tpl = { sled: sled(), plough: snowmobile('Gold', true) }; // (the town plough: lane F4)
     for (const p of PAINTS) this.tpl[`snowmobile:${p}`] = snowmobile(p);
     for (const t of Object.values(this.tpl)) applyToon(t);
     this.tilt = {};
@@ -255,6 +255,7 @@ export class Vehicles {
   // a copy of a vehicle's model; snowmobiles get a paint job (their owner's choice, else by id)
   model(kind, id, paint = null) {
     if (kind === 'sled') return this.tpl.sled.clone();
+    if (kind === 'plough') return this.tpl.plough.clone();
     return this.tpl[`snowmobile:${PAINTS.includes(paint) ? paint : PAINTS[Math.abs(id) % PAINTS.length]}`].clone();
   }
 
