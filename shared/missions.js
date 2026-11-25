@@ -11,6 +11,8 @@
 //   defend   { at, r, foes, seconds, lives }     raiders head for a spot: snowball them before they get there
 // Any step: text (the objective line); checkpoint (a fail goes back to the last one); seconds (a timer: chase, race,
 // survive and defend need one). A mission: { title, giver, intro, steps, pay, side (a repeatable side job), needs }.
+import { STORIES } from './stories.js';
+
 export const STEP_KINDS = ['goto', 'talk', 'collect', 'deliver', 'escort', 'chase', 'race', 'survive', 'defend'];
 export const SIDE_DECAY = 0.75; // a side job pays a little less each repeat on the same day
 
@@ -42,5 +44,5 @@ export function badMission(def) {
   return null;
 }
 
-// every mission, by id: the story arcs (lane F2) and the side jobs (lane F4) fill this
-export const MISSIONS = {};
+// every mission, by id: the story arcs (lane F2) and the side jobs (lane F4)
+export const MISSIONS = { ...STORIES };

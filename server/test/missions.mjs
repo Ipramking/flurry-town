@@ -92,7 +92,8 @@ const posOf = (id) => {
   const e = last?.p.find((q) => q[0] === id);
   return e ? { x: e[1], z: e[2] } : null;
 };
-const at = (key) => (ids[key] ? posOf(ids[key]) : snow[key] ? { x: snow[key].x, z: snow[key].z } : null);
+// where someone is now (snowmen too: a knocked-over one slides)
+const at = (key) => (ids[key] ? posOf(ids[key]) : snow[key] ? (posOf(snow[key].id) ?? { x: snow[key].x, z: snow[key].z }) : null);
 async function chaseId(id, stop = 2) {
   for (let i = 0; i < 1500; i++) {
     const p = posOf(id);
@@ -105,12 +106,17 @@ async function chaseId(id, stop = 2) {
   return posOf(id);
 }
 const talk = async (key) => {
-  const p = at(key);
-  await walkTo(p.x, p.z, 2);
-  await sleep(600);
-  const n = since();
-  send({ t: 'talk', npc: key });
-  return next('npc', n, (m) => m.npc === key);
+  // (they may be walking, or just out of reach: try a few times)
+  for (let tries = 0; tries < 4; tries++) {
+    const p = at(key);
+    await walkTo(p.x, p.z, 2);
+    await sleep(600);
+    const n = since();
+    send({ t: 'talk', npc: key });
+    const r = await next('npc', n, (m) => m.npc === key, 3000);
+    if (r) return r;
+  }
+  return null;
 };
 const clearShot = (rp, mine) => {
   const ry = Math.atan2(rp.x - pos.x, rp.z - pos.z);
@@ -125,6 +131,7 @@ const clearShot = (rp, mine) => {
   }
   return ry;
 };
+const lastSaid = () => inbox.filter((x) => x.t === 'mission' || x.t === 'toast' || x.t === 'npc').slice(-3).map((x) => x.t === 'mission' ? `mission n${x.n} ${x.kind ?? ''} ${x.failed ?? ''} ${JSON.stringify(x.target ?? null)}` : x.t === 'toast' ? `toast ${x.text}` : `npc ${x.npc}: ${x.line}`).join(' | ');
 const stepMsg = (n, from, ms = 12000) => next('mission', from, (m) => m.n === n && !m.failed, ms);
 
 // ---- every step kind
@@ -153,7 +160,7 @@ ok(m?.kind === 'deliver' && m.target?.npc === 'sirflake', 'collect: both picked 
 n0 = since();
 await talk('sirflake');
 m = await stepMsg(5, n0);
-ok(m?.kind === 'escort' && m.target?.x === 0 && m.target?.z === 22, 'deliver: handed over; next, walk Frosty to the gate path (pointed at the place, not at Frosty)');
+ok(m?.kind === 'escort' && m.target?.npc === 'frosty', `deliver: handed over; next, find Frosty and walk him to the gate path (the way points at Frosty till you meet up)${m?.target?.npc === 'frosty' ? '' : ` [${lastSaid()}]`}`);
 n0 = since();
 await walkTo(0, 23, 0.5);
 m = await stepMsg(6, n0, 20000);

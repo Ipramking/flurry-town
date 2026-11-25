@@ -58,6 +58,7 @@ export const MissionMethods = {
       if (!g || far(g, p.x, p.z) > TALK_RANGE + 2) return; // missions start face to face (or by phone: lane F3)
     }
     p.mission = { id, step: 0, checkpoint: 0, started: Date.now(), fails: 0 };
+    if (def.intro) this.send(ws, { t: 'toast', text: `${NPC[def.giver]?.name ?? 'Someone'}: "${def.intro}"` });
     this.enterStep(p);
   },
 
@@ -79,6 +80,7 @@ export const MissionMethods = {
     m.stepAt = now;
     m.deadline = s.seconds ? now + s.seconds * 1000 : null;
     m.away = null;
+    m.metUp = false;
     if (s.checkpoint) m.checkpoint = m.step;
     if (s.kind === 'collect') {
       m.items = new Map();
@@ -120,7 +122,7 @@ export const MissionMethods = {
     // where to point the player: who to talk to or deliver to, who to catch, or the place (an escort: where you're
     // taking them, not them)
     const target =
-      s.kind === 'talk' ? { npc: s.npc } : s.kind === 'deliver' && s.to ? { npc: s.to } : s.kind === 'chase' ? { foe: m.foes?.[0] } : s.at ? { x: s.at[0], z: s.at[1] } : null;
+      s.kind === 'talk' ? (s.npc === 'friend' ? null : { npc: s.npc }) : s.kind === 'escort' && !m.metUp ? { npc: s.npc } : s.kind === 'deliver' && s.to ? { npc: s.to } : s.kind === 'chase' ? { foe: m.foes?.[0] } : s.at ? { x: s.at[0], z: s.at[1] } : null;
     this.send(p.ws, { t: 'mission', id: m.id, title: def.title, n: m.step + 1, of: def.steps.length, kind: s.kind, text: s.text, target, left: m.deadline ? Math.max(0, m.deadline - Date.now()) : null, lives: m.lives ?? null, ...extra });
   },
 
@@ -145,6 +147,13 @@ export const MissionMethods = {
       const b = this.bots.find((q) => q.npc === s.npc);
       if (!b) return this.failStep(p, 'They went home.');
       if (far(b, s.at[0], s.at[1]) <= (s.r ?? 5)) return this.nextStep(p);
+      if (!m.metUp) {
+        if (far(b, p.x, p.z) <= 12) {
+          m.metUp = true; // together now: point at where you're taking them
+          this.missionSend(p);
+        }
+        return;
+      }
       if (far(b, p.x, p.z) > 30) {
         m.away ??= now;
         if (now - m.away > LOST_MS) return this.failStep(p, `You lost ${NPC[s.npc]?.name ?? 'them'}!`);
@@ -225,7 +234,9 @@ export const MissionMethods = {
   // a step that's a conversation: "talk to her", "take it to him"
   missionTalk(ws, p, key) {
     const s = this.step(p);
-    if (!s || !((s.kind === 'talk' && s.npc === key) || (s.kind === 'deliver' && s.to === key))) return false;
+    // (talk to 'friend': anyone you're friends with, lane F2)
+    const talkTo = s?.kind === 'talk' && (s.npc === key || (s.npc === 'friend' && p.perks?.friends?.includes(key)));
+    if (!s || !(talkTo || (s.kind === 'deliver' && s.to === key))) return false;
     const def = NPC[key];
     const line = s.line ?? (s.kind === 'deliver' ? `For me? Thank you!` : `Ah, ${p.name}. Good to see you.`);
     this.npcSay(key, line, 'happy', p);
