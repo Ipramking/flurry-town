@@ -360,6 +360,7 @@ async function boot() {
   // the phone's Wallet app (lane K): your Sui wallet (read-only), your Flurry items, the NFTs on your igloo's walls
   let myGallery = []; // GET /me/gallery
   let perks = { discounts: {}, orgs: [], friends: [] }; // what your standing pays off (lane M4)
+  let hiring = null; // the phone's Jobs app (lane M5): who's hiring now, from the server
   const toTitle = () => {
     const u = new URL(location.href);
     u.searchParams.delete('guest');
@@ -414,6 +415,9 @@ async function boot() {
       return { text: quest.text ?? quest.title ?? 'A job for the townsfolk', x: at?.x, z: at?.z, label: quest.title ?? 'your job' };
     },
     walletApp,
+    hiring: () => hiring,
+    askHiring: () => net.ready && net.send({ t: 'jobs' }),
+    perks: () => perks,
     photo: () => {
       photoMode = true;
       ui.classList.add('photo');
@@ -944,6 +948,10 @@ async function boot() {
   // what your standing pays off (lane M4): friends, organisations, and the discount at each shop (the server charges it)
   net.on('perks', (m) => {
     perks = m;
+  });
+  net.on('jobs', (m) => {
+    hiring = m;
+    if (phone.isOpen && phone.app === 'jobs') phone.render();
   });
   // the townsfolk asking for help (lane M3): a wave as you pass, or a message on your phone
   net.on('ask', (m) => {

@@ -83,6 +83,7 @@ export class Phone {
     this.app = app;
     if (app === 'messages') this.unread = 0;
     if (app === 'wallet') this.walletApp?.reset();
+    if (app === 'jobs') this.ctx.askHiring?.(); // who's hiring now (lane M5)
     this.render();
   }
 
@@ -118,8 +119,20 @@ export class Phone {
       const list = this.ctx.friends();
       body = `${back}<h3>In town</h3><ul class="ph-list">${list.length ? list.map((f) => `<li><b>${esc(f.name)}</b> · ${m(f.d)} away<div class="ph-row"><button data-act="go" data-arg="${f.x}|${f.z}|${esc(f.name)}">Meet up</button></div></li>`).join('') : '<li class="ph-none">Nobody else is in this town right now.</li>'}</ul>`;
     } else if (app === 'jobs') {
+      // your job, who's hiring now (lane M5: the server's list), and your standing with the organisations (lane M4)
       const j = this.ctx.job();
-      body = `${back}<h3>Jobs</h3><ul class="ph-list">${j ? `<li><b>Your job</b><p>${esc(j.text)}</p>${Number.isFinite(j.x) ? `<div class="ph-row"><button data-act="go" data-arg="${j.x}|${j.z}|${esc(j.label ?? 'your job')}">Show the way</button></div>` : ''}</li>` : '<li class="ph-none">No job right now. The townsfolk give out jobs: talk to them and ask "Any jobs for me?"</li>'}</ul>`;
+      const h = this.ctx.hiring?.();
+      const way = (x, z, label) => (Number.isFinite(x) ? `<div class="ph-row"><button data-act="go" data-arg="${x}|${z}|${esc(label)}">Show the way</button></div>` : '');
+      const row = (e) => `<li><b>${esc(e.who)}</b> · ${esc(e.title)}<small>${esc(e.where)}${Number.isFinite(e.d) ? ` · ${m(e.d)} away` : ''} · ${esc(e.pay)}</small>${way(e.x, e.z, e.who)}</li>`;
+      const shifts = (h?.hiring ?? []).filter((e) => e.kind === 'shift' && e.open);
+      const folk = (h?.hiring ?? []).filter((e) => e.kind === 'npc');
+      const orgs = (this.ctx.perks?.()?.orgs ?? []).filter((o) => o.rel !== 'stranger');
+      const mine = j ? `<li><b>Your job</b><p>${esc(j.text)}</p>${way(j.x, j.z, j.label ?? 'your job')}</li>` : '<li class="ph-none">No job right now. Pick one below, or ask anyone "Any jobs for me?"</li>';
+      const hiring = h
+        ? `<h4>Shifts open now</h4><ul class="ph-list">${shifts.map(row).join('') || '<li class="ph-none">Every shop is shut just now. Shifts start at 7 in the morning.</li>'}</ul><h4>Jobs for you today</h4><ul class="ph-list">${folk.slice(0, 12).map(row).join('') || "<li class=\"ph-none\">You've done everyone's job today. Come back tomorrow!</li>"}${folk.length > 12 ? `<li class="ph-none">and ${folk.length - 12} more about town</li>` : ''}</ul>`
+        : '<p class="w-dim">Asking around town…</p>';
+      const standing = `<h4>Your standing</h4><ul class="ph-list">${orgs.map((o) => `<li><b>${esc(o.name)}</b> · ${o.rel === 'friend' ? 'friends: their shops take more off for you' : o.rel === 'grudge' ? "they're not happy with you" : 'they know you'}</li>`).join('') || '<li class="ph-none">Help the townsfolk, and their organisations get to know you.</li>'}</ul>`;
+      body = `${back}<h3>Jobs</h3><ul class="ph-list">${mine}</ul>${hiring}${standing}`;
     } else if (app === 'wallet') {
       body = back + (this.walletApp?.html() ?? '<h3>Wallet</h3>');
     } else if (app === 'camera') {

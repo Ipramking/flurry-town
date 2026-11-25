@@ -17,7 +17,7 @@ import { flavour } from './voice.js';
 import { allowedLook } from '../../shared/cosmetics.js';
 import { eventsAt, phaseAt, cleanZone } from '../../shared/events.js';
 import { weatherAt } from '../../shared/weather.js';
-import { plan as dayPlan, OPEN, ORGS, orgOf } from '../../shared/townsfolk.js';
+import { plan as dayPlan, OPEN, ORGS, orgOf, PLACES } from '../../shared/townsfolk.js';
 import { relation, orgRelation, discount, goodOf, SHOP_KEEPERS, FRIEND_JOB } from '../../shared/standing.js';
 import { BOSSES, SHIFTS } from '../../shared/shifts.js';
 import { VILLAGE_R, PLOTS, PLOT_SIZES, SERVICES } from '../../shared/village.js';
@@ -1063,6 +1063,11 @@ export class TownRoom extends DurableObject {
       await this.fix(ws, p, String(m.npc));
     } else if (m.t === 'buy') {
       await this.buy(ws, p, String(m.sku));
+    } else if (m.t === 'jobs') {
+      if (Date.now() - (p.lastJobs ?? 0) > 1500) {
+        p.lastJobs = Date.now();
+        await this.hiring(ws, p);
+      }
     } else if (m.t === 'spin') {
       await this.spin(ws, p);
     }
@@ -1349,6 +1354,40 @@ export class TownRoom extends DurableObject {
   async sendPerks(p) {
     p.perks = await this.perksOf(p);
     if (p.ws) this.send(p.ws, { t: 'perks', ...p.perks });
+  }
+
+  // the phone's Jobs app (lane M5): who's hiring now. Shifts at places that are open (by this town's clock), and the
+  // townsfolk with a job for you today (nearest first); where, and roughly what it pays
+  async hiring(ws, p) {
+    const { hour } = this.clockNow(Date.now());
+    const out = [];
+    for (const [job, s] of Object.entries(SHIFTS)) {
+      const [from, to] = OPEN[s.at] ?? [8, 18];
+      const pl = PLACES[s.at];
+      out.push({ kind: 'shift', job, who: NPC[s.boss]?.name ?? s.boss, title: `${s.title} shift`, where: pl?.label ?? s.at, x: pl?.x, z: pl?.z, open: hour >= from && hour < to, from, pay: 'about 10 to 25 Flakes a shift' });
+    }
+    let done = new Set();
+    if (p.guest) done = p.jobsDone ?? new Set();
+    else {
+      try {
+        done = new Set(await this.ledger().npcJobsDone(p.addr, today()));
+      } catch {
+        /* the ledger's busy: show them all */
+      }
+    }
+    const q = this.quests.get(p.id);
+    const night = sunUp(this.zone ?? 0) < 0.15;
+    const folk = [];
+    for (const def of NPCS) {
+      const ent = this.npcEnt(def.key);
+      if (!ent || done.has(def.key) || q?.giver === def.key) continue;
+      const job = jobFor(def, p.guest ? `guest-${p.id}` : p.addr, today(), { night });
+      if (job.kind === 'dash' && p.guest) continue;
+      const d = Math.hypot(ent.x - p.x, ent.z - p.z);
+      folk.push({ kind: 'npc', npc: def.key, who: def.name, title: job.title, where: whereIs(def.key), x: Math.round(ent.x * 10) / 10, z: Math.round(ent.z * 10) / 10, d: Math.round(d), pay: job.reward ? `${job.reward} Flakes` : 'a favour (standing)' });
+    }
+    folk.sort((a, b) => a.d - b.d);
+    this.send(ws, { t: 'jobs', hiring: [...out, ...folk], hour: Math.round(hour * 10) / 10 });
   }
 
   // townsfolk ask you for help (lane M3): a yeti near you who's free waves you down, or someone you've met messages your

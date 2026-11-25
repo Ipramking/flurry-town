@@ -563,6 +563,11 @@ export class Ledger extends DurableObject {
     return { st, firstGood, firstHurt, becameFriend, trophies: trophies.filter(Boolean) };
   }
 
+  // whose jobs a player has done today (the Jobs app: lane M5)
+  async npcJobsDone(addr, day) {
+    return this.sql.exec('SELECT npc FROM npc_jobs WHERE addr = ? AND day = ? AND done = 1', addr, day).toArray().map((r) => r.npc);
+  }
+
   async npcJob(addr, npc, day) {
     return this.sql.exec('SELECT kind, done FROM npc_jobs WHERE addr = ? AND npc = ? AND day = ?', addr, npc, day).toArray()[0] ?? null;
   }
