@@ -9,7 +9,7 @@ import { DurableObject } from 'cloudflare:workers';
 import { readToken } from './auth.js';
 import { WAYPOINTS, EDGES, STATIC_OBSTACLES, FURS, ACCS, EMOTES, ANIMS, WALK_RADIUS } from './townmap.js';
 import {
-  NPCS, NPC, TALK_RANGE, TAKE_RANGE, greeting, gossip, jobFor, offerLine, progressLine, readyLine, doneLine, HURT_LINES,
+  NPCS, NPC, TALK_RANGE, TAKE_RANGE, greeting, gossip, jobFor, offerLine, askLine, whereIs, progressLine, readyLine, doneLine, HURT_LINES,
   REBUILT_LINES, GIFT_LINES, line, memoryText, digestText, relationship,
 } from './npcs.js';
 import { NpcMemory } from './memory.js';
@@ -96,6 +96,7 @@ const YETI_MOOD = { happy: 'cheer', wave: 'wave', grumpy: 'talk', talk: 'talk', 
 
 // sleeping in your bed: jobs pay this much more (0.2 = 20%) for this long, at most once every so often
 const REST_BONUS = 0.2;
+const ASK_GAP = 150000; // ms between the townsfolk's asks for help (lane M3)
 const REST_FOR = 10 * 60 * 1000;
 const REST_EVERY = 20 * 60 * 1000;
 
@@ -205,6 +206,10 @@ export class TownRoom extends DurableObject {
     const dt = Math.min(0.3, (now - (this.lastTick ?? now - TICK_MS)) / 1000);
     this.lastTick = now;
     for (const b of this.bots) this.stepBot(b, dt, now);
+    if (now - (this.askAt ?? 0) > 1000) {
+      this.askAt = now;
+      for (const p of this.players.values()) this.maybeAsk(p, now); // townsfolk asking for help (lane M3)
+    }
     for (const w of this.walkers ?? []) this.stepWalker(w, dt, now);
     for (const f of this.foes ?? []) this.stepFoe(f, dt, now);
     this.vehicleBumps(now); // anyone on foot in front of a fast vehicle gets knocked aside (lane C)
@@ -1315,6 +1320,45 @@ export class TownRoom extends DurableObject {
   }
 
   // ---------------------------------------------------------------- NPCs
+  // townsfolk ask you for help (lane M3): a yeti near you who's free waves you down, or someone you've met messages your
+  // phone. One ask every few minutes at most, and only with a job they really have for you today (a delivery or a
+  // favour: the rest wait to be asked)
+  async maybeAsk(p, now) {
+    if (p.askedAt === undefined) p.askedAt = now; // the first ask comes a while after you arrive
+    if (p.asking || !p.ws || this.quests.has(p.id) || now - p.askedAt < ASK_GAP) return;
+    p.asking = true;
+    try {
+      p.askedAt = now; // (even when nobody asks: the next look is a gap away)
+      const asked = (p.askedBy ??= new Set());
+      const free = (b) => !b.inside && !(b.talkUntil > now) && !asked.has(b.npc) && NPC[b.npc]?.kind === 'yeti'; // (talkingTo stays set after a chat)
+      const near = this.bots.filter((b) => free(b) && Math.hypot(b.x - p.x, b.z - p.z) < 10).sort((a, b) => Math.hypot(a.x - p.x, a.z - p.z) - Math.hypot(b.x - p.x, b.z - p.z));
+      const met = this.bots.filter((b) => free(b) && b.met?.has(p.name) && !near.includes(b));
+      for (const [list, phone] of [[near, false], [met, true]]) {
+        for (const b of list.slice(0, 3)) {
+          const job = await this.jobAvailable(p, b.npc);
+          if (!job || (job.kind !== 'deliver' && job.kind !== 'favour') || this.quests.has(p.id)) continue;
+          asked.add(b.npc);
+          const def = NPC[b.npc];
+          const text = askLine(def, job, p.name);
+          if (!phone) this.npcSay(b.npc, `${p.name}! ${text}`, 'wave', p);
+          this.send(p.ws, { t: 'ask', npc: b.npc, name: def.name, text: phone ? `${text} I'm at ${whereIs(b.npc)}.` : text, phone });
+          return;
+        }
+      }
+    } finally {
+      p.asking = false;
+    }
+  }
+
+  // tests (DEV_TOOLS): everyone in this town may be asked for help again right away
+  async forceAsks() {
+    for (const p of this.players.values()) {
+      p.askedAt = 0;
+      p.askedBy = new Set();
+    }
+    return { players: this.players.size };
+  }
+
   npcEnt(key) {
     return this.bots.find((b) => b.npc === key) ?? this.snowmen.find((s) => s.npc === key) ?? null;
   }
@@ -1398,7 +1442,7 @@ export class TownRoom extends DurableObject {
   }
 
   async jobReady(p, q) {
-    if (q.job.kind === 'lost' || q.job.kind === 'cocoa') return q.have;
+    if (q.job.kind === 'lost' || q.job.kind === 'cocoa' || q.job.kind === 'favour') return q.have;
     if (q.job.kind === 'lanterns') return q.got >= q.job.spots.length;
     if (q.job.kind === 'dash') {
       try {
@@ -1412,15 +1456,17 @@ export class TownRoom extends DurableObject {
 
   questMsg(q, done = false) {
     const step = done
-      ? 'Done!'
+      ? q.job.reward ? 'Done!' : "Done! They'll remember the favour"
       : q.job.kind === 'lanterns'
         ? `${q.got} of ${q.job.spots.length} lanterns lit`
         : q.job.kind === 'cocoa'
           ? q.have ? `Take it to ${NPC[q.job.to].name}` : "Get a cocoa at Coco's stand"
-          : q.job.kind === 'lost'
+          : q.job.kind === 'deliver'
+            ? `Take it to ${NPC[q.job.to].name}`
+          : q.job.kind === 'lost' || q.job.kind === 'favour'
             ? q.have ? `Bring it back to ${NPC[q.giver].name}` : `Look around town for the ${q.job.item}`
             : `Score ${q.job.target}+ in the Avalanche Dash`;
-    const goal = q.job.kind === 'cocoa' ? (q.have ? q.job.to : q.job.from) : q.have || q.job.kind === 'dash' || (q.job.kind === 'lanterns' && q.got >= q.job.spots.length) ? q.giver : null;
+    const goal = q.job.kind === 'deliver' ? q.job.to : q.job.kind === 'cocoa' ? (q.have ? q.job.to : q.job.from) : q.have || q.job.kind === 'dash' || (q.job.kind === 'lanterns' && q.got >= q.job.spots.length) ? q.giver : null;
     return { t: 'quest', npc: q.giver, title: q.job.title, step, goal, done };
   }
 
@@ -1460,9 +1506,9 @@ export class TownRoom extends DurableObject {
     const choices = [];
     const q = this.quests.get(p.id);
     if (q) {
-      const deliver = q.job.kind === 'cocoa' && q.have && q.job.to === key;
+      const deliver = (q.job.kind === 'cocoa' || q.job.kind === 'deliver') && q.have && q.job.to === key;
       const fetchCocoa = q.job.kind === 'cocoa' && !q.have && key === q.job.from;
-      if (deliver || (q.giver === key && q.job.kind !== 'cocoa' && (await this.jobReady(p, q)))) {
+      if (deliver || (q.giver === key && q.job.kind !== 'cocoa' && q.job.kind !== 'deliver' && (await this.jobReady(p, q)))) {
         choices.push(['turnin', q.job.kind === 'dash' ? 'I did it!' : 'Here you go!']);
         text = `${firstSentence(g.line)} ${readyLine(def, q.job)}`;
       }
@@ -1512,7 +1558,7 @@ export class TownRoom extends DurableObject {
       const job = await this.jobAvailable(p, key);
       if (!job) return say("That's all for today. Come back tomorrow!");
       const nq = { giver: key, job, have: false, got: 0, started: Date.now(), items: new Map() };
-      if (job.kind === 'cocoa' && job.from === key) nq.have = true; // Coco hands you the cup herself
+      if ((job.kind === 'cocoa' && job.from === key) || job.kind === 'deliver') nq.have = true; // handed over there and then
       for (const [x, z] of job.spots ?? []) {
         const id = this.nextItem++;
         nq.items.set(id, { x, z, kind: job.kind === 'lanterns' ? 'lantern' : 'lost' });
@@ -1520,7 +1566,8 @@ export class TownRoom extends DurableObject {
       }
       this.quests.set(p.id, nq);
       this.send(ws, this.questMsg(nq));
-      return say(nq.have ? `Here's the cocoa. Off you go, it won't stay warm forever!` : 'Thank you! Good luck!', [['bye', 'Bye!']], 'happy');
+      const handed = job.kind === 'deliver' ? `Here it is: ${job.item}. ${NPC[job.to].name} is usually at ${whereIs(job.to)}.` : `Here's the cocoa. Off you go, it won't stay warm forever!`;
+      return say(nq.have ? handed : 'Thank you! Good luck!', [['bye', 'Bye!']], 'happy');
     }
     if (c === 'cocoa') {
       if (!q || q.job.kind !== 'cocoa' || q.have || key !== q.job.from) return;
@@ -1531,8 +1578,8 @@ export class TownRoom extends DurableObject {
     }
     if (c === 'turnin') {
       if (!q) return;
-      const deliver = q.job.kind === 'cocoa' && q.have && q.job.to === key;
-      const own = q.giver === key && q.job.kind !== 'cocoa' && (await this.jobReady(p, q));
+      const deliver = (q.job.kind === 'cocoa' || q.job.kind === 'deliver') && q.have && q.job.to === key;
+      const own = q.giver === key && q.job.kind !== 'cocoa' && q.job.kind !== 'deliver' && (await this.jobReady(p, q));
       if (!deliver && !own) return say(progressLine(def, q.job, q));
       if (q.job.kind === 'cocoa' && Date.now() - q.started > q.job.limitMs) {
         this.quests.delete(p.id);
@@ -1547,7 +1594,7 @@ export class TownRoom extends DurableObject {
       if (p.guest) (p.jobsDone ??= new Set()).add(q.giver);
       else this.ledger().setNpcJob(p.addr, q.giver, today(), q.job.kind, true).catch(() => {});
       const r = await this.npcEvent(q.giver, p, 'mission', q.job.title);
-      if (deliver && q.giver !== key) await this.npcEvent(key, p, 'mission', 'brought me hot cocoa');
+      if (deliver && q.giver !== key) await this.npcEvent(key, p, 'mission', `brought me ${q.job.kind === 'cocoa' ? 'hot cocoa' : q.job.item}`);
       this.send(ws, { ...this.questMsg(q, true), reward: credited });
       return say(doneLine(def, q.job, p.name, relationship(r.st)), [['bye', 'Happy to help!']], 'happy');
     }

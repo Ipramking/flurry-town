@@ -4,6 +4,7 @@
 import { FLAKE_SPOTS, LAMP_SPOTS } from './townmap.js';
 import { POSTS } from '../../shared/mountain.js';
 import { JUDGE_SEATS } from '../../shared/lake.js';
+import { TOWNSFOLK, PLACES } from '../../shared/townsfolk.js';
 
 // Yetis wander the town (they were the bots); snowmen stay at their posts. `at` = [x, z, facing].
 export const NPCS = [
@@ -134,9 +135,59 @@ export function gossip(npc, g, who, visit = 0) {
 // ---------------------------------------------------------------- jobs
 const ROUND_LAMPS = 10; // the lamplighter's evening round (lane M2)
 
+// what the townsfolk ask for help with (lane M3), from their own lives: something to take to someone (gift), and
+// something of theirs the wind took (favour)
+const ASKS = {
+  frosty: { gift: 'a mitten someone lost', favour: 'kite' },
+  mochi: { gift: 'a fresh berry pie', favour: 'baking tray' },
+  pebble: { gift: 'a stack of game tickets', favour: 'whistle' },
+  juniper: { gift: 'a pine cone wreath', favour: 'binoculars' },
+  sleet: { gift: 'the council minutes', favour: 'clipboard' },
+  biscuit: { gift: 'a flask of cocoa', favour: 'apron' },
+  nana: { gift: 'a hot water bottle', favour: 'knitting' },
+  doc: { gift: 'a jar of warming balm', favour: 'stethoscope' },
+  postie: { gift: 'a parcel', favour: 'satchel' },
+  stamp: { gift: 'a stack of letters', favour: 'rubber stamp' },
+  mayor: { gift: 'an invitation to the town feast', favour: 'top hat' },
+  hailey: { gift: 'a lost-property slip', favour: 'whistle' },
+  brr: { gift: 'a flask of night-shift cocoa', favour: 'torch' },
+  velvet: { gift: 'a mended scarf', favour: 'measuring tape' },
+  sprocket: { gift: 'a tin of runner wax', favour: 'spanner' },
+  mortimer: { gift: 'a set of igloo keys', favour: 'pen' },
+  gill: { gift: 'a fish supper', favour: 'fishing net' },
+  pixel: { gift: 'a spare keyboard', favour: 'headphones' },
+  default: { gift: 'a little parcel', favour: 'scarf' },
+};
+const FAVOURS = ['My {item} blew onto a roof!', 'I dropped my {item} in the snow somewhere near here.', 'A gust took my {item}! It landed just over there.'];
+// where someone can usually be found: their workplace (or their post, for the snowmen)
+export function spotOf(key) {
+  const t = TOWNSFOLK[key];
+  const pl = t && PLACES[t.work];
+  if (Number.isFinite(pl?.x)) return [pl.x, pl.z];
+  const n = NPCS.find((m) => m.key === key);
+  return n?.at ? [n.at[0], n.at[1]] : [0, 8];
+}
+const SNOW_SPOTS = {
+  sirflake: 'the plaza',
+  coco: "Coco's cocoa stand",
+  bucket: 'the Games Hall',
+  muffin: 'the plaza',
+  flagg: 'the start gate on Mount Frosty',
+  ivy: "the judges' table at Frostbite Rink",
+  frostbite: "the judges' table at Frostbite Rink",
+  velour: "the judges' table at Frostbite Rink",
+};
+export const whereIs = (key) => {
+  if (SNOW_SPOTS[key]) return SNOW_SPOTS[key];
+  const label = PLACES[TOWNSFOLK[key]?.work]?.label ?? 'about town';
+  return /^(the |about |on )/.test(label) ? label : `the ${label}`;
+};
+
 // A job is the same all day for a given player and NPC. kind: lost | cocoa | dash | lanterns
 export function jobFor(npc, who, day, { night = false } = {}) {
   let kinds = npc.jobs.filter((k) => k !== 'lanterns' || night);
+  // asked for help (lane M3): every yeti has a delivery or a favour now and then (their own jobs stay twice as likely)
+  if (npc.kind === 'yeti') kinds = [...kinds, ...kinds, 'deliver', 'favour'];
   if (!kinds.length) kinds = ['lost'];
   const kind = choose(kinds, npc.key, who, day, 'kind');
   if (kind === 'lost') {
@@ -152,6 +203,25 @@ export function jobFor(npc, who, day, { night = false } = {}) {
       return { kind, title: `Take hot cocoa to ${to.name}`, item: 'hot cocoa', to: to.key, from: 'coco', reward: 10, limitMs: 120000 };
     }
     return { kind, title: `Bring ${npc.name} hot cocoa from Coco`, item: 'hot cocoa', to: npc.key, from: 'coco', reward: 10, limitMs: 120000 };
+  }
+  if (kind === 'deliver') {
+    // a delivery: paid only when it's real work, a trip across the map (a hop next door builds standing, no more)
+    const ask = ASKS[npc.key] ?? ASKS.default;
+    // to anyone but the night shift (asleep all day: nobody could hand it over)
+    const to = choose(NPCS.filter((n) => n.key !== npc.key && TOWNSFOLK[n.key]?.shift !== 'night'), npc.key, who, day, 'to');
+    const [ax, az] = spotOf(npc.key);
+    const [bx, bz] = spotOf(to.key);
+    const far = Math.hypot(bx - ax, bz - az);
+    return { kind, title: `Take ${ask.gift} to ${to.name}`, item: ask.gift, to: to.key, from: npc.key, far: Math.round(far), reward: far < 60 ? 0 : Math.min(25, Math.round(far / 12)) };
+  }
+  if (kind === 'favour') {
+    // a small favour close by: standing, no Flakes
+    const ask = ASKS[npc.key] ?? ASKS.default;
+    const [ax, az] = spotOf(npc.key);
+    const near = FLAKE_SPOTS.filter(([x, z]) => Math.hypot(x - ax, z - az) > 5 && Math.hypot(x - ax, z - az) < 25);
+    const [x, z] = choose(near.length ? near : FLAKE_SPOTS, npc.key, who, day, 'spot');
+    const line = choose(FAVOURS, npc.key, who, day, 'line').replace('{item}', ask.favour);
+    return { kind, title: `Get ${npc.name}'s ${ask.favour} back`, item: ask.favour, spots: [[x, z]], line, reward: 0 };
   }
   if (kind === 'dash') {
     const target = choose([600, 900, 1300], npc.key, who, day, 'score');
@@ -169,6 +239,12 @@ export function jobFor(npc, who, day, { night = false } = {}) {
   return { kind, title: 'Light three lanterns before full dark', item: 'lantern', spots: shuffled.slice(0, 3), reward: 10 };
 }
 
+// a request, out of the blue (lane M3): waving you down as you pass, or a message on your phone
+export function askLine(npc, job, who) {
+  if (job.kind === 'deliver') return `Could you take ${job.item} to ${NPC[job.to].name} for me?${job.reward ? ` There are ${job.reward} Flakes in it.` : ''}`;
+  return `${job.line} Could you help me find it, ${who}?`;
+}
+
 export function offerLine(npc, job, who) {
   switch (job.kind) {
     case 'lost':
@@ -177,6 +253,10 @@ export function offerLine(npc, job, who) {
       return job.to === npc.key
         ? `I'd love a hot cocoa from Coco's stand. Bring me one before it goes cold?`
         : `This cocoa is for ${NPC[job.to].name}. Run it over before it goes cold!`;
+    case 'deliver':
+      return `${npc.tic} Could you take ${job.item} to ${NPC[job.to].name} for me? ${job.reward ? `It's a fair walk, so there are ${job.reward} Flakes in it for you.` : "It's only round the corner."}`;
+    case 'favour':
+      return `${job.line} Could you fetch it for me, ${who}?`;
     case 'dash':
       return `Think you're quick? Score ${job.target} or more in the Avalanche Dash today and come back to tell me.`;
     default:
@@ -190,6 +270,8 @@ export function progressLine(npc, job, q) {
   if (job.kind === 'lost') return q.have ? `My ${job.item}! You found it!` : `Still no sign of my ${job.item}? Try the paths.`;
   if (job.kind === 'cocoa') return q.have ? 'Ooh, is that cocoa? Lovely and warm!' : `Pop over to Coco's stand for the cocoa.`;
   if (job.kind === 'dash') return `Score ${job.target} in the Avalanche Dash. The gate's to the north!`;
+  if (job.kind === 'deliver') return `Found ${NPC[job.to].name} yet? Try ${whereIs(job.to)}.`;
+  if (job.kind === 'favour') return q.have ? `My ${job.item}! You found it!` : `It's not far, I'm sure of it. Have a look around here.`;
   return `${q.got ?? 0} of ${job.spots?.length ?? 3} lanterns lit. Keep going!`;
 }
 
@@ -198,6 +280,8 @@ export function readyLine(npc, job) {
   if (job.kind === 'lost') return `Wait... is that my ${job.item}?!`;
   if (job.kind === 'cocoa') return job.to === npc.key ? 'Ooh, is that hot cocoa for me?' : `Is that the cocoa for ${NPC[job.to]?.name ?? 'them'}?`;
   if (job.kind === 'dash') return `Well? Did you hit ${job.target}? Tell me everything!`;
+  if (job.kind === 'deliver') return `Is that ${job.item}? For me? From ${NPC[job.from]?.name ?? 'a friend'}?`;
+  if (job.kind === 'favour') return `Is that my ${job.item}?!`;
   return job.side ? 'Every lantern on the round, lit? The paths look lovely!' : 'All three lanterns lit? I can see them from here!';
 }
 
@@ -207,6 +291,8 @@ export function doneLine(npc, job, who, rel) {
     cocoa: 'Mmm, still warm! Thank you. Have some Flakes for your trouble.',
     dash: `You did it! ${job.target}+ in the Dash. I knew you had it in you, ${who}.`,
     lanterns: 'The paths are all lit! Thank you. I feel much braver now.',
+    deliver: job.reward ? `Thank you, ${who}! That was a long way. Here, take these Flakes.` : `Thank you, ${who}! You're a good neighbour.`,
+    favour: `My ${job.item}! You're a star, ${who}. I owe you one.`,
   }[job.kind];
   return rel === 'grudge' ? `${thanks} ...Maybe you're not so bad after all.` : thanks;
 }

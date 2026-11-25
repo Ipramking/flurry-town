@@ -938,6 +938,12 @@ async function boot() {
     sound.play('talk');
     phone.log(m.line, m.name);
   });
+  // the townsfolk asking for help (lane M3): a wave as you pass, or a message on your phone
+  net.on('ask', (m) => {
+    phone.log(m.text, m.name);
+    hud.toast(m.phone ? `📱 ${m.name}: ${m.text}` : `${m.name} waves you over: "${m.text}"`, 5000);
+    sound.play('ui');
+  });
   net.on('quest', (m) => {
     quest = m.done ? null : m;
     hud.quest(m);
