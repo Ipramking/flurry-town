@@ -98,6 +98,24 @@ export class Hud {
     this.q('.flakes .count').textContent = String(n);
   }
 
+  // a big word in the middle for a moment: a stunt jump, something unlocked (lane F5)
+  stunt(text, sub) {
+    let el = this.q('.stunt-pop');
+    if (!el) {
+      el = document.createElement('div');
+      el.className = 'stunt-pop';
+      el.innerHTML = '<b></b><span></span>';
+      this.el.appendChild(el);
+    }
+    el.querySelector('b').textContent = text;
+    el.querySelector('span').textContent = sub ?? '';
+    el.classList.remove('on');
+    void el.offsetWidth;
+    el.classList.add('on');
+    clearTimeout(this.stuntT);
+    this.stuntT = setTimeout(() => el.classList.remove('on'), 2400);
+  }
+
   // world events: a banner that stays while the event lasts
   banner(text) {
     let el = this.q('.event-banner');

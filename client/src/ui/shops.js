@@ -2,7 +2,7 @@
 // Powder Garage (boards, skis, a sled, a snowmobile, and paint jobs for it). Same look as the Wardrobe. Click to
 // pick, click again to buy. Guests can look round; buying needs a Sui wallet (what you buy is yours to keep).
 import { PLOTS, PLOT_SIZES } from '../../../shared/village.js';
-import { GEAR, PAINT_JOBS, SHOP_SKU } from '../../../shared/shop.js';
+import { GEAR, PAINT_JOBS, STYLES, SHOP_SKU } from '../../../shared/shop.js';
 import { PALETTE } from '../game/palette.js';
 import { priceAfter } from '../../../shared/standing.js';
 
@@ -101,13 +101,15 @@ export class ShopPanel {
       html += GEAR.filter((g) => g.kind === 'board' || g.kind === 'skis').map(item).join('');
       html += '</div><div class="wr-label">Rides <span>(waiting outside when you buy one; remembered wherever you leave it)</span></div><div class="wr-grid">';
       html += GEAR.filter((g) => g.kind === 'sled' || g.kind === 'snowmobile').map(item).join('');
+      // found, never sold (lane F5)
+      html += STYLES.map((g) => `<button class="wr-item ${st.owned.has(g.sku) ? 'on' : ''}" data-pick="${g.sku}" title="${g.blurb}"><span class="sw" style="--c:${hex('Gold')}"></span><span class="nm">${g.name}</span><span class="st">${st.owned.has(g.sku) ? 'Yours' : `${g.unlock} Golden Flakes`}</span></button>`).join('');
       html += '</div>';
       if (st.owned.has('gear:snowmobile')) {
         html += '<div class="wr-label">Paint jobs <span>(for your snowmobile)</span></div><div class="wr-grid">';
         for (const p of PAINT_JOBS) {
           const have = p.price === 0 || st.owned.has(p.sku);
           const cls = ['wr-item', st.paint === p.color ? 'on' : '', this.confirm === p.sku ? 'confirm' : ''].join(' ');
-          html += `<button class="${cls}" data-pick="${p.sku}"><span class="sw" style="--c:${hex(p.color)}"></span><span class="nm">${p.name}</span><span class="st">${have ? (st.paint === p.color ? 'On it' : 'Yours') : `${FLAKE}${cost(st, p.price)}`}</span></button>`;
+          html += `<button class="${cls}" data-pick="${p.sku}"><span class="sw" style="--c:${hex(p.color)}"></span><span class="nm">${p.name}</span><span class="st">${have ? (st.paint === p.color ? 'On it' : 'Yours') : p.unlock ? `${p.unlock} Golden Flakes` : `${FLAKE}${cost(st, p.price)}`}</span></button>`;
         }
         html += '</div>';
       }
@@ -151,6 +153,7 @@ export class ShopPanel {
       return this.say(`${item.name} it is.`, 'good');
     }
     if (st.owned.has(key)) return this.say(`The ${item.name.toLowerCase()} is yours already.`);
+    if (item.unlock) return this.say(`${item.name}: found, never sold. Find ${item.unlock} Golden Flakes round the valley to unlock it.`, 'warn'); // (lane F5)
     if (st.guest) return this.say('Connect a Sui wallet to buy.', 'warn');
     if (this.confirm !== key) {
       this.confirm = key;

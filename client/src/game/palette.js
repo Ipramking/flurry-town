@@ -10,6 +10,7 @@ export const PALETTE = {
   Wood: 0x7b5339, WoodDark: 0x4f3524,
   Cyan: 0x38bdf8, Lime: 0x8ce04f, Gold: 0xf4c84a, Orange: 0xe8761c, Jersey: 0x2f6bd1,
   Scarf: 0xd9453d, Purple: 0x8657da, Teal: 0x1da78c, Pink: 0xe58bd3, Red: 0xd9453d,
+  Starlight: 0xc6d4ff, GoldDark: 0xb8892a, // (found, never sold: lane F5)
   EmitCyan: 0x38bdf8, EmitWarm: 0xffb347, EmitWindow: 0xffd27a, EmitLime: 0x8ce04f, EmitWhite: 0xffffff,
 };
 

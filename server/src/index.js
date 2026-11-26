@@ -121,6 +121,16 @@ export default {
         return json(r, 200, cors);
       }
 
+      // test hook for local runs only: what a wallet has found (lane F5): its first n Golden Flakes (all but skip=i),
+      // nothing else
+      if (url.pathname === '/dev/finds' && env.DEV_TOOLS === '1' && ['127.0.0.1', 'localhost'].includes(url.hostname)) {
+        const addr = String(url.searchParams.get('addr') ?? '').toLowerCase();
+        const n = Math.max(0, Math.min(50, Number(url.searchParams.get('flakes')) || 0));
+        if (!/^0x[0-9a-f]{64}$/.test(addr)) return json({ error: 'bad addr' }, 400, cors);
+        const skip = Number(url.searchParams.get('skip') ?? -1);
+        return json(await env.LEDGER.get(env.LEDGER.idFromName('main')).devFinds(addr, n, Number.isInteger(skip) ? skip : -1), 200, cors);
+      }
+
       // test hook for local runs only: hold the townsfolk's clock at an hour (h=0..24, storm=0..1), or clear it
       // test hook for local runs only: a mission for a town to run (lane F1's test brings its own, every step kind)
       if (url.pathname === '/dev/mission' && req.method === 'POST' && env.DEV_TOOLS === '1' && ['127.0.0.1', 'localhost'].includes(url.hostname)) {

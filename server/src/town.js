@@ -29,6 +29,7 @@ import { GlideMethods } from './glide.js';
 import { IceMethods } from './ice.js';
 import { MissionMethods } from './missions.js';
 import { PloughMethods } from './plough.js';
+import { FindsMethods } from './finds.js';
 import { MISSIONS } from '../../shared/missions.js';
 import { GLIDE } from '../../shared/glider.js';
 import { HP_MAX } from '../../shared/health.js';
@@ -981,6 +982,7 @@ export class TownRoom extends DurableObject {
       if (p.glide) this.glideMove(p, gliding);
       const ride = p.v && this.vehicles.get(p.v);
       if (ride && SEATED.has(p.a)) Object.assign(ride, { x: p.x, z: p.z, ry: p.ry }); // it goes where its rider goes (not while they climb on or off)
+      if (ride) this.rampMove(p, now); // over a stunt ramp (lane F5)
       p.lastMove = now;
     } else if (m.t === 'mount') {
       // hop on a free vehicle you're standing by
@@ -1070,6 +1072,8 @@ export class TownRoom extends DurableObject {
       await this.throwAt(ws, p, Number(m.ry));
     } else if (m.t === 'fix') {
       await this.fix(ws, p, String(m.npc));
+    } else if (m.t === 'find') {
+      await this.claimFind(ws, p, m); // a Golden Flake, a stunt jump, a photo spot (lane F5)
     } else if (m.t === 'buy') {
       await this.buy(ws, p, String(m.sku));
     } else if (m.t === 'mstart') {
@@ -1165,6 +1169,7 @@ export class TownRoom extends DurableObject {
       try {
         balance = (await this.ledger().balance(p.addr)).flakes;
         trophies = await this.ledger().trophies(p.addr);
+        p.finds = new Set(await this.ledger().finds(p.addr)); // (lane F5)
       } catch {
         balance = balance ?? 0;
       }
@@ -1182,6 +1187,7 @@ export class TownRoom extends DurableObject {
       homes: this.homeRows(p),
       foes: (this.foes ?? []).map((f) => this.foeLook(f)),
       drifts: [...(this.drifts ?? [])], // the roads still drifted after a blizzard (lane F4)
+      finds: [...(p.finds ?? [])], // the Golden Flakes, stunt jumps and photo spots you've found (lane F5)
       loot: [...(this.loot?.values() ?? [])].map((b) => [b.id, b.x, b.z, b.kind]),
       warmth: Math.round(p.warmth),
       rentals: this.rentalRows(p), // lane L3: what you've rented (and your board wax), till when
@@ -1229,7 +1235,7 @@ export class TownRoom extends DurableObject {
       const saved = p.remembered?.vehicles?.find((r) => r.kind === kind);
       const at = kind === justBought ? this.garageSpot(kind) : saved ? { x: saved.x, z: saved.z, ry: saved.ry } : this.parkSpot(p, k);
       const ok = paint === 'Red' || p.owned.has(`paint:${paint}`);
-      const v = { id, kind, ...at, rider: 0, owner: p.id, ownerName: p.name, paint: kind === 'snowmobile' ? (ok ? paint : 'Red') : null, hp: saved?.hp ?? VEH_HP, lastParked: { ...at } };
+      const v = { id, kind, ...at, rider: 0, owner: p.id, ownerName: p.name, paint: kind === 'snowmobile' ? (ok ? paint : 'Red') : p.owned.has('style:goldsled') ? 'Gold' : null, hp: saved?.hp ?? VEH_HP, lastParked: { ...at } };
       this.vehicles.set(id, v);
       this.broadcast({ t: 'vehadd', v: this.vehRow(v) }, p.ws);
       if (p.ws) this.send(p.ws, { t: 'vehadd', v: this.vehRow(v) });
@@ -2153,3 +2159,4 @@ Object.assign(TownRoom.prototype, GlideMethods); // gliding off Mount Frosty: se
 Object.assign(TownRoom.prototype, IceMethods); // the frozen sea and the endless ice: server/src/ice.js
 Object.assign(TownRoom.prototype, MissionMethods); // missions, step by step: server/src/missions.js (lane F1)
 Object.assign(TownRoom.prototype, PloughMethods); // the town plough and the drifts: server/src/plough.js (lane F4)
+Object.assign(TownRoom.prototype, FindsMethods); // Golden Flakes, stunt jumps, photo spots: server/src/finds.js (lane F5)

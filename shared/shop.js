@@ -23,7 +23,13 @@ export const PAINT_JOBS = ['Red', 'Jersey', 'Gold', 'Teal', 'Orange', 'Purple'].
   color: c,
   name: { Red: 'Fire red', Jersey: 'Ocean blue', Gold: 'Gold', Teal: 'Pine green', Orange: 'Sunset orange', Purple: 'Aurora purple' }[c],
   price: i === 0 ? 0 : 60,
-}));
+})).concat(
+  // found, never sold (lane F5): ten Golden Flakes
+  { sku: 'paint:Starlight', kind: 'paint', color: 'Starlight', name: 'Starlight', price: 1, unlock: 10 },
+);
 
-export const SHOP_SKU = Object.fromEntries([...GEAR, ...PAINT_JOBS].map((g) => [g.sku, g]));
+// styles found, never sold (lane F5): all fifty Golden Flakes gild your sled
+export const STYLES = [{ sku: 'style:goldsled', kind: 'style', name: 'Golden sled', blurb: 'Your sled, gilded: for finding all 50 Golden Flakes.', price: 1, unlock: 50 }];
+
+export const SHOP_SKU = Object.fromEntries([...GEAR, ...PAINT_JOBS, ...STYLES].map((g) => [g.sku, g]));
 export const ownsKind = (owned, kind) => [...owned].some((s) => SHOP_SKU[s]?.kind === kind);

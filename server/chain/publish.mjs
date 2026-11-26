@@ -87,8 +87,8 @@ for (const [game, lower] of [['dash', false], ['race', true], ['sumo', false], [
   ids.boards[game] = (await run(b, `board ${game}`)).created.find((o) => o.type.endsWith('::board::Board'))?.id ?? null;
 }
 const setup = new Transaction();
-// the paid looks from the shared catalogue (free looks need no object)
-const SHOP = CATALOG.filter((c) => c.price > 0).map((c) => [c.sku, c.kind, c.item, c.name, c.rarity, c.price]);
+// the paid looks from the shared catalogue (free looks need no object; unlocks are found, never sold: lane F5)
+const SHOP = CATALOG.filter((c) => c.price > 0 && !c.unlock).map((c) => [c.sku, c.kind, c.item, c.name, c.rarity, c.price]);
 for (const [sku, kind, item, name, rarity, price] of SHOP) {
   setup.moveCall({
     target: `${ids.package}::cosmetic::stock`,

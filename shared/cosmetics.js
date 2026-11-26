@@ -11,6 +11,8 @@ export const CATALOG = [
   { sku: 'fur:38bdf8', kind: 'fur', item: '38bdf8', name: 'Glacier fur', price: 30, rarity: 1 },
   { sku: 'fur:5c6c88', kind: 'fur', item: '5c6c88', name: 'Slate fur', price: 30, rarity: 1 },
   { sku: 'fur:f4c84a', kind: 'fur', item: 'f4c84a', name: 'Golden fur', price: 80, rarity: 2 },
+  // found, never sold (lane F5): twenty-five Golden Flakes
+  { sku: 'fur:e8c05a', kind: 'fur', item: 'e8c05a', name: 'Gilded fur', price: 1, rarity: 3, unlock: 25 },
   { sku: 'acc:headset', kind: 'acc', item: 'headset', slot: 'ears', name: 'Lo-fi headset', price: 0, rarity: 0 },
   { sku: 'acc:bandana', kind: 'acc', item: 'bandana', slot: 'head', name: 'Red bandana', price: 0, rarity: 0 },
   // new with the code-built yeti (2026-11-22): free to wear for now; the outfit shop prices them later

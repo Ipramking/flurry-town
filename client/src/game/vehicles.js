@@ -104,6 +104,8 @@ function rod(a, b, r) {
 
 // paint jobs for snowmobiles (parked ones get one by their id, townsfolk drivers by theirs)
 export const PAINTS = ['Red', 'Jersey', 'Gold', 'Teal', 'Orange', 'Purple'];
+// ...and what only finders wear (lane F5: ten Golden Flakes; never on a town snowmobile)
+const OWN_PAINTS = [...PAINTS, 'Starlight'];
 
 // a snowmobile, nose to +z: curved hood and cowling, windscreen, padded seat, a track with its wheels, two skis on
 // suspension arms, handlebars with hand guards (the grips stay where the rider's hands reach: GRIPS below)
@@ -193,28 +195,31 @@ function snowmobile(paint = 'Red', blade = false) {
 
 // a wooden toboggan: a deck that curls up and back at the front, metal runners, a cushion, wooden handrails along
 // both sides (the rider's hands hold these: GRIPS below) and a tow rope tied to the curl and the rails
-function sled() {
+// (gold: the golden sled, for finding all fifty Golden Flakes: lane F5)
+function sled(gold = false) {
   const g = new Batcher(0.012);
+  const deckPaint = gold ? 'Gold' : 'Wood';
+  const trim = gold ? 'GoldDark' : 'WoodDark';
   const deck = [[-0.95, 0.24], [0.5, 0.24], ...arc(0.5, 0.52, 0.28, -Math.PI / 2, Math.PI * 0.68, 12)];
-  part(g, side(ribbon(deck, 0.05), 0.7, { bevel: 0.015 }), 'Wood', null);
+  part(g, side(ribbon(deck, 0.05), 0.7, { bevel: 0.015 }), deckPaint, null);
   // dark slat lines across the deck
-  for (const z of [-0.7, -0.35, 0.0, 0.35]) part(g, new THREE.BoxGeometry(0.74, 0.012, 0.03), 'WoodDark', M(0, 0.271, z));
+  for (const z of [-0.7, -0.35, 0.0, 0.35]) part(g, new THREE.BoxGeometry(0.74, 0.012, 0.03), trim, M(0, 0.271, z));
   // cross bars under the deck, and the runners on posts
-  for (const z of [-0.65, -0.05, 0.4]) part(g, new THREE.BoxGeometry(0.76, 0.04, 0.07), 'WoodDark', M(0, 0.195, z));
+  for (const z of [-0.65, -0.05, 0.4]) part(g, new THREE.BoxGeometry(0.76, 0.04, 0.07), trim, M(0, 0.195, z));
   for (const s of [-1, 1]) {
     const runner = [[-0.95, 0.03], [0.42, 0.03], ...arc(0.42, 0.2, 0.17, -Math.PI / 2, 0.15, 6)];
     part(g, side(ribbon(runner, 0.035), 0.05, { bevel: 0.008 }), 'RockDark', M(s * 0.3, 0, 0));
-    for (const z of [-0.75, -0.2, 0.3]) part(g, new THREE.BoxGeometry(0.04, 0.17, 0.05), 'WoodDark', M(s * 0.3, 0.13, z));
+    for (const z of [-0.75, -0.2, 0.3]) part(g, new THREE.BoxGeometry(0.04, 0.17, 0.05), trim, M(s * 0.3, 0.13, z));
     // handrail: posts up from the deck's edge, a rail along them that rises to meet the side of the curl
-    for (const z of [-0.75, -0.2, 0.25]) part(g, rod([s * 0.35, 0.25, z], [s * 0.42, 0.38, z], 0.022), 'WoodDark', null);
-    part(g, tube([[s * 0.42, 0.37, -0.86], [s * 0.42, 0.385, -0.2], [s * 0.42, 0.38, 0.3], [s * 0.41, 0.46, 0.56], [s * 0.38, 0.62, 0.66]], 0.032, 20), 'WoodDark', null);
+    for (const z of [-0.75, -0.2, 0.25]) part(g, rod([s * 0.35, 0.25, z], [s * 0.42, 0.38, z], 0.022), trim, null);
+    part(g, tube([[s * 0.42, 0.37, -0.86], [s * 0.42, 0.385, -0.2], [s * 0.42, 0.38, 0.3], [s * 0.41, 0.46, 0.56], [s * 0.38, 0.62, 0.66]], 0.032, 20), trim, null);
     // rope from the curl's top back to the front of each rail
     part(g, tube([[s * 0.3, 0.78, 0.62], [s * 0.37, 0.66, 0.62], [s * 0.41, 0.5, 0.57]], 0.016, 8), 'Red', null);
   }
   // the tow rope's loop hanging in front of the curl
   part(g, tube([[-0.3, 0.78, 0.62], [-0.18, 0.62, 0.86], [0, 0.56, 0.94], [0.18, 0.62, 0.86], [0.3, 0.78, 0.62]], 0.016, 16), 'Red', null);
   // a cushion to sit on
-  part(g, side(rounded(-0.9, 0.265, -0.08, 0.32, 0.025), 0.56, { bevel: 0.03 }), 'Teal', null);
+  part(g, side(rounded(-0.9, 0.265, -0.08, 0.32, 0.025), 0.56, { bevel: 0.03 }), gold ? 'Purple' : 'Teal', null);
   return finish(g);
 }
 
@@ -242,8 +247,8 @@ export class Vehicles {
     this.groundAt = groundAt;
     this.tracks = tracks;
     this.map = new Map();
-    this.tpl = { sled: sled(), plough: snowmobile('Gold', true) }; // (the town plough: lane F4)
-    for (const p of PAINTS) this.tpl[`snowmobile:${p}`] = snowmobile(p);
+    this.tpl = { sled: sled(), goldsled: sled(true), plough: snowmobile('Gold', true) }; // (the town plough: lane F4; the golden sled: F5)
+    for (const p of OWN_PAINTS) this.tpl[`snowmobile:${p}`] = snowmobile(p);
     for (const t of Object.values(this.tpl)) applyToon(t);
     this.tilt = {};
     this._bodies = [];
@@ -254,9 +259,9 @@ export class Vehicles {
 
   // a copy of a vehicle's model; snowmobiles get a paint job (their owner's choice, else by id)
   model(kind, id, paint = null) {
-    if (kind === 'sled') return this.tpl.sled.clone();
+    if (kind === 'sled') return (paint === 'Gold' ? this.tpl.goldsled : this.tpl.sled).clone();
     if (kind === 'plough') return this.tpl.plough.clone();
-    return this.tpl[`snowmobile:${PAINTS.includes(paint) ? paint : PAINTS[Math.abs(id) % PAINTS.length]}`].clone();
+    return this.tpl[`snowmobile:${OWN_PAINTS.includes(paint) ? paint : PAINTS[Math.abs(id) % PAINTS.length]}`].clone();
   }
 
   // [[id, kind, x, z, ry, rider, paint, owner], ...] from the welcome
@@ -298,7 +303,7 @@ export class Vehicles {
 
   // the cartoon poof: bits of it bounce off across the snow
   poof(at) {
-    const names = at.kind === 'sled' ? ['Wood', 'WoodDark', 'Red'] : [PAINTS.includes(at.paint) ? at.paint : 'Red', 'RockDark', 'Ink'];
+    const names = at.kind === 'sled' ? ['Wood', 'WoodDark', 'Red'] : [OWN_PAINTS.includes(at.paint) ? at.paint : 'Red', 'RockDark', 'Ink'];
     for (let i = 0; i < 7; i++) {
       const m = new THREE.Mesh(new THREE.BoxGeometry(0.2 + Math.random() * 0.3, 0.1 + Math.random() * 0.18, 0.2 + Math.random() * 0.4), mat(names[i % names.length]));
       m.position.set(at.x, at.y + 0.6, at.z);
@@ -319,10 +324,10 @@ export class Vehicles {
   // a new paint job
   repaint(id, paint) {
     const v = this.map.get(id);
-    if (!v || v.kind !== 'snowmobile') return;
+    if (!v || (v.kind !== 'snowmobile' && v.kind !== 'sled')) return;
     this.scene.remove(v.mesh);
     v.paint = paint;
-    v.mesh = this.model('snowmobile', id, paint);
+    v.mesh = this.model(v.kind, id, paint);
     this.scene.add(v.mesh);
   }
 
@@ -757,11 +762,15 @@ export class Ride {
         this.air = false;
       }
     } else if ((before - g) / h > 7 && Math.abs(this.speed) > 9) {
-      // the ground drops away faster than you can follow it: off the crest
+      // the ground drops away faster than you can follow it: off the crest. Off a stunt ramp's lip (a sheer drop) you
+      // fly, leaving it as fast as you were climbing it (lane F5)
       this.air = true;
-      this.vy = 0.5;
+      this.vy = before - g > 0.8 ? Math.max(0.5, Math.min(9, this.climb ?? 0)) : 0.5;
       this.y = before;
-    } else this.y = g;
+    } else {
+      this.climb = (g - before) / h;
+      this.y = g;
+    }
     return hit;
   }
 }

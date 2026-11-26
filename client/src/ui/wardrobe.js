@@ -74,7 +74,7 @@ export class Wardrobe {
     this.el.querySelector('.wr-flakes b').textContent = String(this.flakes);
     const card = (it) => {
       const wearing = it.kind === 'fur' ? this.look.fur === it.item : this.look.acc.includes(it.item);
-      const state = this.has(it) ? (it.price ? 'Owned' : 'Free') : this.guest ? 'Wallet only' : this.confirm === it.sku ? `Buy for ${this.cost(it)}?` : `${FLAKE}${this.cost(it)}`;
+      const state = this.has(it) ? (it.price ? 'Owned' : 'Free') : it.unlock ? `${it.unlock} Golden Flakes` : this.guest ? 'Wallet only' : this.confirm === it.sku ? `Buy for ${this.cost(it)}?` : `${FLAKE}${this.cost(it)}`;
       const swatch = it.kind === 'fur' ? `<i class="sw" style="--c:#${it.item}"></i>` : `<i class="acc-ico ${it.item}"></i>`;
       return `<button class="wr-item${wearing ? ' on' : ''}${this.has(it) ? '' : ' locked'}${this.confirm === it.sku ? ' confirm' : ''} r${it.rarity}" data-sku="${it.sku}">${swatch}<span class="nm">${it.name}</span><span class="st">${state}</span></button>`;
     };
@@ -86,6 +86,7 @@ export class Wardrobe {
     const it = CATALOG.find((c) => c.sku === sku);
     if (!it) return;
     if (!this.has(it)) {
+      if (it.unlock) return this.say(`${it.name}: found, never sold. Find ${it.unlock} Golden Flakes round the valley to unlock it.`, 'warn'); // (lane F5)
       if (this.guest) return this.say('Connect a Sui wallet to buy looks: they go in your wallet.', 'warn');
       if (this.confirm !== sku) {
         this.confirm = sku;

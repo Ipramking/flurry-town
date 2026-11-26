@@ -16,6 +16,7 @@ import { SPIN_COST, SPINS_PER_DAY, PRIZES, TOTAL } from '../../shared/lucky.js';
 import { trophyInfo, HELPER_JOBS, FRIENDS, GAME_NAMES } from '../../shared/trophies.js';
 import { MAX_PICKS } from '../../shared/nft.js';
 import { priceAfter } from '../../shared/standing.js';
+import { unlocksAt } from '../../shared/collectibles.js';
 
 export const DAILY_CAP = 600; // Flakes a wallet can earn per UTC day from jobs, games and loot
 export const ROOM_CAP = 30;
@@ -163,6 +164,8 @@ export class Ledger extends DurableObject {
     this.sql.exec('CREATE TABLE IF NOT EXISTS zones (addr TEXT PRIMARY KEY, zone REAL NOT NULL, at INTEGER NOT NULL)');
     // missions done (lane F1): a story mission pays once; a side job a little less each repeat on the same day
     this.sql.exec('CREATE TABLE IF NOT EXISTS missions_done (addr TEXT NOT NULL, id TEXT NOT NULL, at INTEGER NOT NULL)');
+    // things found (lane F5): each Golden Flake, stunt jump and photo spot, once
+    this.sql.exec('CREATE TABLE IF NOT EXISTS finds (addr TEXT NOT NULL, item TEXT NOT NULL, at INTEGER NOT NULL, PRIMARY KEY (addr, item))');
     this.sql.exec('CREATE TABLE IF NOT EXISTS chain_items (addr TEXT NOT NULL, kind TEXT NOT NULL, ref TEXT NOT NULL, label TEXT, digest TEXT, at INTEGER NOT NULL)');
     this.sql.exec('CREATE TABLE IF NOT EXISTS gallery (addr TEXT NOT NULL, slot INTEGER NOT NULL, object TEXT NOT NULL, network TEXT NOT NULL, name TEXT, image TEXT NOT NULL, at INTEGER NOT NULL, PRIMARY KEY (addr, slot))');
     // homes: the plot each wallet has bought in each town room (one each per room; Igloo Estates sells them)
@@ -634,6 +637,36 @@ export class Ledger extends DurableObject {
     return this.sql.exec('SELECT DISTINCT id FROM missions_done WHERE addr = ?', addr).toArray().map((r) => r.id);
   }
 
+  // things to find (lane F5): each pays once, ever, and outside the daily cap (there are only so many). The Golden
+  // Flakes found unlock what money can't buy (shared/collectibles.js UNLOCKS), kept in the game's own records like gear
+  async find(addr, name, item, pay) {
+    if (this.sql.exec('SELECT 1 FROM finds WHERE addr = ? AND item = ?', addr, item).toArray().length) return { ok: false, dup: true };
+    this.sql.exec('INSERT INTO finds (addr, item, at) VALUES (?, ?, ?)', addr, item, Date.now());
+    const paid = await this.earn(addr, name, pay, `find:${item}`, { uncapped: true });
+    const golden = this.sql.exec("SELECT COUNT(*) AS n FROM finds WHERE addr = ? AND item LIKE 'flake:%'", addr).toArray()[0].n;
+    const unlocked = [];
+    for (const u of unlocksAt(golden)) {
+      if (this.sql.exec('SELECT 1 FROM owned WHERE addr = ? AND sku = ?', addr, u.sku).toArray().length) continue;
+      this.sql.exec('INSERT INTO owned (addr, sku, at) VALUES (?, ?, ?)', addr, u.sku, Date.now());
+      unlocked.push(u.sku);
+    }
+    return { ok: true, ...paid, golden, unlocked, owned: unlocked.length ? await this.owned(addr) : null };
+  }
+  async finds(addr) {
+    return this.sql.exec('SELECT item FROM finds WHERE addr = ?', addr).toArray().map((r) => r.item);
+  }
+  // dev hook (RPC from /dev/finds, local runs only): everything found so far by one wallet, as given: n Golden Flakes,
+  // the first ones but `skip`
+  async devFinds(addr, flakes, skip = -1) {
+    this.sql.exec('DELETE FROM finds WHERE addr = ?', addr);
+    for (let i = 0, n = 0; n < flakes; i++) {
+      if (i === skip) continue;
+      this.sql.exec('INSERT INTO finds (addr, item, at) VALUES (?, ?, ?)', addr, `flake:${i}`, Date.now());
+      n++;
+    }
+    return { ok: true };
+  }
+
   // a town room saying which time zone a player is playing in (their town's, not the client's word)
   async seenIn(addr, zone) {
     this.sql.exec('INSERT INTO zones (addr, zone, at) VALUES (?, ?, ?) ON CONFLICT(addr) DO UPDATE SET zone = excluded.zone, at = excluded.at', addr, cleanZone(zone), Date.now());
@@ -766,6 +799,7 @@ export class Ledger extends DurableObject {
   async buy(addr, name, sku, off = 0) {
     const look = SKU[sku];
     const item = look ?? SHOP_SKU[sku];
+    if (item?.unlock) return { ok: false, error: `Not for sale: find ${item.unlock} Golden Flakes to unlock it.` };
     if (!item || item.price <= 0) return { ok: false, error: 'That one is not for sale.' };
     const price = priceAfter(item.price, off);
     if (this.sql.exec('SELECT 1 FROM owned WHERE addr = ? AND sku = ?', addr, sku).toArray().length) return { ok: false, error: 'Already yours!' };

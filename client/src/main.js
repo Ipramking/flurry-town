@@ -25,6 +25,8 @@ import { Forest } from './game/forest.js';
 import { Igloos } from './game/igloos.js';
 import { WalletApp } from './ui/wallet-app.js';
 import { Drifts } from './game/drifts.js';
+import { Finds } from './game/finds.js';
+import { rampAt, onRamp, JUMPS, RAMP, PHOTOS, PHOTO_REACH, FLAKE_REACH, FIND_COUNT } from '../../shared/collectibles.js';
 import { ShiftGame } from './ui/shift.js';
 import { suiWallets } from './sui/wallet.js';
 import { SKU, wearWith } from '../../shared/cosmetics.js';
@@ -159,19 +161,22 @@ async function boot() {
   const treeBodies = [];
   // where feet land: Old Town's raised plaza and paths, the ice on the lake and on the frozen sea past the shore
   // (lane Q), otherwise the terrain
-  const groundAt = (x, z) => {
+  const baseGround = (x, z) => {
     const t = town.groundAt(x, z);
     if (t > 0) return t;
     const h = heightAt(x, z);
     if (onLake(x, z)) return Math.max(h, LAKE.y);
     return edgeOf(x, z) > SHORE - 40 ? Math.max(h, ICE_Y) : h;
   };
+  // ...and up over the stunt ramps (lane F5)
+  const groundAt = (x, z) => baseGround(x, z) + rampAt(x, z);
   // Mount Frosty's runs: the lodge, the Finish Tower, the chairlift, the Summit Hut, the courses (game/mountain.js)
   const mountain = new Mountain(scene, groundAt);
   const glider = new Glider(scene, groundAt, ui); // gliding off the crest (lane L4)
   const ice = new Ice(scene); // the frozen sea past the shore, and the endless ice (lane Q)
   const rink = new Rink(scene, groundAt); // Frostbite Rink on the Frozen Lake (lane N)
   const drifts = new Drifts(scene, groundAt); // snowdrifts on the roads after a blizzard, for the plough (lane F4)
+  const finds = new Finds(scene, baseGround); // Golden Flakes, stunt ramps, photo spots (lane F5)
   town.colliders.push(...rink.colliders);
   const skates = new Skates(groundAt); // skating on the Frozen Lake (lane N3)
   const frostCup = new FrostCup(ui); // the Frost Cup: a minute of figure skating for the judges (lane N5)
@@ -240,7 +245,10 @@ async function boot() {
   const hpBars = new HpBars(ui);
   wilds.vitals = vitals;
   const foeKinds = new Map(); // foe id -> kind (for their bars)
-  let slowmo = 0; // seconds of slow motion left (knocked out)
+  let slowmo = 0; // seconds of slow motion left (knocked out; off a stunt ramp)
+  let slowK = 0.3; // how slow
+  let stunt = null; // in the air: off which ramp (-1: none), for how long (lane F5)
+  let photoHint = -1; // the photo spot you were last told about
   let fallTop = null; // the highest point of a fall
   let counterOpen = false; // a counter's menu is up (food, the clinic, the Patrol)
   // ---- directions, the big map and the Frostphone (lane J)
@@ -911,6 +919,7 @@ async function boot() {
     if (typeof welcome.warmth === 'number') wilds.setWarmth(welcome.warmth, false);
     camps.setAll(welcome.fires);
     drifts.setAll(welcome.drifts ?? []);
+    finds.setFound(welcome.finds ?? []);
     camps.setLogs(welcome.logs ?? 0, player);
     for (const k of Object.keys(myPack)) delete myPack[k];
     Object.assign(myPack, welcome.pack ?? {});
@@ -1020,6 +1029,32 @@ async function boot() {
     missionRoute();
   });
   net.on('drifts', (m) => drifts.setAll(m.on ?? []));
+  // something found (lane F5): a Golden Flake, a stunt jump, a photo spot, and what the flakes unlocked
+  net.on('found', (m) => {
+    finds.answered(m.kind, m.i);
+    if (!m.ok) {
+      if (m.dup) finds.markFound(m.kind, m.i);
+      return;
+    }
+    finds.markFound(m.kind, m.i);
+    const n = m.counts ?? {};
+    const pay = m.pay ? ` (+${m.pay} Flakes)` : '';
+    if (m.kind === 'flake') {
+      hud.toast(`A Golden Flake! ${n.flake} of ${FIND_COUNT.flake} found${pay}`, 3000);
+      sound.play('flake');
+    } else if (m.kind === 'jump') {
+      hud.stunt('Stunt jump!', `${n.jump} of ${FIND_COUNT.jump} stunt jumps${pay}`);
+      sound.play('quest');
+    } else if (m.kind === 'photo') {
+      hud.toast(`Photo spot: ${PHOTOS[m.i]?.label}! ${n.photo} of ${FIND_COUNT.photo} found${pay}`, 3500);
+      sound.play('quest');
+    }
+    if (m.owned) owned = new Set(m.owned);
+    (m.unlocked ?? []).forEach((u, k) => setTimeout(() => {
+      hud.stunt('Unlocked!', `${u.name}, ${u.blurb}: ${u.at} Golden Flakes found`);
+      sound.play('buy');
+    }, 2600 * (k + 1)));
+  });
   net.on('drift', (m) => drifts.set(m.id, !!m.on));
   net.on('jobs', (m) => {
     hiring = m;
@@ -1111,6 +1146,7 @@ async function boot() {
     liftRide = null;
     vitals.knockedOut(true);
     slowmo = 0.9;
+    slowK = 0.3;
     const fade = document.querySelector('.scene-fade') ?? Object.assign(document.createElement('div'), { className: 'scene-fade' });
     if (!fade.parentNode) ui.appendChild(fade);
     setTimeout(() => fade.classList.add('on'), 700);
@@ -1573,6 +1609,16 @@ async function boot() {
     guide, // lane J: directions, the big map and the phone
     walletApp, // lane K: the phone's Wallet app
     drifts, // lane F4 (tests)
+    finds, // lane F5 (tests)
+    get stunt() {
+      return stunt; // lane F5 (tests)
+    },
+    // would a body r wide at x, z be pushed out of anything? (tests: placing the things to find, lane F5)
+    blocked(x, z, r = 0.6) {
+      const to = { x, z };
+      collide(to, town.colliders.concat(forest.colliders(x, z, [])), r);
+      return Math.hypot(to.x - x, to.z - z) > 0.01;
+    },
     get mission() {
       return mission; // lane F1 (tests)
     },
@@ -1796,7 +1842,7 @@ async function boot() {
     let dt = Math.min(clock.getDelta(), mode === 'town' || mode === 'inside' ? 0.1 : 0.05);
     if (slowmo > 0) {
       slowmo -= dt;
-      dt *= 0.3; // knocked out: everything slows for a moment
+      dt *= slowK; // knocked out, or a stunt jump: everything slows for a moment
     }
     time += dt;
     uniforms.uTime.value = time;
@@ -2055,6 +2101,7 @@ async function boot() {
           player.root.position.set(ride.x, ride.y, ride.z);
           player.root.rotation.y = ride.heading;
           player.onGround = !ride.air;
+          stuntCheck(dt);
           player.yeti.mixer.update(dt);
           const k = Math.min(1, dt * 8);
           ride.accS += (drive - ride.accS) * k;
@@ -2260,6 +2307,7 @@ async function boot() {
     smoke.update(dt, st.day, time);
     glows.update(st.day);
     camps.update(dt, camera.position, st.day, player?.root.position);
+    if (player && mode === 'town') findsCheck(player.root.position);
     glider.tick(dt);
     if (player && mode === 'town') {
       const pp = player.root.position;
@@ -2507,6 +2555,7 @@ async function boot() {
     else renderer.render(scene, camera);
     if (snapNext) {
       snapNext = false;
+      if (player && mode === 'town') photoSpot(player.root.position);
       renderer.domElement.toBlob((b) => {
         if (!b) return;
         const a = document.createElement('a');
@@ -2519,6 +2568,59 @@ async function boot() {
     }
     frameEnd(dt);
   });
+
+  // things to find (lane F5): walk into a Golden Flake; near a photo spot, a hint
+  function findsCheck(pp) {
+    finds.update(time, pp.x, pp.z);
+    if (!net.ready) return;
+    const now = performance.now();
+    const i = finds.touching(pp.x, pp.z, FLAKE_REACH - 0.3);
+    if (i >= 0 && finds.ask('flake', i, now)) net.send({ t: 'find', kind: 'flake', i });
+    const near = PHOTOS.findIndex((s, k) => !finds.has('photo', k) && Math.abs(s.x - pp.x) < PHOTO_REACH && Math.abs(s.z - pp.z) < PHOTO_REACH && Math.hypot(s.x - pp.x, s.z - pp.z) < PHOTO_REACH - 1);
+    if (near >= 0 && near !== photoHint) hud.toast(`A photo spot: ${PHOTOS[near].label}. Take a photo from here (phone, Camera), facing the view.`, 4000);
+    photoHint = near;
+  }
+
+  // a photo taken at a photo spot, facing its view, counts (lane F5)
+  const lookDir = new THREE.Vector3();
+  function photoSpot(pp) {
+    camera.getWorldDirection(lookDir);
+    PHOTOS.forEach((s, i) => {
+      if (finds.has('photo', i) || Math.hypot(s.x - pp.x, s.z - pp.z) > PHOTO_REACH - 0.5) return;
+      const lx = s.look[0] - pp.x;
+      const lz = s.look[1] - pp.z;
+      const facing = (lookDir.x * lx + lookDir.z * lz) / ((Math.hypot(lx, lz) || 1) * (Math.hypot(lookDir.x, lookDir.z) || 1));
+      if (facing < 0.75) return hud.toast(`Turn to face ${s.label} for the photo spot.`, 2600);
+      if (net.ready && finds.ask('photo', i, performance.now())) net.send({ t: 'find', kind: 'photo', i });
+    });
+  }
+
+  // stunt jumps (lane F5): off a ramp's lip, the world slows and the banner's up; down again in front of it, it counts
+  function stuntCheck(dt) {
+    if (ride.air && !stunt) {
+      const i = JUMPS.findIndex((r) => {
+        const { t, w } = onRamp(r, ride.x, ride.z);
+        return Math.abs(w) <= RAMP.W / 2 + 1.5 && Math.abs(t - RAMP.LEN / 2) < 3;
+      });
+      stunt = { i, air: 0 };
+      if (i >= 0) {
+        slowmo = 1.1;
+        slowK = 0.4;
+        hud.stunt(finds.has('jump', i) ? 'Stunt jump' : 'Stunt jump!', null);
+      }
+    } else if (ride.air && stunt) {
+      stunt.air += dt;
+    } else if (!ride.air && stunt) {
+      const { i, air } = stunt;
+      stunt = null;
+      if (i < 0) return;
+      const { t, w } = onRamp(JUMPS[i], ride.x, ride.z);
+      const clean = t > RAMP.LEN / 2 && Math.abs(w) < 10;
+      if (!clean) return hud.stunt('Missed the landing', null);
+      if (finds.has('jump', i)) return hud.stunt('Stunt jump', `${air.toFixed(1)} s in the air (done before)`);
+      if (net.ready && finds.ask('jump', i, performance.now())) net.send({ t: 'find', kind: 'jump', i, air: Math.round(air * 100) / 100 });
+    }
+  }
 
   function frameEnd(dt) {
     input.endFrame();
