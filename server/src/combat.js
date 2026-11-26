@@ -47,6 +47,7 @@ export const CombatMethods = {
     for (const f of this.foes ?? []) if (f.state !== 'gone' && f.state !== 'dizzy' && f.state !== 'den') out.push({ kind: 'foe', e: f, id: f.id, x: f.x, z: f.z });
     for (const e of this.bots) if (!e.inside && !e.down) out.push({ kind: 'bot', e, id: e.id, x: e.x, z: e.z });
     for (const e of this.snowmen) if (!e.inside && !e.down) out.push({ kind: 'snow', e, id: e.id, x: e.x, z: e.z });
+    for (const u of this.units ?? []) if (!u.jailer && !u.leaving) out.push({ kind: 'unit', e: u, id: u.id, x: u.x, z: u.z }); // the Snow Patrol (lane D)
     for (const q of this.players.values()) {
       if (q !== p && !q.v && q.a !== 'inside' && !(q.koUntil > now) && pvpOk(p, q)) out.push({ kind: 'player', e: q, id: q.id, x: q.x, z: q.z });
     }
@@ -140,6 +141,7 @@ export const CombatMethods = {
       }
       return;
     }
+    if (tg.kind === 'unit') return this.officerHit(p, tg.e, now); // an officer staggers, and that's a star (lane D)
     if (tg.kind === 'player') {
       const q = tg.e;
       if (q.dodgeUntil > now) return this.send(q.ws, { t: 'dodged' });
@@ -157,6 +159,7 @@ export const CombatMethods = {
       e.fixers = new Set();
       this.snowAnim(e, 'knocked', 1300, 'down');
       if (!quiet) this.broadcast({ t: 'chat', id: e.id, text: line(HURT_LINES.snowman, def, p.name, now) });
+      this.mischief(p, 'snowman', e); // (lane D)
     } else {
       e.busyUntil = now + 900;
       e.busyAnim = 'hit';
@@ -166,6 +169,8 @@ export const CombatMethods = {
         e.kz = (dz / d) * t.knock * 3.5;
       }
       if (!quiet) this.react(p, e, now);
+      // heat (lane D): an officer's an officer; otherwise every third snowball, or a shove
+      this.mischief(p, /patrol|chief|officer/i.test(def.role ?? '') ? 'officer' : t.ammo || t.back ? 'snowballs' : 'shove', e);
     }
     await this.npcEvent(e.npc, p, 'hurt');
   },

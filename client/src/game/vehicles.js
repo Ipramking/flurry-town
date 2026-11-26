@@ -366,7 +366,8 @@ export class Vehicles {
       const drives = r.bot && !r.npc && (r.anim.name === 'ride' || r.anim.name === 'rideidle') && !riding.has(r.id);
       let t = this.traffic.get(r.id);
       if (drives && !t) {
-        t = { id: r.id, kind: 'snowmobile', mesh: this.model('snowmobile', r.id), pitch: 0, roll: 0, mark: null };
+        const kind = r.foe === 'ploughcop' ? 'plough' : 'snowmobile'; // (the Snow Patrol ride in blue, and one drives the Patrol plough: lane D)
+        t = { id: r.id, kind, mesh: this.model(kind, r.id, r.foe ? 'Jersey' : null), pitch: 0, roll: 0, mark: null };
         this.scene.add(t.mesh);
         this.traffic.set(r.id, t);
       }

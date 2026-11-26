@@ -631,3 +631,17 @@ button.w-pic { cursor: pointer; }
 .gear-pill b { color: #ffd27a; }
 .gear-pill.empty b { color: #ff7b7b; }
 .photo .gear-pill, .photo .reticle, .photo .lock-mark { display: none !important; }
+
+/* lane D: your stars (top middle), stars over heads, the Patrol's blue name tags, the Cooler's clock */
+.heat-stars { position: absolute; left: 50%; top: 62px; transform: translate(-50%, -6px); display: flex; gap: 4px; padding: 4px 12px; background: rgba(11, 18, 38, 0.7); border: 2px solid var(--ink); border-radius: 999px; opacity: 0; transition: opacity 0.3s, transform 0.3s; pointer-events: none; z-index: 6; }
+.heat-stars.on { opacity: 1; transform: translate(-50%, 0); }
+.heat-stars i { font-style: normal; font-size: 20px; line-height: 1; color: rgba(234, 242, 251, 0.25); }
+.heat-stars i.lit { color: #ffd27a; text-shadow: 0 0 8px rgba(255, 210, 122, 0.8); }
+.heat-stars.flash i.lit { animation: ft-heat 0.6s steps(2) infinite; }
+@keyframes ft-heat { 50% { color: #7cc3f0; text-shadow: 0 0 8px rgba(124, 195, 240, 0.9); } }
+.ntag .stars { font: 800 13px Nunito, sans-serif; color: #ffd27a; text-shadow: 0 1px 0 var(--ink), 0 0 6px rgba(255, 210, 122, 0.7); letter-spacing: 1px; }
+.ntag .stars:empty { display: none; }
+.ntag.patrol .nm { background: rgba(47, 107, 209, 0.88); }
+.cooler-clock { position: absolute; left: 50%; top: 108px; transform: translateX(-50%); padding: 6px 16px; background: rgba(47, 107, 209, 0.9); color: #fff; border: 3px solid var(--ink); border-radius: 999px; font: 800 15px Gluten, Nunito, sans-serif; display: none; pointer-events: none; }
+.cooler-clock.on { display: block; }
+.photo .heat-stars, .photo .cooler-clock { display: none !important; }

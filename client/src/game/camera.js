@@ -97,7 +97,7 @@ export class FollowCam {
     let tMin = 1;
     let over = -Infinity; // the top of a dome in the way: the camera rises over it instead of squeezing inside
     for (const c of colliders) {
-      if (c.type === 'ring') continue; // the village fence is low: the camera looks over it
+      if (c.type === 'ring' || c.see) continue; // the village fence is low: the camera looks over it (and through ice and bars)
       if (c.type === 'c' && c.top !== undefined) {
         if (desired.y > c.top + 0.6) continue;
         const ox = fx - c.x;

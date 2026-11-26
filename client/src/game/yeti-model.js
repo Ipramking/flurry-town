@@ -387,6 +387,18 @@ function accessories(q, index) {
     }
     P.add('Ink', xf(new THREE.CylinderGeometry(0.012, 0.012, 0.06, 5), [0, 1.975, 0.37], [0, 0, Math.PI / 2]), 'head');
   }, { Ink: 0.006 });
+  // the Snow Patrol's peaked cap (a blue crown, a dark band and brim, a gold badge on the front) and the star badge
+  // on the chest (lane D)
+  make('patrolcap', (P) => {
+    P.add('Jersey', xf(new THREE.SphereGeometry(1, q.ws, q.hs, 0, TAU, 0, Math.PI * 0.5).scale(0.35, 0.24, 0.35), [0, 2.03, 0.02]), 'head');
+    P.add('Ink', xf(ring(0.33, 0.04, TAU, 6, 28), [0, 2.04, 0.02], [Math.PI / 2, 0, 0]), 'head');
+    P.add('Ink', xf(ball(q, 0.22, 0.025, 0.15), [0, 2.03, 0.33]), 'head');
+    P.add('Gold', xf(ball(q, 0.055, 0.055, 0.02), [0, 2.13, 0.33]), 'head');
+  });
+  make('badge', (P) => {
+    P.add('Gold', xf(ball(q, 0.08, 0.08, 0.022), [0.15, 1.5, 0.37]), 'chest');
+    P.add('EmitWarm', xf(ball(q, 0.025, 0.025, 0.01), [0.15, 1.5, 0.392]), 'chest');
+  });
   return out;
 }
 

@@ -98,8 +98,21 @@ export class Remotes {
       if (DETAIL_PARTS.has(part) || (isHull && !keepHull)) detail.push(o);
     });
     const tag = this.tags.make(npc ? `${name} · ${role}` : name, { bot });
-    if (foe) tag.el.classList.add('foe');
+    if (foe) tag.el.classList.add(['officer', 'patrolmobile', 'ploughcop'].includes(foe) ? 'patrol' : 'foe'); // (the Snow Patrol in blue: lane D)
     this.map.set(id, { id, name, bot, npc, acc, yeti, anim, detail, tag, buf: [], lod: 'near', foe, body: { type: 'c', x: 0, z: 0, r: 0.5 * scale } });
+  }
+
+  // someone's stars over their head (lane D)
+  stars(id, n) {
+    const r = this.map.get(id);
+    if (!r) return;
+    let s = r.tag.el.querySelector('.stars');
+    if (!s) {
+      s = document.createElement('div');
+      s.className = 'stars';
+      r.tag.el.prepend(s);
+    }
+    s.textContent = n > 0 ? '❄'.repeat(n) : '';
   }
 
   remove(id) {

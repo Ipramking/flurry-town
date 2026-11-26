@@ -28,6 +28,7 @@ import { Drifts } from './game/drifts.js';
 import { Finds } from './game/finds.js';
 import { Combat, holdProp } from './game/combat.js';
 import { GearWheel } from './ui/gearwheel.js';
+import { PatrolFx, HeatStars, PATROL_KINDS } from './game/patrol.js';
 import { TOOLS } from '../../shared/gear.js';
 import { rampAt, onRamp, JUMPS, RAMP, PHOTOS, PHOTO_REACH, FLAKE_REACH, FIND_COUNT } from '../../shared/collectibles.js';
 import { ShiftGame } from './ui/shift.js';
@@ -180,6 +181,7 @@ async function boot() {
   const rink = new Rink(scene, groundAt); // Frostbite Rink on the Frozen Lake (lane N)
   const drifts = new Drifts(scene, groundAt); // snowdrifts on the roads after a blizzard, for the plough (lane F4)
   const finds = new Finds(scene, baseGround); // Golden Flakes, stunt ramps, photo spots (lane F5)
+  const patrolScene = { scene, groundAt: baseGround }; // (the Snow Patrol's Cooler and roadblocks: lane D)
   town.colliders.push(...rink.colliders);
   const skates = new Skates(groundAt); // skating on the Frozen Lake (lane N3)
   const frostCup = new FrostCup(ui); // the Frost Cup: a minute of figure skating for the judges (lane N5)
@@ -597,6 +599,11 @@ async function boot() {
   // gear and scuffles (lane G): what's in your hand, aiming, the combo, the roll; Tab's gear wheel
   const combat = new Combat({ ui, dom: renderer.domElement, net, hud, sound, follow, camera });
   const wheel = new GearWheel(ui);
+  // the Snow Patrol (lane D): your stars, the Cooler, roadblocks, nets
+  const heatStars = new HeatStars(ui);
+  const coolerClock = Object.assign(document.createElement('div'), { className: 'cooler-clock' });
+  ui.appendChild(coolerClock);
+  let patrolFx = null; // (made once the town's colliders are there)
   // townsfolk: snowmen at their posts (yeti NPCs come through remotes), talk, jobs, snowballs
   const puffs = new Puffs(scene, 260);
   // campfires: live flames, a kettle, a woodpile; warm up, sit, roast, cocoa, stoke, nap (game/campfires.js)
@@ -954,6 +961,15 @@ async function boot() {
       /* no storage: snowballs it is */
     }
     for (const q of welcome.players) if (q.tool) holdProp(remotes.map.get(q.id)?.yeti.root, q.tool);
+    // the Snow Patrol (lane D): officers out and about, who has stars, any roadblocks
+    patrolFx ??= new PatrolFx(patrolScene.scene, patrolScene.groundAt, town.colliders);
+    for (const u of welcome.units ?? []) remotes.add(u);
+    for (const [id, n] of welcome.heats ?? []) remotes.stars(id, n);
+    for (const q of welcome.players) if (q.heat) remotes.stars(q.id, q.heat);
+    for (const g of [0, 1, 2, 3]) patrolFx.roadblock(g, (welcome.roadblocks ?? []).includes(g));
+    heatStars.set(0);
+    minimap.search = null;
+    patrolFx.setCooler(0);
     camps.setLogs(welcome.logs ?? 0, player);
     for (const k of Object.keys(myPack)) delete myPack[k];
     Object.assign(myPack, welcome.pack ?? {});
@@ -1086,6 +1102,60 @@ async function boot() {
     if (from) markers.throw(from.clone().setY(from.y + 1.5), new THREE.Vector3(m.x, groundAt(m.x, m.z) + 0.3, m.z), () => {});
   });
   net.on('dodged', () => hud.toast('Dodged!', 900));
+  // heat and the Snow Patrol (lane D)
+  net.on('heat', (m) => {
+    if (m.id !== net.id) return remotes.stars(m.id, m.n);
+    const up = m.n > heatStars.n;
+    heatStars.set(m.n);
+    if (up) {
+      hud.toast(`Snow Patrol: ${m.why ?? 'mischief'}! ${'❄'.repeat(m.n)}`, 2600);
+      sound.play('ui');
+    }
+    if (!m.n) minimap.search = null;
+  });
+  net.on('search', (m) => {
+    heatStars.search(!!m.on);
+    minimap.search = m.on ? { x: m.x, z: m.z, r: m.r } : null;
+  });
+  net.on('lost', (m) => hud.toast(m.how === 'hid' ? 'They gave up looking: you lost the Snow Patrol!' : m.how === 'escaped' ? 'Out of sight, out of mind: you lost the Snow Patrol!' : 'The Snow Patrol lost you.', 3200));
+  net.on('net', (m) => {
+    const from = entPos(m.by);
+    const to = entPos(m.to);
+    if (from && to) markers.throw(from.clone().setY(from.y + 1.6), to.clone().setY(to.y + 1.2), () => {});
+    if (!m.hit) return;
+    setTimeout(() => patrolFx?.net(() => entPos(m.to), m.ms - 300), 300);
+    if (m.to === net.id && player && !ride.v) {
+      combat.stopAim();
+      player.stunned = m.ms / 1000;
+      player.play('hit', m.ms / 1000);
+      hud.toast('Netted! Wriggle, wriggle...', 1800);
+    }
+  });
+  net.on('caught', (m) => {
+    if (!player) return;
+    if (ride.v) ride.stop();
+    combat.stopAim();
+    vitals.knockedOut(true, 'CAUGHT');
+    const fade = document.querySelector('.scene-fade') ?? Object.assign(document.createElement('div'), { className: 'scene-fade' });
+    if (!fade.parentNode) ui.appendChild(fade);
+    setTimeout(() => fade.classList.add('on'), 600);
+    setTimeout(() => {
+      player.root.position.set(m.x, groundAt(m.x, m.z), m.z);
+      player.root.rotation.set(0, Math.PI / 2, 0);
+      player.vel.set(0, 0, 0);
+      player.stunned = 0;
+      follow.yaw = -Math.PI / 2;
+      vitals.knockedOut(false);
+      fade.classList.remove('on');
+      patrolFx?.setCooler(performance.now() + m.ms);
+      hud.toast(m.fine ? `Caught! A ${m.fine} Flake fine, and ${Math.round(m.ms / 1000)} seconds in the Cooler.` : `Caught! ${Math.round(m.ms / 1000)} seconds in the Cooler.`, 4200);
+    }, 1500);
+  });
+  net.on('free', () => {
+    patrolFx?.setCooler(0);
+    hud.toast("You're free to go. Keep the snowballs friendly out there!", 3200);
+  });
+  net.on('roadblock', (m) => patrolFx?.roadblock(m.gate, !!m.on));
   // something found (lane F5): a Golden Flake, a stunt jump, a photo spot, and what the flakes unlocked
   net.on('found', (m) => {
     finds.answered(m.kind, m.i);
@@ -1671,6 +1741,11 @@ async function boot() {
     drifts, // lane F4 (tests)
     finds, // lane F5 (tests)
     combat, // lane G (tests)
+    get patrolFx() {
+      return patrolFx; // lane D (tests)
+    },
+    heatStars,
+    minimap,
     wheel,
     get stunt() {
       return stunt; // lane F5 (tests)
@@ -2395,6 +2470,13 @@ async function boot() {
     camps.update(dt, camera.position, st.day, player?.root.position);
     if (player && mode === 'town') findsCheck(player.root.position);
     combat.tick(dt, entPos); // boomerangs in the air (lane G)
+    if (patrolFx) {
+      patrolFx.update(time);
+      if (player) patrolFx.confine(player.root.position); // (in the Cooler: lane D)
+      const left = patrolFx.coolerUntil - performance.now();
+      coolerClock.classList.toggle('on', left > 0);
+      if (left > 0) coolerClock.textContent = `In the Cooler: 0:${String(Math.ceil(left / 1000)).padStart(2, '0')}`;
+    }
     glider.tick(dt);
     if (player && mode === 'town') {
       const pp = player.root.position;
@@ -2471,7 +2553,7 @@ async function boot() {
         for (const r of remotes.map.values()) {
           if (!r.yeti.root.visible && !r.npc) continue;
           const q = r.yeti.root.position;
-          dots.push({ x: q.x, z: q.z, kind: r.npc ? 'yeti' : 'player' });
+          dots.push({ x: q.x, z: q.z, kind: r.npc ? 'yeti' : PATROL_KINDS.has(r.foe) ? 'patrol' : 'player' });
         }
         for (const it of markers.items.values()) dots.push({ x: it.x, z: it.z, kind: 'item' });
         // your own rides (and one you've borrowed): always on the map, pinned to the rim when far

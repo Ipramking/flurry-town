@@ -14,7 +14,7 @@ export function dress(root, acc = []) {
   const furTorso = root.getObjectByName('Yeti_FurTorso');
   if (furTorso) furTorso.visible = !want.has('jersey'); // the jersey covers the torso fur
   const crest = root.getObjectByName('Yeti_Crest');
-  if (crest) crest.visible = !want.has('beanie'); // ...and a beanie flattens the crest
+  if (crest) crest.visible = !want.has('beanie') && !want.has('patrolcap'); // ...and a beanie (or a Patrol cap) flattens the crest
 }
 
 // cross-fading clip player shared by the local player, other players and bots

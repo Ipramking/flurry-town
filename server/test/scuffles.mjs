@@ -95,6 +95,7 @@ async function join(tok, name) {
 const { addr, token } = await wallet();
 await fetch(`${API}/dev/clock?room=${room}&h=11`);
 const a = await join(token, 'Scrapper');
+await fetch(`${API}/dev/heat?room=${room}&id=${a.welcome.id}&n=0&off=1`); // (not about the Snow Patrol: lane D's test is)
 ok(a.welcome.tool === 'snowball' && a.welcome.ammo === AMMO_MAX, `in hand at the start: ${a.welcome.tool}, ${a.welcome.ammo} of them`);
 
 // gear you don't own stays off the wheel; buy it at the Powder Garage and it's yours to hold
@@ -122,7 +123,8 @@ await sleep(200);
 
 // townsfolk out and about, by temper
 const folk = (a.welcome.players ?? []).filter((p) => p.bot && p.npc).map((p) => ({ id: p.id, npc: p.npc, temper: temperOf(p.npc, p.role ?? '') }));
-const pick = (temper) => folk.filter((f) => f.temper === temper && a.posOf(f.id) && Math.hypot(a.posOf(f.id).x, a.posOf(f.id).z) < 95).sort((p, q) => Math.hypot(a.posOf(p.id).x - a.pos.x, a.posOf(p.id).z - a.pos.z) - Math.hypot(a.posOf(q.id).x - a.pos.x, a.posOf(q.id).z - a.pos.z))[0];
+const outside = (id) => (a.last?.p.find((q) => q[0] === id) ?? [])[4] !== 'inside';
+const pick = (temper) => folk.filter((f) => f.temper === temper && a.posOf(f.id) && outside(f.id) && Math.hypot(a.posOf(f.id).x, a.posOf(f.id).z) < 95).sort((p, q) => Math.hypot(a.posOf(p.id).x - a.pos.x, a.posOf(p.id).z - a.pos.z) - Math.hypot(a.posOf(q.id).x - a.pos.x, a.posOf(q.id).z - a.pos.z))[0];
 const playful = pick('playful');
 const timid = pick('timid');
 const stern = pick('stern');
@@ -149,6 +151,7 @@ a.send({ t: 'use', ry: a.face(playful.id), target: playful.id });
 r = await a.next('hit', n, (m) => m.by === a.welcome.id, 3000);
 const mood = await a.next('react', n, (m) => m.id === playful.id, 3000);
 ok(r?.id === playful.id && r.g === 'slingshot', `the slingshot reaches ${playful.npc} 15 m off`);
+if (!(r?.id === playful.id)) console.log('   (got:', JSON.stringify(a.inbox.slice(n).filter((m) => !['chat', 'na'].includes(m.t)).map((m) => [m.t, m.id ?? m.n ?? m.g, m.by]).slice(0, 12)), 'dist', a.posOf(playful.id) && Math.round(Math.hypot(a.posOf(playful.id).x - a.pos.x, a.posOf(playful.id).z - a.pos.z)), ')');
 const hp0 = 100;
 const back = await a.next('hit', n, (m) => m.by === playful.id && m.id === a.welcome.id, 4000);
 const ouch = await a.next('hp', n, (m) => m.hit, 3000);
@@ -162,6 +165,7 @@ a.send({ t: 'use', ry: a.face(playful.id), target: playful.id });
 await a.next('hit', n, (m) => m.by === a.welcome.id);
 const mood2 = await a.next('react', n, (m) => m.id === playful.id, 3000);
 ok(mood2?.mood === 'stern', `${playful.npc} hit again within a minute: calls the Patrol instead`);
+if (mood2?.mood !== 'stern') console.log('   (got:', JSON.stringify(a.inbox.slice(n).filter((m) => !['na'].includes(m.t)).map((m) => [m.t, m.id ?? m.n ?? m.g, m.by, m.mood ?? (m.text ?? '').slice(0, 30)]).slice(0, 12)), ')');
 
 // a lock-on: turned 50 degrees away, a throw at your target still goes to it; without one it misses; never behind
 a.send({ t: 'tool', g: 'snowball' });

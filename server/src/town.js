@@ -31,6 +31,8 @@ import { MissionMethods } from './missions.js';
 import { PloughMethods } from './plough.js';
 import { FindsMethods } from './finds.js';
 import { CombatMethods } from './combat.js';
+import { PatrolMethods } from './patrol.js';
+import { COOLER } from '../../shared/patrol.js';
 import { MISSIONS } from '../../shared/missions.js';
 import { GLIDE } from '../../shared/glider.js';
 import { HP_MAX } from '../../shared/health.js';
@@ -217,6 +219,7 @@ export class TownRoom extends DurableObject {
     }
     this.missionTick(now); // missions (lane F1)
     this.ploughTick(now); // the plough clearing drifts (lane F4)
+    this.patrolTick(dt, now); // the Snow Patrol after anyone with heat (lane D)
     for (const w of this.walkers ?? []) this.stepWalker(w, dt, now);
     for (const f of this.foes ?? []) this.stepFoe(f, dt, now);
     this.stepPatients(dt); // (lane F4)
@@ -245,6 +248,7 @@ export class TownRoom extends DurableObject {
     for (const s of this.snowmen) p.push([s.id, r2(s.x), r2(s.z), r2(s.ry), s.moving ? 'slide' : s.a]);
     for (const w of this.walkers ?? []) p.push([w.id, r2(w.x), r2(w.z), r2(w.ry), w.a]);
     for (const f of this.foes ?? []) p.push([f.id, r2(f.x), r2(f.z), r2(f.ry), f.a]);
+    for (const u of this.units ?? []) p.push([u.id, r2(u.x), r2(u.z), r2(u.ry), u.a]); // the Snow Patrol (lane D)
     for (const q of this.patients ?? []) p.push([q.id, r2(q.x), r2(q.z), r2(q.ry), q.a]); // a rescue's frozen yeti (lane F4)
     this.broadcast({ t: 's', p });
     if (now - this.boardAt > 8000) {
@@ -854,6 +858,17 @@ export class TownRoom extends DurableObject {
   }
 
   // dev hook (RPC from /dev/event): force an event on/off, or null to follow the clock again
+  // dev hook (RPC from /dev/heat): a player's stars set as given (the Patrol sent to match: lane D's test)
+  async forceHeat(id, n, off = false) {
+    const p = this.players.get(id);
+    if (!p) return { ok: false };
+    if (off) p.noHeat = true; // (a test that isn't about the Patrol: none for this player)
+    const want = Math.max(0, Math.min(5, n));
+    if (want > (p.heat ?? 0)) this.addHeat(p, want - (p.heat ?? 0), 'report', Date.now());
+    else this.setHeat(p, want, 'dev');
+    return { ok: true, heat: p.heat };
+  }
+
   // dev hook (RPC from /dev/upright): every knocked-over snowman back on its feet (tests tidy up after a scuffle)
   async forceUpright() {
     let n = 0;
@@ -959,6 +974,7 @@ export class TownRoom extends DurableObject {
   look(p) {
     const o = { id: p.id, name: p.name, fur: p.fur, acc: p.acc, bot: !!p.bot, guest: !!p.guest };
     if (p.tool && p.tool !== 'snowball') o.tool = p.tool; // (what they're holding: lane G)
+    if (p.heat > 0) o.heat = p.heat; // (their stars: lane D)
     if (p.npc) {
       o.npc = p.npc;
       o.role = NPC[p.npc].role;
@@ -982,6 +998,8 @@ export class TownRoom extends DurableObject {
       const z = Number(m.z);
       if (!Number.isFinite(x) || !Number.isFinite(z)) return;
       const now = Date.now();
+      if (p.netUntil > now) return; // netted: going nowhere (lane D)
+      if (p.coolerUntil > now && Math.hypot(x - COOLER.x, z - COOLER.z) > COOLER.r + 0.6) return; // in the Cooler
       const dist = Math.hypot(x - p.x, z - p.z);
       const dtm = Math.max(0.05, (now - p.lastMove) / 1000);
       const gliding = !!p.glide && m.a === 'glide';
@@ -1164,6 +1182,7 @@ export class TownRoom extends DurableObject {
     }
     this.healthInit(p); // full Health (and padding, if you own a vest)
     this.combatInit(p); // snowballs in hand (lane G)
+    this.heatInit(p); // no stars (lane D)
     await this.loadRemembered(p); // where you were, your rides, what you were carrying (lane I)
     Object.assign(p, allowedLook(m.fur, m.acc, p.owned)); // you can only wear what's free or yours
     // reconnecting after a blip: carry on from where you were (anywhere inside the town)
@@ -1216,6 +1235,9 @@ export class TownRoom extends DurableObject {
       homes: this.homeRows(p),
       foes: (this.foes ?? []).map((f) => this.foeLook(f)),
       drifts: [...(this.drifts ?? [])], // the roads still drifted after a blizzard (lane F4)
+      units: (this.units ?? []).map((u) => this.unitLook(u)), // the Snow Patrol out and about (lane D)
+      heats: [...this.players.values()].filter((q) => q.heat > 0).map((q) => [q.id, q.heat]),
+      roadblocks: this.roadblockRows(),
       finds: [...(p.finds ?? [])], // the Golden Flakes, stunt jumps and photo spots you've found (lane F5)
       loot: [...(this.loot?.values() ?? [])].map((b) => [b.id, b.x, b.z, b.kind]),
       warmth: Math.round(p.warmth),
@@ -2105,6 +2127,7 @@ export class TownRoom extends DurableObject {
     const p = this.byWs(ws);
     if (!p) return;
     this.dismount(p); // leaving on a vehicle parks it where you were
+    this.roadblock(p, false); // (your heat goes with you: lane D)
     this.rememberMe(p); // where you were and what you carry, for next time
     this.unparkGear(p);
     if (p.mission) this.quitMission(p, 'You left town.'); // (its foes and follower go too)
@@ -2125,5 +2148,6 @@ Object.assign(TownRoom.prototype, GlideMethods); // gliding off Mount Frosty: se
 Object.assign(TownRoom.prototype, IceMethods); // the frozen sea and the endless ice: server/src/ice.js
 Object.assign(TownRoom.prototype, MissionMethods); // missions, step by step: server/src/missions.js (lane F1)
 Object.assign(TownRoom.prototype, PloughMethods); // the town plough and the drifts: server/src/plough.js (lane F4)
+Object.assign(TownRoom.prototype, PatrolMethods); // heat, the Snow Patrol, the Cooler: server/src/patrol.js (lane D)
 Object.assign(TownRoom.prototype, CombatMethods); // gear, throws, swings, the combo, the dodge: server/src/combat.js (lane G)
 Object.assign(TownRoom.prototype, FindsMethods); // Golden Flakes, stunt jumps, photo spots: server/src/finds.js (lane F5)

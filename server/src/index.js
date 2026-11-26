@@ -121,6 +121,13 @@ export default {
         return json(r, 200, cors);
       }
 
+      // test hook for local runs only: a player's stars, set (lane D's test: the response at each level)
+      if (url.pathname === '/dev/heat' && env.DEV_TOOLS === '1' && ['127.0.0.1', 'localhost'].includes(url.hostname)) {
+        const room = url.searchParams.get('room') ?? 'town-1';
+        if (!/^town-\d{1,3}$/.test(room)) return json({ error: 'bad room' }, 400, cors);
+        return json(await env.TOWN.get(env.TOWN.idFromName(room)).forceHeat(Number(url.searchParams.get('id')), Number(url.searchParams.get('n')), url.searchParams.get('off') === '1'), 200, cors);
+      }
+
       // test hook for local runs only: every knocked-over snowman in a town room back up (lane G's test tidies up)
       if (url.pathname === '/dev/upright' && env.DEV_TOOLS === '1' && ['127.0.0.1', 'localhost'].includes(url.hostname)) {
         const room = url.searchParams.get('room') ?? 'town-1';

@@ -220,6 +220,18 @@ export class Minimap {
       }
       return [SIZE + dx * k, SIZE + dz * k];
     };
+    // the Snow Patrol's search circle (lane D): stay out of it, out of sight
+    if (this.search) {
+      g.beginPath();
+      g.arc(SIZE + (this.search.x - me.x) * k, SIZE + (this.search.z - me.z) * k, this.search.r * k, 0, Math.PI * 2);
+      g.fillStyle = `rgba(217, 69, 61, ${0.12 + 0.06 * Math.sin(time * 5)})`;
+      g.fill();
+      g.lineWidth = 3;
+      g.setLineDash([8, 6]);
+      g.strokeStyle = '#d9453d';
+      g.stroke();
+      g.setLineDash([]);
+    }
     // your route: a gold line (the rim clips it)
     if (this.route?.length > 1) {
       g.beginPath();
@@ -240,6 +252,7 @@ export class Minimap {
       item: ['#ffd27a', 10 + Math.sin(time * 6) * 3],
       goal: ['#ffd27a', 12 + Math.sin(time * 6) * 3],
       ride: ['#5fd38a', 10],
+      patrol: [Math.sin(time * 12) > 0 ? '#d9453d' : '#2f6bd1', 9], // (the Snow Patrol: lane D)
     };
     for (const d of dots) {
       const far = Math.hypot(d.x - me.x, d.z - me.z) > RR - 2;

@@ -100,6 +100,7 @@ export const HealthMethods = {
         const ux = d > 0.01 ? dx / d : fz;
         const uz = d > 0.01 ? dz / d : -fx;
         this.knockDown(p, ux * 7 + fx * 3, uz * 7 + fz * 3, now); // knocked flat (lane G)
+        if (this.players.has(m.id)) this.mischief?.(m.e, 'runover'); // a player at the bars: heat, if it's seen (lane D)
         this.hurt(p, Math.min(35, Math.round((m.sp - 4) * 2.5)), { by: 'vehicle' });
       }
     }
