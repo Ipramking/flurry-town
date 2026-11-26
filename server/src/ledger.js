@@ -253,7 +253,8 @@ export class Ledger extends DurableObject {
   // send queued chain ops in one batch; returns how soon to run again (ms), or Infinity when the queue is empty
   async flushChain() {
     // chainLimit narrows the batch down while the chain refuses one (to find the op it won't take)
-    let rows = this.sql.exec('SELECT id, op, tries FROM chain_queue ORDER BY id LIMIT ?', this.chainLimit ?? 160).toArray();
+    // (at most 90: the ids go into one statement, and a Durable Object's SQLite takes 100 bound values at most)
+    let rows = this.sql.exec('SELECT id, op, tries FROM chain_queue ORDER BY id LIMIT ?', Math.min(90, this.chainLimit ?? 90)).toArray();
     if (!rows.length) return Infinity;
     let ops = mergeOps(rows.map((r) => JSON.parse(r.op)));
     while (ops.length > 90 && rows.length > 1) {
