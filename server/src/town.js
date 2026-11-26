@@ -9,7 +9,7 @@ import { DurableObject } from 'cloudflare:workers';
 import { readToken } from './auth.js';
 import { WAYPOINTS, EDGES, STATIC_OBSTACLES, FURS, ACCS, EMOTES, ANIMS, WALK_RADIUS } from './townmap.js';
 import {
-  NPCS, NPC, TALK_RANGE, TAKE_RANGE, greeting, gossip, jobFor, offerLine, askLine, whereIs, progressLine, readyLine, doneLine, HURT_LINES,
+  NPCS, NPC, TALK_RANGE, TAKE_RANGE, greeting, gossip, jobFor, offerLine, askLine, whereIs, progressLine, readyLine, doneLine,
   REBUILT_LINES, GIFT_LINES, line, memoryText, digestText, relationship,
 } from './npcs.js';
 import { NpcMemory } from './memory.js';
@@ -30,6 +30,7 @@ import { IceMethods } from './ice.js';
 import { MissionMethods } from './missions.js';
 import { PloughMethods } from './plough.js';
 import { FindsMethods } from './finds.js';
+import { CombatMethods } from './combat.js';
 import { MISSIONS } from '../../shared/missions.js';
 import { GLIDE } from '../../shared/glider.js';
 import { HP_MAX } from '../../shared/health.js';
@@ -84,7 +85,6 @@ const RIDE_SPEED = 28; // on a snowmobile or a sled (they top out near 24)
 const BOARD_SPEED = 37; // on a board or skis down Mount Frosty (they top out at 34: shared/mountain.js)
 const BOARDING = new Set(['board', 'grab', 'jump', 'hit']); // what a rider's moves say while boarding
 const GLIDE_SPEED = GLIDE.maxSpeed; // gliding off Mount Frosty (lane L4)
-const THROW_RANGE = 9;
 const FIX_NEEDED = 3; // seconds of hands-on work to rebuild a snowman (helpers add up)
 
 const rand = (a, b) => a + Math.random() * (b - a);
@@ -412,6 +412,11 @@ export class TownRoom extends DurableObject {
       b.ry = turnTo(b.ry, Math.atan2(b.chatWith.x - b.x, b.chatWith.z - b.z), dt * 6);
       b.a = 'talk';
       return stop();
+    }
+    // hit by a snowball, a timid one runs off for a moment (lane G)
+    if (b.flee) {
+      if (b.flee.until < now) b.flee = null;
+      else if (b.busyUntil <= now) return this.fleeStep(b, dt);
     }
     if (b.busyUntil > now) {
       b.a = b.busyAnim; // talking with someone (or reeling from a snowball or a bump)
@@ -849,6 +854,20 @@ export class TownRoom extends DurableObject {
   }
 
   // dev hook (RPC from /dev/event): force an event on/off, or null to follow the clock again
+  // dev hook (RPC from /dev/upright): every knocked-over snowman back on its feet (tests tidy up after a scuffle)
+  async forceUpright() {
+    let n = 0;
+    for (const s of this.snowmen) {
+      if (!s.down) continue;
+      s.down = false;
+      s.fix = 0;
+      s.fixers = new Set();
+      this.snowAnim(s, 'idle', 0, 'idle');
+      n++;
+    }
+    return { ok: true, n };
+  }
+
   // dev hook (RPC from /dev/homes): the plots were all freed in the ledger: forget who lived where
   async forceHomes() {
     this.homes = await this.ledger().homes(this.room ?? 'town-1');
@@ -939,6 +958,7 @@ export class TownRoom extends DurableObject {
 
   look(p) {
     const o = { id: p.id, name: p.name, fur: p.fur, acc: p.acc, bot: !!p.bot, guest: !!p.guest };
+    if (p.tool && p.tool !== 'snowball') o.tool = p.tool; // (what they're holding: lane G)
     if (p.npc) {
       o.npc = p.npc;
       o.role = NPC[p.npc].role;
@@ -1069,7 +1089,15 @@ export class TownRoom extends DurableObject {
     } else if (m.t === 'take') {
       await this.take(ws, p, Number(m.id));
     } else if (m.t === 'throw') {
-      await this.throwAt(ws, p, Number(m.ry));
+      await this.useTool(ws, p, m, 'snowball'); // G or 6: a snowball (lane G)
+    } else if (m.t === 'use') {
+      await this.useTool(ws, p, m); // the gear in your hand (lane G)
+    } else if (m.t === 'tool') {
+      this.setTool(ws, p, String(m.g));
+    } else if (m.t === 'dodge') {
+      this.dodge(ws, p);
+    } else if (m.t === 'scoop') {
+      this.scoop(ws, p);
     } else if (m.t === 'fix') {
       await this.fix(ws, p, String(m.npc));
     } else if (m.t === 'find') {
@@ -1135,6 +1163,7 @@ export class TownRoom extends DurableObject {
       }
     }
     this.healthInit(p); // full Health (and padding, if you own a vest)
+    this.combatInit(p); // snowballs in hand (lane G)
     await this.loadRemembered(p); // where you were, your rides, what you were carrying (lane I)
     Object.assign(p, allowedLook(m.fur, m.acc, p.owned)); // you can only wear what's free or yours
     // reconnecting after a blip: carry on from where you were (anywhere inside the town)
@@ -1192,6 +1221,8 @@ export class TownRoom extends DurableObject {
       warmth: Math.round(p.warmth),
       rentals: this.rentalRows(p), // lane L3: what you've rented (and your board wax), till when
       hp: Math.round(p.hp ?? HP_MAX),
+      tool: p.tool ?? 'snowball', // what's in your hand, and your snowballs (lane G)
+      ammo: p.snowballs ?? 0,
       pad: Math.round(p.pad ?? 0),
       fires: this.fireRows(),
       logs: p.logs ?? 0,
@@ -1733,52 +1764,6 @@ export class TownRoom extends DurableObject {
   }
 
   // a snowball at whoever you're facing (within range and a 35 degree cone)
-  async throwAt(ws, p, ry) {
-    const now = Date.now();
-    if (now - (p.lastThrow ?? 0) < 1200 || !Number.isFinite(ry)) return;
-    p.lastThrow = now;
-    const fx = Math.sin(ry);
-    const fz = Math.cos(ry);
-    let best = null;
-    for (const e of [...this.bots, ...this.snowmen]) {
-      const dx = e.x - p.x;
-      const dz = e.z - p.z;
-      const d = Math.hypot(dx, dz);
-      if (d > THROW_RANGE || d < 0.3 || e.down || e.inside) continue;
-      if ((dx * fx + dz * fz) / d < Math.cos(0.6)) continue;
-      if (!best || d < best.d) best = { e, d };
-    }
-    // the Wilds: a snowball reaches a little further out there, and chills one of them
-    for (const f of this.foes ?? []) {
-      if (f.state === 'gone' || f.state === 'dizzy' || f.state === 'den') continue;
-      const dx = f.x - p.x;
-      const dz = f.z - p.z;
-      const d = Math.hypot(dx, dz);
-      if (d > THROW_RANGE * 1.4 || d < 0.3 || (dx * fx + dz * fz) / d < Math.cos(0.5)) continue;
-      if (!best || d < best.d) best = { f, d };
-    }
-    if (!best) return;
-    if (best.f) {
-      this.broadcast({ t: 'hit', by: p.id, id: best.f.id });
-      return this.hurtFoe(best.f, p, 1, now);
-    }
-    const e = best.e;
-    const def = NPC[e.npc];
-    this.broadcast({ t: 'hit', by: p.id, id: e.id });
-    if (e.bot) {
-      e.busyUntil = now + 1600;
-      e.busyAnim = 'hit';
-      e.ry = Math.atan2(p.x - e.x, p.z - e.z);
-    } else {
-      e.down = true;
-      e.fix = 0;
-      e.fixers = new Set();
-      this.snowAnim(e, 'knocked', 1300, 'down');
-    }
-    this.broadcast({ t: 'chat', id: e.id, text: line(HURT_LINES[e.bot ? 'yeti' : 'snowman'], def, p.name, now) });
-    await this.npcEvent(e.npc, p, 'hurt');
-  }
-
   // ---- the Wilds (R8: shared/wilds.js): bandits, wolves, rogue snowmen and the rogue yeti. They come for players out
   // past the fence (never into the village), throw snowballs, bite or slam; their hits chill you (Warmth is your
   // health); beaten, they get dizzy, puff into snow and leave a loot bag; they're back a few minutes later.
@@ -1925,7 +1910,7 @@ export class TownRoom extends DurableObject {
     if (f.kind === 'brute') {
       // the brute's slam knocks you flying
       const d = Math.hypot(p.x - f.x, p.z - f.z) || 1;
-      this.send(p.ws, { t: 'knock', vx: ((p.x - f.x) / d) * 9, vz: ((p.z - f.z) / d) * 9 });
+      if (!(p.dodgeUntil > Date.now())) this.knockDown(p, ((p.x - f.x) / d) * 9, ((p.z - f.z) / d) * 9, Date.now()); // (and down you go: lane G)
     }
     this.hurt(p, n, { by: f.kind, foe: f });
   }
@@ -1988,25 +1973,6 @@ export class TownRoom extends DurableObject {
       f.until = now + 1600;
       f.killer = p.id;
       this.missionBounty(p, f); // a bounty (lane F4)
-    }
-  }
-
-  // a shove (or a shovel swing, later): whoever's right in front of you
-  shove(p, ry) {
-    const now = Date.now();
-    if (now - (p.lastShove ?? 0) < 650 || !Number.isFinite(ry)) return;
-    p.lastShove = now;
-    const fx = Math.sin(ry);
-    const fz = Math.cos(ry);
-    for (const f of this.foes ?? []) {
-      const dx = f.x - p.x;
-      const dz = f.z - p.z;
-      const d = Math.hypot(dx, dz);
-      if (d > 2.6 || d < 0.05 || (dx * fx + dz * fz) / d < 0.5) continue;
-      this.hurtFoe(f, p, 1, now);
-      // knocked back a step
-      f.x += (dx / d) * 1.4;
-      f.z += (dz / d) * 1.4;
     }
   }
 
@@ -2159,4 +2125,5 @@ Object.assign(TownRoom.prototype, GlideMethods); // gliding off Mount Frosty: se
 Object.assign(TownRoom.prototype, IceMethods); // the frozen sea and the endless ice: server/src/ice.js
 Object.assign(TownRoom.prototype, MissionMethods); // missions, step by step: server/src/missions.js (lane F1)
 Object.assign(TownRoom.prototype, PloughMethods); // the town plough and the drifts: server/src/plough.js (lane F4)
+Object.assign(TownRoom.prototype, CombatMethods); // gear, throws, swings, the combo, the dodge: server/src/combat.js (lane G)
 Object.assign(TownRoom.prototype, FindsMethods); // Golden Flakes, stunt jumps, photo spots: server/src/finds.js (lane F5)

@@ -89,6 +89,13 @@ export class Player {
     this.groundAt = () => 0; // main.js hands over the open world's height map
   }
 
+  // a move that plays through (a roll, a swing, being knocked down): nothing else takes over for secs (lane G)
+  play(name, secs, opts = {}) {
+    this.emote = null;
+    this.to(name, { once: true, fade: 0.06, ...opts });
+    this.hold = secs;
+  }
+
   to(name, opts) {
     this.anim.to(name, opts);
     this.active = this.anim.active;
@@ -97,15 +104,18 @@ export class Player {
 
   // colliders: the town's fixed things; bodies: other yetis right now (you can't walk through them)
   update(dt, input, camYaw, colliders, bodies = null) {
-    const { x, y } = input.axis();
+    // knocked down: no moving (lane G)
+    const stunned = (this.stunned ?? 0) > 0;
+    if (stunned) this.stunned -= dt;
+    const { x, y } = stunned ? { x: 0, y: 0 } : input.axis();
     const mag = Math.min(1, Math.hypot(x, y));
     for (const [code, clip] of EMOTE_KEYS) {
-      if (input.consume(code)) {
+      if (!stunned && input.consume(code)) {
         this.emote = clip;
         if (ONE_SHOTS.has(clip)) this.yeti.actions[clip]?.reset();
       }
     }
-    if (input.consume('Space') && this.onGround) {
+    if (!stunned && input.consume('Space') && this.onGround) {
       this.vy = JUMP_V;
       this.onGround = false;
       this.emote = null;
@@ -116,7 +126,11 @@ export class Player {
     const dir = new THREE.Vector3(Math.cos(camYaw), 0, -Math.sin(camYaw)).multiplyScalar(x);
     dir.addScaledVector(new THREE.Vector3(-Math.sin(camYaw), 0, -Math.cos(camYaw)), y);
     if (dir.lengthSq() > 1e-6) dir.normalize();
-    this.vel.lerp(dir.multiplyScalar(speed), 1 - Math.exp(-dt * (speed > 0 ? 9 : 12)));
+    if (this.boost?.t > 0) {
+      // a roll carries you (lane G)
+      this.boost.t -= dt;
+      this.vel.set(this.boost.vx, 0, this.boost.vz);
+    } else this.vel.lerp(dir.multiplyScalar(speed), 1 - Math.exp(-dt * (speed > 0 ? 9 : 12)));
 
     const p = this.root.position;
     p.x += this.vel.x * dt;
@@ -155,7 +169,8 @@ export class Player {
     const hv = Math.hypot(this.vel.x, this.vel.z);
     if (hv > 0.25) this.root.rotation.y = lerpAngle(this.root.rotation.y, Math.atan2(this.vel.x, this.vel.z), 1 - Math.exp(-dt * 12));
 
-    if (this.onGround) {
+    if ((this.hold ?? 0) > 0) this.hold -= dt; // (a move playing through)
+    else if (this.onGround) {
       if (hv > 0.2) {
         this.emote = null;
         if (hv > 3.3) this.to('run', { timeScale: hv / 5 });

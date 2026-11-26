@@ -14,6 +14,10 @@ export const GEAR = [
   { sku: 'gear:vest', kind: 'vest', name: 'Padded vest', blurb: 'Patrol-issue padding: soaks up half of every hit until it wears through.', price: 120 },
   // sold at the Summit Shop (lane L4): launch from the ramp on the crest whenever you like (or rent one by the hour)
   { sku: 'gear:glider', kind: 'glider', name: 'Glider', blurb: 'A cloth wing of your own: fly off Mount Frosty whenever you like.', price: 400 },
+  // scuffle gear (lane G: shared/gear.js), on the gear wheel (Tab)
+  { sku: 'gear:slingshot', kind: 'slingshot', name: 'Snowball slingshot', blurb: 'Snowballs twice as far, and faster. Uses your snowballs.', price: 220, color: 'Wood' },
+  { sku: 'gear:shovel', kind: 'shovel', name: 'Shovel', blurb: 'A good swing: a big knock back. Clears a path too.', price: 160, color: 'Red' },
+  { sku: 'gear:boomerang', kind: 'boomerang', name: 'Ice boomerang', blurb: 'Hits on the way out and on the way back.', price: 300, color: 'Ice' },
 ];
 
 // paint jobs for your own snowmobile (the first one comes with it)

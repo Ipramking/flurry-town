@@ -851,6 +851,79 @@ const CLIPS = [
   ['pickup', 0.7, keys([[0, {}], [0.45, { ...SQUAT, ...sym({ upper_arm: [-0.9, 0, 0.2], forearm: [-0.4, 0, 0] }) }], [1, {}]]), false],
   // a shove: both hands thrust out in front, a step into it (the Wilds: Q)
   ['shove', 0.5, keys([[0, {}], [0.3, { chest: [0.35, 0, 0], head: [-0.2, 0, 0], hipsPos: [0, HIPS_Y - 0.06, 0.08], ...sym({ upper_arm: [-1.45, 0, 0.2], forearm: [-0.1, 0, 0], hand: [0.6, 0, 0], thigh: [-0.5, 0, 0.05], shin: [0.4, 0, 0] }) }], [1, {}]]), false],
+  // scuffles (lane G): a belly bump (the third hit of Q's combo: lean back, then the belly out), a shovel swing (both
+  // hands, over the shoulder and down), a dodge roll (tucked into a ball, once round), knocked flat on your back and
+  // up again, and aiming (the throwing arm cocked, the other pointing the way)
+  [
+    'bellybump',
+    0.65,
+    keys([
+      [0, {}],
+      [0.3, { hipsPos: [0, HIPS_Y - 0.05, -0.08], hips: [0.25, 0, 0], chest: [0.35, 0, 0], head: [-0.3, 0, 0], ...sym({ upper_arm: [0.5, 0, 0.5], forearm: [-0.6, 0, 0], thigh: [-0.3, 0, 0.05], shin: [0.5, 0, 0] }) }],
+      [0.5, { hipsPos: [0, HIPS_Y + 0.02, 0.24], hips: [-0.32, 0, 0], chest: [-0.4, 0, 0], head: [0.12, 0, 0], jaw: [0.2, 0, 0], ...sym({ upper_arm: [0.2, 0, 1.4], forearm: [-0.2, 0, 0], thigh: [-0.6, 0, 0.05], shin: [0.2, 0, 0] }) }],
+      [1, {}],
+    ]),
+    false,
+  ],
+  [
+    'swing',
+    0.6,
+    keys([
+      [0, {}],
+      [0.35, { hips: [0, -0.25, 0], chest: [-0.15, -0.5, 0], head: [-0.1, 0.4, 0], upper_arm_R: [-2.9, 0, -0.4], forearm_R: [-0.8, 0, 0], upper_arm_L: [-2.6, 0, 0.4], forearm_L: [-0.9, 0, 0], thigh_L: [-0.3, 0, 0.05], shin_L: [0.3, 0, 0] }],
+      [0.55, { hips: [0.1, 0.25, 0], chest: [0.45, 0.4, 0], head: [-0.4, -0.3, 0], upper_arm_R: [-1.1, 0, 0.1], forearm_R: [-0.1, 0, 0], upper_arm_L: [-1.0, 0, -0.1], forearm_L: [-0.2, 0, 0], thigh_L: [-0.55, 0, 0.05], shin_L: [0.4, 0, 0], thigh_R: [0.25, 0, -0.04] }],
+      [1, {}],
+    ]),
+    false,
+  ],
+  [
+    'roll',
+    0.42,
+    (t) => {
+      const tuck = S(Math.PI * Math.min(1, t * 1.1));
+      const turn = TAU * smooth(0.08, 0.9, t);
+      return {
+        ...stand(0),
+        hipsPos: [0, HIPS_Y - 0.42 * tuck, 0.05 * tuck],
+        hips: [turn, 0, 0],
+        chest: [0.9 * tuck, 0, 0],
+        neck: [0.3 * tuck, 0, 0],
+        head: [0.4 * tuck, 0, 0],
+        ...sym({ upper_arm: [-0.7 * tuck, 0, 0.35], forearm: [-1.5 * tuck, 0, 0], thigh: [-1.7 * tuck, 0, 0.1], shin: [2.1 * tuck, 0, 0], foot: [-0.3 * tuck, 0, 0] }),
+      };
+    },
+    false,
+  ],
+  [
+    'knockdown',
+    0.6,
+    keys([
+      [0, {}],
+      [0.3, { hipsPos: [0, HIPS_Y - 0.12, -0.18], hips: [-0.55, 0, 0], chest: [-0.3, 0, 0], head: [0.25, 0, 0], jaw: [0.3, 0, 0], ...sym({ upper_arm: [0.4, 0, 1.4], forearm: [-0.3, 0, 0], thigh: [-0.7, 0, 0.1], shin: [0.5, 0, 0] }) }],
+      [0.75, { hipsPos: [0, 0.27, -0.45], hips: [-1.5, 0, 0], chest: [0, 0, 0], neck: [0.1, 0, 0], head: [0.15, 0, 0], ...sym({ upper_arm: [0.1, 0, 1.55], forearm: [-0.15, 0, 0], thigh: [-0.3, 0, 0.12], shin: [0.2, 0, 0], foot: [0.25, 0, 0] }) }],
+      [1, { hipsPos: [0, 0.27, -0.45], hips: [-1.5, 0, 0], chest: [0, 0, 0], neck: [0.1, 0, 0], head: [0.15, 0, 0], ...sym({ upper_arm: [0.1, 0, 1.55], forearm: [-0.15, 0, 0], thigh: [-0.3, 0, 0.12], shin: [0.2, 0, 0], foot: [0.25, 0, 0] }) }],
+    ]),
+    false,
+  ],
+  [
+    'getup',
+    0.55,
+    keys([
+      [0, { hipsPos: [0, 0.27, -0.45], hips: [-1.5, 0, 0], chest: [0, 0, 0], neck: [0.1, 0, 0], head: [0.15, 0, 0], ...sym({ upper_arm: [0.1, 0, 1.55], forearm: [-0.15, 0, 0], thigh: [-0.3, 0, 0.12], shin: [0.2, 0, 0], foot: [0.25, 0, 0] }) }],
+      [0.45, { ...SQUAT, hips: [0.25, 0, 0], ...sym({ thigh: [-1.3, 0, 0.12], shin: [1.7, 0, 0], foot: [-0.4, 0, 0], upper_arm: [-0.4, 0, 0.5], forearm: [-0.3, 0, 0] }) }],
+      [1, {}],
+    ]),
+    false,
+  ],
+  [
+    'aim',
+    1.4,
+    (t) => {
+      const b = S(t * TAU);
+      return { ...stand(b), chest: [0.08, -0.28, 0], head: [-0.1, 0.28, 0], upper_arm_R: [-2.6, 0, -0.5], forearm_R: [-1.5, 0, 0], hand_R: [-0.2, 0, 0], upper_arm_L: [-1.45, 0, 0.25], forearm_L: [-0.12, 0, 0] };
+    },
+    true,
+  ],
   // Avalanche Dash: tobogganing on your belly, head first (the game lays the body down), arms out in front, legs
   // together behind, chin up to see where you're going; and running while looking back over your shoulder
   [

@@ -104,6 +104,10 @@ export class ShopPanel {
       // found, never sold (lane F5)
       html += STYLES.map((g) => `<button class="wr-item ${st.owned.has(g.sku) ? 'on' : ''}" data-pick="${g.sku}" title="${g.blurb}"><span class="sw" style="--c:${hex('Gold')}"></span><span class="nm">${g.name}</span><span class="st">${st.owned.has(g.sku) ? 'Yours' : `${g.unlock} Golden Flakes`}</span></button>`).join('');
       html += '</div>';
+      // scuffle gear (lane G): on the gear wheel (hold Tab)
+      html += '<div class="wr-label">Snow gear <span>(hold Tab for the gear wheel)</span></div><div class="wr-grid">';
+      html += GEAR.filter((g) => g.kind === 'slingshot' || g.kind === 'shovel' || g.kind === 'boomerang').map(item).join('');
+      html += '</div>';
       if (st.owned.has('gear:snowmobile')) {
         html += '<div class="wr-label">Paint jobs <span>(for your snowmobile)</span></div><div class="wr-grid">';
         for (const p of PAINT_JOBS) {

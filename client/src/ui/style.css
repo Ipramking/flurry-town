@@ -599,3 +599,35 @@ button.w-pic { cursor: pointer; }
 .fc-cards .fc-total { margin: 12px 0 0; color: #cfe6ff; }
 .fc-cards .fc-total b { color: #ffd27a; font-size: 18px; }
 @keyframes fc-flip { from { transform: rotateX(90deg); } to { transform: rotateX(0); } }
+
+/* lane G: the gear wheel (Tab), the aiming reticle and lock-on mark (right mouse), the gear pill */
+.gear-wheel { position: absolute; inset: 0; display: none; place-items: center; background: radial-gradient(circle, rgba(11, 18, 38, 0.2), rgba(11, 18, 38, 0.55)); z-index: 40; pointer-events: none; }
+.gear-wheel.on { display: grid; }
+.gw-ring { position: relative; width: 380px; height: 380px; }
+.gw-slice { position: absolute; width: 132px; height: 108px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; background: rgba(11, 18, 38, 0.84); border: 3px solid rgba(234, 242, 251, 0.25); border-radius: 22px; color: #fff; font: 800 13px Nunito, sans-serif; transition: transform 0.12s, border-color 0.12s, background 0.12s; }
+.gw-slice i { width: 40px; height: 40px; }
+.gw-slice i svg { width: 100%; height: 100%; }
+.gw-slice span { font-weight: 700; font-size: 11px; opacity: 0.75; }
+.gw-slice.s0 { left: 124px; top: 0; }
+.gw-slice.s1 { right: 0; top: 136px; }
+.gw-slice.s2 { left: 124px; bottom: 0; }
+.gw-slice.s3 { left: 0; top: 136px; }
+.gw-slice.sel { border-color: #ffd27a; background: rgba(47, 107, 209, 0.92); transform: scale(1.08); box-shadow: 0 0 22px rgba(255, 210, 122, 0.45); }
+.gw-slice.locked { opacity: 0.55; }
+.gw-slice.locked.sel { background: rgba(92, 108, 136, 0.92); opacity: 0.85; }
+.gw-mid { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); text-align: center; color: #fff; font: 800 16px Gluten, Nunito, sans-serif; text-shadow: 0 2px 0 var(--ink); white-space: nowrap; }
+.gw-mid span { display: block; font: 700 12px Nunito, sans-serif; opacity: 0.85; }
+.reticle { position: absolute; left: 50%; top: 50%; width: 22px; height: 22px; margin: -11px 0 0 -11px; border: 2px solid rgba(255, 255, 255, 0.92); border-radius: 50%; box-shadow: 0 0 0 2px rgba(11, 18, 38, 0.45); display: none; pointer-events: none; }
+.reticle::after { content: ''; position: absolute; left: 50%; top: 50%; width: 4px; height: 4px; margin: -2px; background: #fff; border-radius: 50%; }
+.reticle.on { display: block; }
+.lock-mark { position: absolute; left: 0; top: 0; width: 0; height: 0; display: none; pointer-events: none; z-index: 5; }
+.lock-mark.on { display: block; }
+.lock-mark::before { content: ''; position: absolute; left: -13px; top: -13px; width: 26px; height: 26px; border: 3px solid #ffd27a; border-radius: 6px; transform: rotate(45deg); box-shadow: 0 0 12px rgba(255, 210, 122, 0.8); animation: ft-lock 1s ease-in-out infinite; }
+@keyframes ft-lock { 50% { transform: rotate(45deg) scale(0.82); } }
+.gear-pill { position: absolute; right: 84px; bottom: 22px; display: flex; align-items: center; gap: 8px; padding: 7px 14px; background: rgba(11, 18, 38, 0.78); color: #fff; border: 2px solid rgba(234, 242, 251, 0.2); border-radius: 999px; font: 800 14px Nunito, sans-serif; pointer-events: none; }
+.gear-pill i { width: 20px; height: 20px; display: inline-flex; }
+.gear-pill i svg { width: 100%; height: 100%; }
+.gear-pill em { font-style: normal; font-weight: 700; opacity: 0.9; }
+.gear-pill b { color: #ffd27a; }
+.gear-pill.empty b { color: #ff7b7b; }
+.photo .gear-pill, .photo .reticle, .photo .lock-mark { display: none !important; }

@@ -26,6 +26,9 @@ import { Igloos } from './game/igloos.js';
 import { WalletApp } from './ui/wallet-app.js';
 import { Drifts } from './game/drifts.js';
 import { Finds } from './game/finds.js';
+import { Combat, holdProp } from './game/combat.js';
+import { GearWheel } from './ui/gearwheel.js';
+import { TOOLS } from '../../shared/gear.js';
 import { rampAt, onRamp, JUMPS, RAMP, PHOTOS, PHOTO_REACH, FLAKE_REACH, FIND_COUNT } from '../../shared/collectibles.js';
 import { ShiftGame } from './ui/shift.js';
 import { suiWallets } from './sui/wallet.js';
@@ -591,6 +594,9 @@ async function boot() {
   const remotes = new Remotes(scene, gltf, tags);
   remotes.groundAt = groundAt;
   const net = new Net();
+  // gear and scuffles (lane G): what's in your hand, aiming, the combo, the roll; Tab's gear wheel
+  const combat = new Combat({ ui, dom: renderer.domElement, net, hud, sound, follow, camera });
+  const wheel = new GearWheel(ui);
   // townsfolk: snowmen at their posts (yeti NPCs come through remotes), talk, jobs, snowballs
   const puffs = new Puffs(scene, 260);
   // campfires: live flames, a kettle, a woodpile; warm up, sit, roast, cocoa, stoke, nap (game/campfires.js)
@@ -872,6 +878,24 @@ async function boot() {
   let lastFix = 0;
   let lastTake = 0;
   const npcPos = (key) => snowmen.byNpc(key)?.pos ?? remotes.byNpc(key)?.pos ?? null;
+  // who the aim can lock on to (lane G): the Wilds' lot first, then townsfolk; other players only out past the fence
+  const lockables = () => {
+    const out = [];
+    const me = player?.root.position;
+    const wild = me && Math.hypot(me.x, me.z) > VILLAGE_R;
+    for (const r of remotes.map.values()) {
+      const pos = remotes.pos(r.id);
+      if (!pos) continue;
+      if (r.foe || r.bot) out.push({ id: r.id, pos, foe: !!r.foe });
+      else if (wild && Math.hypot(pos.x, pos.z) > VILLAGE_R) out.push({ id: r.id, pos, foe: false });
+    }
+    for (const s of snowmen.map.values()) if (s.pos && !s.down) out.push({ id: s.id, pos: s.pos, foe: !!s.foe });
+    for (const id of wilds.wolves.keys()) {
+      const pos = wilds.wolfPos(id);
+      if (pos) out.push({ id, pos, foe: true });
+    }
+    return out;
+  };
   const entPos = (id) => (id === net.id ? player?.root.position : remotes.pos(id) ?? snowmen.map.get(id)?.pos ?? wilds.wolfPos(id) ?? null);
   let myTag = null;
   let lastSend = 0;
@@ -920,6 +944,16 @@ async function boot() {
     camps.setAll(welcome.fires);
     drifts.setAll(welcome.drifts ?? []);
     finds.setFound(welcome.finds ?? []);
+    // what's in your hand (lane G): snowballs to start; the gear you held last time, if it's yours
+    combat.setAmmo(welcome.ammo ?? 10);
+    combat.setTool('snowball', player);
+    try {
+      const g = localStorage.getItem('ft.tool');
+      if (g && g !== 'snowball' && combat.has(g, owned)) net.send({ t: 'tool', g });
+    } catch {
+      /* no storage: snowballs it is */
+    }
+    for (const q of welcome.players) if (q.tool) holdProp(remotes.map.get(q.id)?.yeti.root, q.tool);
     camps.setLogs(welcome.logs ?? 0, player);
     for (const k of Object.keys(myPack)) delete myPack[k];
     Object.assign(myPack, welcome.pack ?? {});
@@ -1029,6 +1063,29 @@ async function boot() {
     missionRoute();
   });
   net.on('drifts', (m) => drifts.setAll(m.on ?? []));
+  // gear and scuffles (lane G)
+  net.on('tool', (m) => {
+    combat.setTool(m.g, player);
+    if (typeof m.ammo === 'number') combat.setAmmo(m.ammo);
+    if (m.error) return hud.toast(m.error, 2600);
+    try {
+      localStorage.setItem('ft.tool', m.g);
+    } catch {
+      /* not kept: fine */
+    }
+  });
+  net.on('ammo', (m) => {
+    combat.setAmmo(m.n);
+    if (m.empty) hud.toast('Out of snowballs! Hold G to scoop some up.', 2200);
+    if (m.scooped) hud.toast(`A handful of snowballs: ${m.n} now.`, 1600);
+  });
+  net.on('held', (m) => holdProp(remotes.map.get(m.id)?.yeti.root, m.g));
+  net.on('boomer', (m) => combat.boomer(scene, m));
+  net.on('miss', (m) => {
+    const from = entPos(m.by);
+    if (from) markers.throw(from.clone().setY(from.y + 1.5), new THREE.Vector3(m.x, groundAt(m.x, m.z) + 0.3, m.z), () => {});
+  });
+  net.on('dodged', () => hud.toast('Dodged!', 900));
   // something found (lane F5): a Golden Flake, a stunt jump, a photo spot, and what the flakes unlocked
   net.on('found', (m) => {
     finds.answered(m.kind, m.i);
@@ -1109,6 +1166,8 @@ async function boot() {
     vitals.setHp(m.hp, m.pad);
     if (m.hit) {
       vitals.hurt(m.kind);
+      // a light hit staggers you (a heavy one knocked you down already: lane G)
+      if (m.kind === 'hit' && player && mode === 'town' && !ride.v && !(player.stunned > 0) && !(player.hold > 0)) player.play('hit', 0.35);
       if (m.kind !== 'cold') {
         sound.play('hit');
         follow.shake = 0.3;
@@ -1136,6 +1195,7 @@ async function boot() {
   let warnedCold = false;
   net.on('knock', (m) => {
     if (player && !ride.v && !runs.active) player.vel.set(m.vx, 0, m.vz);
+    if (m.down && player && !ride.v && !runs.active) combat.knockedDown(player, m.down); // flat on your back (lane G)
   });
   net.on('ko', (m) => {
     // knocked out: everything fades, and you wake at the Warm-up Clinic
@@ -1610,6 +1670,8 @@ async function boot() {
     walletApp, // lane K: the phone's Wallet app
     drifts, // lane F4 (tests)
     finds, // lane F5 (tests)
+    combat, // lane G (tests)
+    wheel,
     get stunt() {
       return stunt; // lane F5 (tests)
     },
@@ -1693,6 +1755,7 @@ async function boot() {
         <li>Gates: north <b>Avalanche Dash</b>, east <b>Snow Race</b>, west <b>Yeti Arena</b>, south <b>Mystery</b></li>
         <li>South-east of the plaza: the <b>Lucky Igloo</b>. Your free room (bed and wardrobe) is at the <b>Snowdrift Inn</b>. The map is bottom right</li>
         <li><b>T</b> shows your trophies: earn them in the games and around town, minted to your wallet</li>
+        <li><b>G</b> throws a snowball, <b>Q</b> shoves (three in a row: a belly bump), <b>Z</b> rolls, <b>Tab</b> opens the gear wheel, <b>right mouse</b> aims</li>
       </ul>
       <button class="btn primary">Let's go! <kbd>Enter</kbd></button>`;
     ui.appendChild(el);
@@ -1862,15 +1925,35 @@ async function boot() {
       return;
     }
     // a snowball (emote 6) is aimed at whoever you're facing: the server decides if it hits
-    if (player && net.ready && input.enabled && mode === 'town' && !ride.v && !runs.active && !liftRide && !glider.active && !homeTrip && !skates.active && input.pressed.has('KeyQ')) {
-      net.send({ t: 'shove', ry: player.root.rotation.y });
-      player.to('shove', { once: true, fade: 0.06 });
-      sound.play('shove');
+    // scuffles (lane G): Q the combo, G (or 6) a snowball (hold G with none left to scoop), Z a roll, the left mouse
+    // your gear, the right mouse aims, Tab the gear wheel
+    const onFoot = !!player && net.ready && input.enabled && mode === 'town' && !ride.v && !runs.active && !liftRide && !glider.active && !homeTrip && !skates.active && !hud.chatOpen && !dialogue.isOpen && !phone.isOpen && !bigmap.isOpen;
+    combat.enabled = onFoot && !wheel.isOpen;
+    if (onFoot && !wheel.isOpen) {
+      if (input.pressed.has('KeyQ')) combat.shove(player);
+      if (input.pressed.has('KeyZ')) combat.dodge(player, input);
+      if (input.pressed.has('Digit6') || input.pressed.has('KeyG')) combat.snowball(player);
+      combat.scoop(dt, player, input.keys.has('KeyG'));
+      if (combat.useNow) combat.use(player);
+      if (input.keys.has('Tab')) {
+        combat.stopAim();
+        wheel.open({ tool: combat.tool, ammo: combat.ammo, owned });
+        follow.hold = true;
+      }
+    } else if (!onFoot) {
+      combat.useNow = false;
+      if (combat.aim) combat.stopAim();
     }
-    if (player && net.ready && input.enabled && (input.pressed.has('Digit6') || input.pressed.has('KeyG'))) {
-      if (input.pressed.has('KeyG')) player.to('throw', { once: true, fade: 0.06 });
-      net.send({ t: 'throw', ry: player.root.rotation.y });
-      sound.play('throw');
+    if (wheel.isOpen) {
+      // the world slows while you choose
+      slowmo = 0.15;
+      slowK = 0.3;
+      if (!input.keys.has('Tab') || !onFoot) {
+        const g = wheel.close();
+        follow.hold = false;
+        if (g?.locked) hud.toast(`The ${TOOLS[g.locked].name.toLowerCase()} isn't yours yet: the Powder Garage sells it.`, 2600);
+        else if (g) net.send({ t: 'tool', g });
+      }
     }
     if (player && input.enabled && input.pressed.has('KeyM')) hud.toast(sound.toggleMute() ? 'Sound off (M)' : 'Sound on (M)', 1600);
     if (player && input.enabled && mode === 'town' && !hud.chatOpen && !dialogue.isOpen) {
@@ -2226,7 +2309,10 @@ async function boot() {
               hud.toast("Couldn't find a way through. You take it from here.", 2600);
             } else guide.plan(pp.x, pp.z, true);
           }
-        } else for (let i = 0; i < n; i++) player.update(dt / n, input, follow.yaw, town.colliders, bodies);
+        } else {
+          for (let i = 0; i < n; i++) player.update(dt / n, input, follow.yaw, town.colliders, bodies);
+          combat.update(dt, player, lockables()); // aiming and the lock-on (lane G)
+        }
       }
       if (!ride.v) letGo(player.yeti);
     }
@@ -2308,6 +2394,7 @@ async function boot() {
     glows.update(st.day);
     camps.update(dt, camera.position, st.day, player?.root.position);
     if (player && mode === 'town') findsCheck(player.root.position);
+    combat.tick(dt, entPos); // boomerangs in the air (lane G)
     glider.tick(dt);
     if (player && mode === 'town') {
       const pp = player.root.position;

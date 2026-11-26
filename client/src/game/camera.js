@@ -19,6 +19,9 @@ export class FollowCam {
     this.touched = 0; // when the player last turned the camera themselves (riding leaves it alone for a moment)
     this.shake = 0; // seconds of shake left (a hit)
     this.invert = false;
+    this.side = 0; // over the shoulder: this far to the right (aiming, lane G)
+    this.sideNow = 0;
+    this.hold = false; // the camera stays put (the gear wheel is open)
     dom.addEventListener('contextmenu', (e) => e.preventDefault());
     dom.addEventListener('pointerdown', (e) => {
       if (this.mode !== 'follow') return;
@@ -43,7 +46,7 @@ export class FollowCam {
       this.onLock?.(this.locked);
     });
     document.addEventListener('mousemove', (e) => {
-      if (!this.locked || this.mode !== 'follow') return;
+      if (!this.locked || this.mode !== 'follow' || this.hold) return;
       // clamp: some systems report a huge jump on the first event after locking
       const mx = Math.max(-120, Math.min(120, e.movementX));
       const my = Math.max(-120, Math.min(120, e.movementY));
@@ -166,10 +169,13 @@ export class FollowCam {
     const k = 1 - Math.exp(-dt * 10);
     this.focus.lerp(target, k);
     const cp = Math.cos(this.pitch);
+    this.sideNow += (this.side - this.sideNow) * k;
+    const rx = Math.cos(this.yaw) * this.sideNow; // (the camera's right)
+    const rz = -Math.sin(this.yaw) * this.sideNow;
     const desired = new THREE.Vector3(
-      this.focus.x + Math.sin(this.yaw) * cp * this.dist,
+      this.focus.x + Math.sin(this.yaw) * cp * this.dist + rx,
       this.focus.y + 1.65 + Math.sin(this.pitch) * this.dist,
-      this.focus.z + Math.cos(this.yaw) * cp * this.dist,
+      this.focus.z + Math.cos(this.yaw) * cp * this.dist + rz,
     );
     if (colliders) this.unblock(desired, colliders);
     this.cam.position.lerp(desired, 1 - Math.exp(-dt * 14));
@@ -180,6 +186,9 @@ export class FollowCam {
     }
     const floor = this.groundAt(this.cam.position.x, this.cam.position.z) + 0.6;
     if (this.cam.position.y < floor) this.cam.position.y = floor;
-    this.cam.lookAt(this.focus.x, this.focus.y + 1.6, this.focus.z);
+    // over the shoulder (aiming): look past the player to a point ahead, so the middle of the screen is where you throw
+    const w = Math.min(1, this.sideNow);
+    const ahead = 14 * w;
+    this.cam.lookAt(this.focus.x + rx * (1 - w) - Math.sin(this.yaw) * ahead, this.focus.y + 1.6, this.focus.z + rz * (1 - w) - Math.cos(this.yaw) * ahead);
   }
 }

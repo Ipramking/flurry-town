@@ -22,6 +22,7 @@ export const HealthMethods = {
   hurt(p, n, { by = null, kind = 'hit', foe = null } = {}) {
     const now = Date.now();
     if (!(n > 0) || p.koUntil > now) return;
+    if (kind !== 'cold' && p.dodgeUntil > now) return; // mid-roll: untouchable (lane G)
     let dmg = n;
     if (kind !== 'cold' && p.pad > 0) {
       const soak = Math.min(p.pad, dmg / 2);
@@ -88,7 +89,7 @@ export const HealthMethods = {
       const fx = m.vx / m.sp;
       const fz = m.vz / m.sp;
       for (const p of this.players.values()) {
-        if (p === m.e || p.v || p.a === 'inside' || p.koUntil > now) continue;
+        if (p === m.e || p.v || p.a === 'inside' || p.koUntil > now || p.dodgeUntil > now) continue;
         const dx = p.x - m.x;
         const dz = p.z - m.z;
         const d = Math.hypot(dx, dz);
@@ -98,7 +99,7 @@ export const HealthMethods = {
         this.bumps.set(key, now + 1500);
         const ux = d > 0.01 ? dx / d : fz;
         const uz = d > 0.01 ? dz / d : -fx;
-        this.send(p.ws, { t: 'knock', vx: ux * 7 + fx * 3, vz: uz * 7 + fz * 3 });
+        this.knockDown(p, ux * 7 + fx * 3, uz * 7 + fz * 3, now); // knocked flat (lane G)
         this.hurt(p, Math.min(35, Math.round((m.sp - 4) * 2.5)), { by: 'vehicle' });
       }
     }

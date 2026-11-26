@@ -15,7 +15,7 @@ export class Input {
     this.enabled = false;
     addEventListener('keydown', (e) => {
       if (!this.enabled || e.target?.tagName === 'INPUT') return;
-      if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) e.preventDefault();
+      if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Tab'].includes(e.code)) e.preventDefault(); // (Tab: the gear wheel)
       if (!e.repeat) this.pressed.add(e.code);
       this.keys.add(e.code);
     });
